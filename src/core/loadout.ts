@@ -3,6 +3,7 @@ import {
 } from '../data/tables';
 import type { GameState, Part } from './state';
 import { buildMul } from './projects'; // Scrap & surplus
+import { Overbuilt, anyOverbuilt, overSteps, overbuiltOf } from './overbuilt';
 
 export const contribution = (p: Part) => TIER_STAT[p.t] * (p.q === 'std' ? 1 : QUALITY_BONUS);
 
@@ -11,12 +12,19 @@ export interface Loadout {
   equipped: Partial<Record<Family, Part>>;
   /** Equipped parts above the car's cap, running restricted at the cap tier. */
   blocked: Partial<Record<Family, Part>>;
-  stats: { top: number; accel: number; grip: number };
+  /** `over`: Parts Progression Overbuilt steps of parts above the cap (core/overbuilt.ts; absent when none). The race
+   *  sim reads it (top / accel / grip are unchanged by it). */
+  stats: { top: number; accel: number; grip: number; over?: Overbuilt };
 }
 
 
 /** A part's contribution on a given car: parts above the car's cap fit but run at the cap tier. */
 export const contributionOn = (p: Part, cap: number) => TIER_STAT[Math.min(p.t, cap)] * (p.q === 'std' ? 1 : QUALITY_BONUS);
+
+/** Parts Progression: how good a part is in a car's slot — its contribution at the cap, plus a small tiebreak per
+ *  Overbuilt step (core/overbuilt.ts), so a part above the cap beats the same cap-tier part but never a Polished one
+ *  (Polished adds ≥ 3.6 at any cap; the tiebreak is at most 0.9). */
+export const fitScore = (p: Part, cap: number) => contributionOn(p, cap) + 0.3 * overSteps(p, cap);
 
 /**
  * The car's build: exactly the parts fitted to its slots (core/install.ts); nothing is auto-equipped. Parts above
@@ -48,7 +56,11 @@ function build(s: GameState, car: CarId, equipped: Loadout['equipped'], partCap?
   const k = 1 + (partCap ? 0 : (s.tune?.[car] ?? 0)) * TUNE_STEP;
   // ---- Scrap & surplus: a car's Build Sheet (capped, at most +3% / +3% / +2%); not in stock-class races, like Tune-ups
   const bm = partCap ? { top: 1, accel: 1, grip: 1 } : buildMul(s, car);
-  return { car, equipped, blocked, stats: { top: st.top * k * bm.top, accel: st.accel * k * bm.accel, grip: st.grip * k * bm.grip } };
+  // ---- Parts Progression: parts above the cap are Overbuilt on this car (not in stock-class races)
+  const over = partCap ? undefined : overbuiltOf(equipped, cap);
+  const stats: Loadout['stats'] = { top: st.top * k * bm.top, accel: st.accel * k * bm.accel, grip: st.grip * k * bm.grip };
+  if (anyOverbuilt(over)) stats.over = over;
+  return { car, equipped, blocked, stats };
 }
 
 export function statsFor(car: CarId, equipped: Partial<Record<Family, Part>>, cap = carById(car).cap) {

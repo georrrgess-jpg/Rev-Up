@@ -178,6 +178,22 @@ export function applyPreset(game: Game, preset: string) {
         s.installed = { muscle: Object.fromEntries(fams.map((f) => [f, { id: s.nextPartId++, f, t: 5, q: 'std' as const }])) };
         break;
       }
+      // Parts Progression: the fourth car (Ironhorse 455, cap T5) on its T5 build, with merges run ahead — a T8 Engine
+      // on the bench and a T8 Tires + T7 Turbo on the Parts Shelf — mid-game Rep and cash, the Altamar GT next.
+      case 't8ironhorse': {
+        s.owned = ['junker', 'beater', 'hothatch', 'muscle']; s.activeCar = 'muscle'; s.revealed = [...s.owned];
+        s.rep = 1950; s.cash = 3500; s.scrap = 220; s.activeS = 1500; s.nitro = 3; s.stats.races = 45;
+        s.bosses = ['ray']; s.blueprints = ['Ray’s Rust-Red']; s.badges = ['Scrapyard King'];
+        s.crafted = ['tires:2', 'tires:3', 'tires:4', 'tires:5', 'tires:6', 'tires:7', 'turbo:2', 'turbo:3', 'turbo:4', 'turbo:5', 'turbo:6', 'engine:2', 'engine:3', 'engine:4', 'engine:5', 'engine:6', 'engine:7', 'engine:8'];
+        s.stats.milestones.firstMerge = 1;
+        for (const id of ['yard-sprint', 'crusher-run', 'rusty-ray', 'cul-de-sac', 'maple-mile', 'foundry-sprint', 'tapeback-trophy', 'foundry-final', 'harbor-launch']) s.events[id] = { wins: 1, starts: 2, bestPlace: 1, bestTime: 18 };
+        s.stagesPaid = ENABLED_CARS.filter((c) => s.owned.includes(c.id)).flatMap((c) => carStages(c).map((d) => d.key));
+        s.upgrades = { ...s.upgrades, storage: 1, printer: 2, crateTier: 2 };
+        fill(s, [['engine', 8], ['turbo', 6], ['engine', 4], ['tires', 3], ['turbo', 2], ['engine', 1]]);
+        s.shelf = ([['tires', 8], ['turbo', 7]] as [Family, number][]).map(([f, t]) => ({ id: s.nextPartId++, f, t, q: 'std' as const }));
+        s.installed = { muscle: Object.fromEntries((['engine', 'tires', 'turbo'] as Family[]).map((f) => [f, { id: s.nextPartId++, f, t: 5, q: 'std' as const }])) };
+        break;
+      }
       case 'offline':
         s.offline.lastSeenAt = Date.now() - 3 * 3600 * 1000; // three hours away, priced by the real rule on load
         break;

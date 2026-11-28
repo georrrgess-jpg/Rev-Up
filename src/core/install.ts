@@ -8,7 +8,7 @@
 import { ACTIVE_FAMILIES, CarId, ENABLED_CARS, FAMILIES, Family, carById } from '../data/tables';
 import { allParts, craftedTier, firstFree, getPart, setPart } from './board';
 import type { GameEvent, SlotRef } from './events';
-import { computeLoadout, contributionOn, loadoutWith } from './loadout';
+import { computeLoadout, contributionOn, fitScore, loadoutWith } from './loadout';
 import type { GameState, Part } from './state';
 
 /** The reason shown when a part cannot come off a car because the bench and spare rack are full. */
@@ -128,9 +128,10 @@ export function fitCandidates(s: GameState, car: CarId, family: Family): PartSou
     const p = fitted(s, other)[family];
     if (p) list.push({ car: other, part: p });
   }
-  // strongest on this car first; among equals the lower tier (keeps higher parts for the next car), bench first
+  // strongest on this car first (a part above the cap counts its Overbuilt bonus: Parts Progression); among equals
+  // the lower tier, bench first
   const rank = (x: PartSource) => ('at' in x ? 0 : 1);
-  return list.sort((a, b) => contributionOn(b.part, cap) - contributionOn(a.part, cap) || a.part.t - b.part.t || rank(a) - rank(b) || a.part.id - b.part.id);
+  return list.sort((a, b) => fitScore(b.part, cap) - fitScore(a.part, cap) || a.part.t - b.part.t || rank(a) - rank(b) || a.part.id - b.part.id);
 }
 
 /**
@@ -142,7 +143,9 @@ export function recommendedFit(s: GameState, car: CarId, benchOnly = false): Par
   const cap = carById(car).cap;
   const cur = fitted(s, car);
   const best: Partial<Record<Family, PartSource>> = {};
-  const score = (p: Part) => contributionOn(p, cap);
+  // Parts Progression: an Overbuilt part beats the same cap-tier part, unless another car you own runs it in full and
+  // would be faster with it (then it waits for that car, as before)
+  const score = (p: Part) => (overWanted(s, car, p) ? contributionOn(p, cap) : fitScore(p, cap));
   // Keep the next car's crafting ingredients on the bench: a bench part of the keystone family below the
   // keystone tier is an ingredient, not an upgrade, while fitting it would leave too few to craft the keystone
   // (first session: the starter T1 Tires pair is the Corsa Rojo's T3 Tires). With spares to share, it fits.
@@ -169,6 +172,16 @@ export function recommendedFit(s: GameState, car: CarId, benchOnly = false): Par
     if (!benchOnly) for (const p of Object.values(fitted(s, other))) if (p) consider({ car: other, part: p }, true);
   }
   return best;
+}
+
+/** A part above this car's cap that another owned car runs at full strength and would be faster with. */
+export function overWanted(s: GameState, car: CarId, p: Part): boolean {
+  if (p.t <= carById(car).cap) return false;
+  return s.owned.some((c) => {
+    if (c === car || carById(c).cap < p.t) return false;
+    const have = fitted(s, c)[p.f];
+    return have?.id !== p.id && contributionOn(p, carById(c).cap) > (have ? contributionOn(have, carById(c).cap) : 0) + 1e-9;
+  });
 }
 
 /** Fit every recommended part (each a swap, so it always fits). */
@@ -215,7 +228,7 @@ export function upgradesFor(s: GameState, p: Part): CarId[] {
   const gain = (car: CarId) => {
     const cap = carById(car).cap;
     const have = fitted(s, car)[p.f];
-    return contributionOn(p, cap) - (have ? contributionOn(have, cap) : 0);
+    return fitScore(p, cap) - (have ? fitScore(have, cap) : 0);
   };
   return s.owned.filter((c) => gain(c) > 0).sort((a, b) => (a === s.activeCar ? -1 : b === s.activeCar ? 1 : gain(b) - gain(a)));
 }

@@ -64,6 +64,17 @@ export const DATA_MAX_TIER = 10;
 
 /** Stat contribution of a part by tier (index = tier). */
 export const TIER_STAT = [0, 10, 24, 42, 64, 90, 120, 155, 195, 240, 290];
+/**
+ * Parts Progression: a part above a car's cap keeps its primary stat at the cap tier (the next car keeps its payoff),
+ * plus an **Overbuilt** bonus per tier above the cap (at most `maxSteps`) on a different axis than its primary stat.
+ * Off in stock-class (part-capped) races, like Tune-ups. Read by core/overbuilt.ts and core/race.ts.
+ *   Engine  +engineLow engine pull per step low in each gear (below the power band; no top speed)
+ *   Tires   +tiresLaunch launch traction per step (off the line only; no bend speed)
+ *   Turbo   −turboBog of a poor shift's bog per step (it spools back faster; a clean shift gains nothing)
+ * Measured (tests/overbuilt.test.ts): a full T8 set on the Ironhorse is 1–3% quicker than T5s; clean shifting on
+ * T5s still beats late shifts on T8s, and the Corvo Rally with the same T8s is far quicker still.
+ */
+export const OVERBUILT = { maxSteps: 3, engineLow: 0.02, tiresLaunch: 0.025, turboBog: 0.1 };
 export const QUALITY_BONUS = 1.15; // Polished (and Mint) add 15% to the part's contribution.
 export const QUALITY_ODDS = { mint: 0.02, polished: 0.10 }; // remainder (88%) standard
 

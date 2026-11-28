@@ -143,7 +143,9 @@ describe('scrap: orders, polish, recycling', () => {
     const list = P.spareParts(s);
     const by = (id: number) => list.find((u) => u.part.id === id)!;
     expect(by(up.id).uses[0].kind).toBe('fit');
-    expect(by(alt.id).uses.map((u) => u.kind)).toEqual(['spare']);
+    // Parts Progression: above the Tapeback's T2 cap the T3 Tires are Overbuilt there, so they are its upgrade now
+    expect(by(alt.id).uses.map((u) => u.kind)).toEqual(['fit']);
+    expect(by(alt.id).uses.find((u) => u.kind === 'fit')?.text).toMatch(/Tapeback 1\.1 \(runs as T2 \+ Overbuilt \+1: .*launch grip\)/);
     expect(by(junk.id).verdict).toBe('recycle');
     expect(by(junk.id).scrap).toBe(SCRAP_VALUE[1]);
     B.toggleFavorite(s, junk.id);

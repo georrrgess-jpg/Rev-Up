@@ -7,8 +7,10 @@ import { sfx } from '../audio';
 import * as B from '../core/board';
 import * as P from '../core/progression';
 import * as SH from '../core/shelf';
+import * as I from '../core/install';
+import { partOnCar } from '../core/overbuilt'; // Parts Progression
 import type { Part } from '../core/state';
-import { BATCH_MERGE_RANK, FAMILIES, Family, SHELF_SORT_RANK, UPGRADES, UpgradeId, scrapOrderCost } from '../data/tables';
+import { BATCH_MERGE_RANK, FAMILIES, Family, SHELF_SORT_RANK, UPGRADES, UpgradeId, carById, scrapOrderCost } from '../data/tables';
 import { partTileHtml } from '../render/parts';
 import type { App } from './app';
 import { fmt, h } from './dom';
@@ -54,6 +56,16 @@ export function openShelf(app: App, opts: ShelfOpts = {}): () => void {
           h('div', { class: 'd' }, it.earliest.text), h('div', { class: 'd' }, `Recycles for ${it.scrap} scrap`)),
         h('div', { class: 'spare-btns' },
           it.starred ? h('span', { class: 'd', 'aria-label': 'Starred: kept out of trades and recycling' }, '★') : pickBox(it.part),
+          // Parts Progression: a shelf part that would improve the car you drive fits straight from here
+          I.upgradesFor(s, it.part).includes(s.activeCar) ? h('button', {
+            class: 'btn sm primary', 'aria-label': `Fit the ${nameOf(it.part)} to your ${carById(s.activeCar).model}: ${partOnCar(s, it.part).line}`,
+            onclick: () => {
+              const was = I.fitted(s, s.activeCar)[it.part.f];
+              const ev = game.fitFromShelf(it.part.id, s.activeCar);
+              if (ev.some((e) => e.type === 'install')) { sfx.place(); app.toast(`${nameOf(it.part)} fitted to your ${carById(game.state.activeCar).model}${was ? ` · your ${nameOf(was)} is on the shelf` : ''}`); }
+              after();
+            },
+          }, 'Fit') : null,
           h('button', {
             class: `btn sm${it.canMoveBack ? '' : ' off'}`, 'aria-label': `Move the ${nameOf(it.part)} back to the bench`,
             onclick: () => { const ev = game.unstorePart(it.part.id); if (ev.some((e) => e.type === 'place')) { sfx.place(); app.toast(`${nameOf(it.part)} is back on the bench`); } after(); },

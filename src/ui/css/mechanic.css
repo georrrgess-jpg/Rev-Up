@@ -158,3 +158,8 @@ html.reduced .mech-bay, html.reduced .mech-outline { transition: none; }
 .mech-areas .seg .ai { font-size: var(--fs-md); line-height: 1; }
 .mech-areas .seg .al { font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 @media (max-height: 640px) { .mech-bay { height: clamp(124px, 26dvh, 200px); } .mech-areas .seg .ai { display: none; } }
+/* Parts Progression: what an over-cap part does on this car (runs as the cap + Overbuilt), why, and the goal that frees it */
+.mech-over { padding: 7px 9px; margin: 6px 0; border: 1px solid var(--line); border-left: 3px solid var(--amber2); border-radius: 12px; background: var(--bg2); text-align: left; }
+.mech-over .t { font-weight: var(--w-heavy); font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; line-height: 1.25; }
+.mech-over .d { font-size: var(--fs-2xs); color: var(--muted); overflow-wrap: anywhere; line-height: 1.3; margin-top: 2px; }
+.mech-over .goal { color: var(--amber2); }

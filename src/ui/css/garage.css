@@ -378,3 +378,31 @@
 .garage .goal .goal-act { overflow: hidden; min-width: 0; }
 .garage .goal .goal-act .stack { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
 .garage .goal .goal-act small { max-width: 100%; }
+
+/* ==== Parts Progression (part art): tile badges, quality ribbon, tier bands. Cell sizes are unchanged. ==== */
+/* the art is one cached <img> per tile: never a drag source or hit target of its own */
+.part .part-art { width: 84%; height: 84%; margin-top: 7%; pointer-events: none; -webkit-user-drag: none; user-select: none; filter: drop-shadow(0 1.5px 1px rgba(0,0,0,.55)); }
+.cells-sm .part .part-art { width: 90%; height: 90%; margin-top: 9%; }
+.part.mini .part-art { width: 88%; height: 88%; margin-top: 8%; }
+/* tier numeral chip: white on near-black, a metal-coloured underline; the band changes the chip's shape */
+.part .tier { z-index: 1; left: 0; top: 0; min-width: calc(var(--cell) * .32); padding: 1px 3px 1.5px; font-size: max(10px, calc(var(--cell) * .28)); line-height: 1; color: #fff; background: rgba(8,10,14,.92); border-radius: 8px 0 7px 0; box-shadow: inset 0 -2px 0 var(--metal); text-shadow: none; }
+.part.tb-2 .tier { padding-right: 5px; border-radius: 8px 0 0 0; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.part.tb-3 .tier { padding-right: 5px; border-radius: 8px 0 0 0; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); box-shadow: inset 0 0 0 1.5px var(--metal), inset 0 -2.5px 0 var(--metal); }
+.part.tb-4 .tier { padding-right: 5px; border-radius: 8px 0 0 0; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); color: #061016; background: var(--metal); box-shadow: inset 0 -2px 0 rgba(0,0,0,.35); }
+.part.t10 .tier { background: linear-gradient(120deg, #ff8fd0, #ffe07a 35%, #8dffc2 60%, #8ad8ff 80%, #c9a8ff); }
+.part.mini .tier { font-size: 12px; min-width: 14px; }
+/* quality: a corner ribbon carrying a shape (four-point sparkle = Polished, five-point star = Mint) */
+.part .qtag { z-index: 1; right: 0; top: 0; width: max(13px, calc(var(--cell) * .36)); height: max(13px, calc(var(--cell) * .36)); padding: 0; border-radius: 0 8px 0 0; background: linear-gradient(225deg, var(--qc) 0 52%, transparent 52.5%); font-size: 0; }
+.part .qtag svg { position: absolute; right: 0; top: 0; width: 64%; height: 64%; display: block; }
+.part .qtag b, .cells-sm .part .qtag b, .part.mini .qtag b { display: none; }
+.part.q-polished { --qc: #c9d4db; border-color: var(--silver); border-width: 2px; background: radial-gradient(120% 90% at 30% 20%, #3d454c 0%, #1b1e22 72%); }
+.part.q-mint { --qc: #ffc933; border-color: var(--gold); border-width: 2px; background: radial-gradient(120% 90% at 30% 20%, #4d3d12 0%, #1f190b 72%); }
+.part.q-polished .qtag, .part.q-mint .qtag { background: linear-gradient(225deg, var(--qc) 0 50%, transparent 51%); color: inherit; }
+/* keep the cue chips above the art */
+.part .fam, .part.up::after, .part.over-cap::before, .part.equipped::after { z-index: 1; }
+/* small cells (< 50 px): the upgrade arrow, CAP chip and family dot shrink so they never overlap each other */
+.cells-sm .part.up::after { width: 12px; height: 12px; right: 1px; bottom: 1px; font-size: 9px; }
+.cells-sm .part .fam { width: 6px; height: 6px; right: 2px; bottom: 2px; }
+.cells-sm .part.over-cap::before { font-size: 7.5px; padding: 0 2px; letter-spacing: -.02em; }
+.cells-sm .tray .part.over-cap::before { font-size: 7px; padding: 0 1px; }
+/* ==== end Parts Progression (part art) ==== */

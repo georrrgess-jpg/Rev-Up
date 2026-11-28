@@ -16,12 +16,13 @@
 // (`s.crafted`) is never changed. No loop pays: a traded part recycles for at most 0.75× what went in, and a part
 // bought for cash credits at most 6/30 of its price toward an upgrade.
 import {
-  ACTIVE_FAMILIES, CONTRIBUTE_CASH_PER_SCRAP, CONTRIBUTE_MAX_SHARE, CarClass, ENABLED_CARS, FAMILIES, Family, SCRAP_VALUE,
+  ACTIVE_FAMILIES, CarId, CONTRIBUTE_CASH_PER_SCRAP, CONTRIBUTE_MAX_SHARE, CarClass, ENABLED_CARS, FAMILIES, Family, SCRAP_VALUE,
   SHELF_SORT_RANK, TRADE_RATE, UPGRADES, UpgradeId, carById, cashStep, scrapOrderCost,
 } from '../data/tables';
 import { allParts, firstFree, getPart, isFavorite, openCrates, orderMaxTier, scrapPart, setPart, shelfCap, shelfFree, shelfParts } from './board';
 import type { GameEvent, SlotRef } from './events';
 import { fitted } from './install';
+import { partOnCar } from './overbuilt'; // Parts Progression
 import { goalStatus, upgradeCost, upgradeCreditOf, upgradeListCost, upgradeLock } from './progression';
 import type { GameState, Part } from './state';
 
@@ -66,6 +67,27 @@ export function unstorePart(s: GameState, id: number, to?: SlotRef): GameEvent[]
   return [{ type: 'place', at, family: p.f, tier: p.t, source: 'shelf' }];
 }
 
+/**
+ * Parts Progression: fit a shelf part straight to a car. The part leaves the shelf for the car's slot and the part it
+ * replaces (if any) takes its place on the shelf, so this never needs a free bench cell. All or nothing.
+ */
+export function fitFromShelf(s: GameState, id: number, car: CarId): GameEvent[] {
+  const list = shelfParts(s);
+  const p = list.find((x) => x.id === id);
+  if (!p) return [{ type: 'invalid', reason: 'That part is not on the shelf' }];
+  if (!s.owned.includes(car)) return [{ type: 'invalid', reason: 'Not your car' }];
+  if (!ACTIVE_FAMILIES.includes(p.f)) return [{ type: 'invalid', reason: `${FAMILIES[p.f].plural} can't be fitted yet` }];
+  s.installed ??= {};
+  const slots = (s.installed[car] ??= {});
+  const out = slots[p.f] ?? null;
+  s.shelf = list.filter((x) => x.id !== id);
+  if (out) s.shelf.push(out);
+  slots[p.f] = p;
+  // one install event (no bench cell is involved: `from` is a placeholder and the outgoing part is on the shelf, so
+  // outgoingId stays null for the bench animations)
+  return [{ type: 'install', car, family: p.f, partId: p.id, from: { zone: 'tray', i: -1 }, outgoingId: null }];
+}
+
 const inRange = (s: GameState, r: SlotRef) => r.i >= 0 && r.i < (r.zone === 'board' ? s.board.length : s.tray.length);
 
 function refOf(s: GameState, id: number): SlotRef | null {
@@ -81,15 +103,31 @@ function refOf(s: GameState, id: number): SlotRef | null {
 export function earliestCarFor(part: Pick<Part, 't'>): CarClass {
   return ENABLED_CARS.find((c) => c.cap >= part.t) ?? ENABLED_CARS[ENABLED_CARS.length - 1];
 }
-/** One line: who can use it, e.g. "Runs at full strength from the Corvo Rally (yours)". */
-export function earliestCarText(s: GameState, part: Pick<Part, 't'>): string {
+/** One line: who can use it, e.g. "Runs at full strength from the Corvo Rally (yours)". Parts Progression: on the car
+ *  you drive, a part above its cap runs as the cap tier plus an Overbuilt bonus (core/overbuilt.ts), said here too. */
+export function earliestCarText(s: GameState, part: Pick<Part, 't'> & Partial<Pick<Part, 'f'>>): string {
   const c = earliestCarFor(part);
   const best = Math.max(...s.owned.map((id) => carById(id).cap));
+  const here = part.f && part.t > carById(s.activeCar).cap ? partOnCar(s, { f: part.f, t: part.t }, s.activeCar) : null;
+  const onActive = here ? ` — on your ${carById(s.activeCar).model} it runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}` : '';
   if (best >= part.t) {
     const mine = ENABLED_CARS.find((x) => x.cap >= part.t && s.owned.includes(x.id));
-    return `Runs at full strength on your ${mine?.model ?? c.model}${mine && mine.id !== c.id ? ` (from the ${c.model})` : ''}`;
+    return `Runs at full strength on your ${mine?.model ?? c.model}${mine && mine.id !== c.id ? ` (from the ${c.model})` : ''}${onActive}`;
   }
-  return `Runs at full strength from the ${c.model} (not yours yet) — on your cars it runs at T${best}`;
+  return `Runs at full strength from the ${c.model} (not yours yet)${onActive || ` — on your cars it runs at T${best}`}`;
+}
+
+/** Parts Progression: the next car up the ladder that raises the best cap you own (the goal that opens an over-cap
+ *  part's full potential), with what is still missing for it, e.g. "Next: the Altamar GT fits T6 — Craft T6 Engine ·
+ *  400 more Rep". Null when no higher-cap car is left to earn on the Rep ladder. */
+export function capGoal(s: GameState): { car: CarClass; text: string } | null {
+  const best = Math.max(...s.owned.map((o) => carById(o).cap));
+  const next = ENABLED_CARS.find((c) => !c.earnedBy && c.unlock && !s.owned.includes(c.id) && c.cap > best);
+  if (!next) return null;
+  const g = goalStatus(s, next);
+  const missing = g ? g.line.replace(/ to unlock the .*$/, '') : '';
+  const ready = !!g && / is ready$/.test(g.line);
+  return { car: next, text: `Next: the ${next.model} fits T${next.cap}${ready ? ' — ready to unlock' : missing ? ` — ${missing}` : ''}` };
 }
 
 /** Over the cap of the car you drive, and not an ingredient for the goal keystone: a part worth shelving. */

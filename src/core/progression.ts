@@ -7,7 +7,8 @@ import {
 import { allParts, craftedTier, expandBoard, openCrates } from './board';
 import { fillEmptyFromBench, fitRecommended, fitted } from './install';
 import type { GameEvent } from './events';
-import { computeLoadout, contributionOn } from './loadout';
+import { computeLoadout, fitScore } from './loadout';
+import { overSteps, overbuiltText } from './overbuilt'; // Parts Progression
 import type { CarMastery, EventRecord, GameState, LastResult, LeanOutcome, Part } from './state';
 import { mph } from './units';
 
@@ -1020,7 +1021,8 @@ function craftUse(s: GameState, f: Family, t: number): string | null {
 const beatsFitted = (s: GameState, car: CarId, p: Pick<Part, 'f' | 't' | 'q'>) => {
   const cap = carById(car).cap;
   const have = fitted(s, car)[p.f];
-  return contributionOn({ id: -1, ...p }, cap) > (have ? contributionOn(have, cap) : 0) + 1e-9;
+  // Parts Progression: an Overbuilt part beats the same cap-tier part (loadout.fitScore)
+  return fitScore({ id: -1, ...p }, cap) > (have ? fitScore(have, cap) : 0) + 1e-9;
 };
 
 /** For each owned car and family, the one bench part that is its best upgrade (ties go to the lower tier, so a
@@ -1036,7 +1038,9 @@ function upgradePicks(s: GameState, bench: Part[]): Map<number, CarId[]> {
       let best: Part | null = null;
       for (const p of bench) {
         if (p.f !== f || taken.has(p.id) || !beatsFitted(s, car, p)) continue;
-        const a = contributionOn(p, cap), b = best ? contributionOn(best, cap) : -1;
+        // an over-cap part goes to an owned car that runs it in full and wants it, before a capped car
+        if (p.t > cap && s.owned.some((c) => c !== car && carById(c).cap >= p.t && beatsFitted(s, c, p))) continue;
+        const a = fitScore(p, cap), b = best ? fitScore(best, cap) : -1;
         if (!best || a > b + 1e-9 || (Math.abs(a - b) < 1e-9 && p.t < best.t)) best = p;
       }
       if (best) { taken.add(best.id); out.set(best.id, [...(out.get(best.id) ?? []), car]); }
@@ -1047,7 +1051,9 @@ function upgradePicks(s: GameState, bench: Part[]): Map<number, CarId[]> {
 
 function fitText(s: GameState, p: Part, car: CarId): string {
   const have = fitted(s, car)[p.f];
-  const capped = p.t > carById(car).cap ? ` (runs at T${carById(car).cap})` : '';
+  const cap = carById(car).cap;
+  const ob = overSteps(p, cap);
+  const capped = p.t > cap ? ` (runs as T${cap}${ob ? ` + Overbuilt +${ob}: ${overbuiltText(p.f, ob)}` : ''})` : '';
   return `${have ? `Beats the T${have.t} ${FAMILIES[p.f].name}` : `Fills the empty ${FAMILIES[p.f].name} slot`} on your ${carById(car).model}${capped}`;
 }
 

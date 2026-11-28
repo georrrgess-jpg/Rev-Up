@@ -154,11 +154,11 @@ describe('moving parts between cars', () => {
     const s = emptyGame();
     s.owned.push('beater', 'hothatch');
     put(s, 0, 0, 'tires', 1);
-    put(s, 0, 1, 'tires', 4); // above the Corsa's T3 cap: ties with a T3 there
+    put(s, 0, 1, 'tires', 4); // above the Corsa's T3 cap: runs as a T3 there, plus Overbuilt +1 (Parts Progression)
     s.tray[0] = part(s, 'tires', 3);
     s.installed.hothatch = { tires: part(s, 'tires', 2, 'polished') };
     const c = I.fitCandidates(s, 'beater', 'tires');
-    expect(c.map((x) => x.part.t)).toEqual([3, 4, 2, 1]); // T3 and T4 tie at the cap: the lower tier first
+    expect(c.map((x) => x.part.t)).toEqual([4, 3, 2, 1]); // T4 and T3 tie on grip at the cap; the T4's Overbuilt bonus ranks it first
     expect('car' in c[2] && c[2].car).toBe('hothatch');
   });
 });
@@ -169,15 +169,21 @@ describe('recommended fit', () => {
     put(s, 0, 0, 'engine', 2);
     put(s, 0, 1, 'engine', 4);
     put(s, 0, 2, 'turbo', 1);
-    I.fitRecommended(s, 'junker'); // Tapeback cap T2: the T2 and T4 tie, so the T2 goes in and the T4 stays free
-    expect(s.installed.junker).toMatchObject({ engine: { t: 2 }, turbo: { t: 1 } });
+    // Tapeback cap T2: the T2 and T4 tie on top speed, and the T4 is Overbuilt +2 there (Parts Progression), so it goes in
+    I.fitRecommended(s, 'junker');
+    expect(s.installed.junker).toMatchObject({ engine: { t: 4 }, turbo: { t: 1 } });
     expect(Object.keys(I.recommendedFit(s, 'junker'))).toEqual([]);
-    // a manual swap to the T4 is allowed and runs at the cap tier: same stats
-    const st = computeLoadout(s, 'junker').stats;
-    I.installPart(s, 'junker', { zone: 'board', i: 1 });
     expect(computeLoadout(s, 'junker').blocked.engine?.t).toBe(4);
+    expect(computeLoadout(s, 'junker').stats.over).toEqual({ engine: 2, tires: 0, turbo: 0 });
+    // a manual swap back to the T2 is allowed: the same top speed, no Overbuilt bonus
+    const st = computeLoadout(s, 'junker').stats;
+    I.installPart(s, 'junker', { zone: 'board', i: 0 });
     expect(computeLoadout(s, 'junker').stats.top).toBeCloseTo(st.top, 9);
-    expect(I.recommendedFit(s, 'junker').engine).toBeUndefined(); // tie: keep what is fitted
+    expect(computeLoadout(s, 'junker').stats.over).toBeUndefined();
+    expect(I.recommendedFit(s, 'junker').engine?.part.t).toBe(4);
+    // a car you own that runs the T4 in full and wants it gets it first: no Overbuilt pull on the Tapeback
+    s.owned.push('beater', 'hothatch');
+    expect(I.recommendedFit(s, 'junker').engine).toBeUndefined();
   });
 
   it('a Polished part beats a standard one of the same tier', () => {

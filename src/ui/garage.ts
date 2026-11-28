@@ -23,6 +23,7 @@ import { openTestDrive } from './testDrive'; // 1.10 Test & Compare
 import { GoalCard, findPair } from './goalCard';
 import { canStore, earliestCarFor, isOverCap, storePart } from './contracts';
 import { icon, type IconName } from './icons';
+import { partOnCar } from '../core/overbuilt'; // Parts Progression: what an over-cap part does on this car
 
 const PRESS: SlotRef = { zone: 'tray', i: -1 }; // sentinel for the scrap press
 
@@ -395,7 +396,7 @@ export class GarageView implements View {
       const state = !p ? 'empty' : fromBench ? 'better' : 'ok';
       const fam = FAMILIES[f];
       const label = p
-        ? `${fam.name} slot: T${p.t}${p.q !== 'std' ? ` ${qualityName(p.q)}` : ''} fitted${lo.blocked[f] ? `, runs at T${cls.cap}` : ''}${fromBench ? `. A T${r!.part.t} on the bench is better` : ''}. Tap to fit parts`
+        ? `${fam.name} slot: T${p.t}${p.q !== 'std' ? ` ${qualityName(p.q)}` : ''} fitted${lo.blocked[f] ? `, ${partOnCar(s, p, s.activeCar).short}` : ''}${fromBench ? `. A T${r!.part.t} on the bench is better` : ''}. Tap to fit parts`
         : `${fam.name} slot empty${r ? `. A T${r.part.t} is ready to fit` : ''}. Tap to fit parts`;
       const key = `${f}|${p ? `${p.id}:${p.t}:${p.q}` : '-'}|${state}|${r?.part.id ?? ''}|${lo.blocked[f] ? 1 : 0}`;
       let slot = this.eqSlots[f];
@@ -411,7 +412,9 @@ export class GarageView implements View {
     }
     if (kids.some((k, i) => this.equipEl.children[i] !== k) || this.equipEl.children.length !== kids.length) this.equipEl.replaceChildren(...kids);
     const blocked = (Object.keys(lo.blocked) as Family[])[0];
-    this.capEl.textContent = blocked ? `Your T${lo.blocked[blocked]!.t} ${FAMILIES[blocked].name} runs at T${cls.cap} on the ${cls.model} (its cap). The next car gets the full part.` : '';
+    // Parts Progression: what the over-cap part really does here, and where it runs in full
+    const bv = blocked ? partOnCar(s, lo.blocked[blocked]!, s.activeCar) : null;
+    this.capEl.textContent = bv ? `Your T${lo.blocked[blocked]!.t} ${FAMILIES[blocked].name} runs as T${bv.runsAs}${bv.steps ? ` + Overbuilt +${bv.steps} (${bv.bonus})` : ''} on the ${cls.model} · full T${lo.blocked[blocked]!.t} on ${bv.fullOn?.owned ? 'your' : 'the'} ${bv.fullOn?.model}` : '';
     this.capEl.style.display = blocked ? '' : 'none';
   }
 
@@ -563,7 +566,9 @@ export class GarageView implements View {
     else if (this.sel && coached) t = '';
     else if (this.sel) {
       const part = B.getPart(s, this.sel);
-      if (part) t = part.t >= MAX_TIER ? `T${part.t} ${FAMILIES[part.f].name}: top tier` : B.allParts(s).filter((q) => q.f === part.f && q.t === part.t).length > 1 ? `Craft a T${part.t + 1}: tap a glowing T${part.t}` : `T${part.t} ${FAMILIES[part.f].name} · no match on the bench yet`;
+      // Parts Progression: a part above the car's cap says what it does here (runs as the cap + Overbuilt) and where in full
+      const ov = part && part.t > carById(s.activeCar).cap ? partOnCar(s, part, s.activeCar) : null;
+      if (part) t = part.t >= MAX_TIER ? `T${part.t} ${FAMILIES[part.f].name}: top tier${ov ? ` · ${ov.short}` : ''}` : B.allParts(s).filter((q) => q.f === part.f && q.t === part.t).length > 1 ? `Craft a T${part.t + 1}: tap a glowing T${part.t}` : ov ? `T${part.t} ${FAMILIES[part.f].name} · ${ov.short}` : `T${part.t} ${FAMILIES[part.f].name} · no match on the bench yet`;
     } else if (s.nitro > 0 && !s.tips.nitro) t = 'Nitro ready · in a race, tap NITRO in a boost zone';
     if (this.hintEl.textContent !== t) this.hintEl.textContent = t;
     this.raceBtn.classList.toggle('pulse', !!s.stats.milestones.firstMerge && s.stats.races === 0);
@@ -1029,8 +1034,10 @@ export class GarageView implements View {
         icon(({ 'sel-fit': 'fit', 'sel-store': 'store', 'sel-cancel': 'close', 'sel-recycle': 'recycle', 'sel-test': 'test' } as Record<string, IconName>)[cls.split(' ')[0]] ?? 'check'),
         h('span', { class: 'tl' }, main), h('small', {}, sub));
     const later = over ? earliestCarFor(p) : null;
+    // Parts Progression: over the cap it runs as the cap tier plus an Overbuilt bonus (core/overbuilt.ts)
+    const ov = p.t > car.cap ? partOnCar(s, p, s.activeCar) : null;
     this.selBar.replaceChildren(
-      btn('sel-fit', 'Fit', over ? `runs T${car.cap}` : `to ${car.model.split(' ')[0]}`, `Fit the T${p.t} ${fam.name} to your ${car.model}${over ? `: it runs at T${car.cap}, the car's cap` : ''}`, () => this.fitTo(ref, p.f)),
+      btn('sel-fit', 'Fit', ov ? (ov.steps ? `T${car.cap} + Overbuilt` : `runs T${car.cap}`) : `to ${car.model.split(' ')[0]}`, ov ? `Fit it: ${ov.line}` : `Fit the T${p.t} ${fam.name} to your ${car.model}`, () => this.fitTo(ref, p.f)),
       store
         ? btn(`sel-store${over ? ' hot' : ''}`, 'Store', later ? `for ${later.split(' ')[0]}` : 'Parts Shelf', `Store the T${p.t} ${fam.name} on the Parts Shelf${later ? ` for the ${later}` : ''}`, () => { this.setSel(null); this.flushFx(); storePart(this.app.game, ref); })
         : btn('sel-cancel', 'Done', 'put it down', 'Put the part down', () => this.setSel(null)),

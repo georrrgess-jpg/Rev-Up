@@ -3,6 +3,8 @@ import { ART_CARS, FACTORY_LOOKS, MID_ENGINE_CARS, PLATFORM_CARS, _geometryForTe
 import { ENGINES } from '../src/audio-voices';
 import { REVEAL_SIGNATURE_CARS } from '../src/render/revealFx';
 import { CARS, ENABLED_CARS } from '../src/data/tables';
+import { bandOf, familyIcon, partArtUrl, partSvg, partTileHtml } from '../src/render/parts';
+import type { Family, Quality } from '../src/data/tables';
 
 describe('vehicle art', () => {
   it('draws every enabled car with its own body', () => {
@@ -170,5 +172,60 @@ describe('opponent-only cars', () => {
       // and none of them is the roster car the player has at that stage
       expect(bodies.filter((b) => b === 'junker').length, id).toBe(0);
     }
+  });
+});
+
+// ---- Parts Progression: part art (one drawing per family × tier × quality, cached, the same everywhere)
+describe('part art', () => {
+  const FAMS: Family[] = ['engine', 'tires', 'turbo', 'transmission', 'aero'];
+  const QS: Quality[] = ['std', 'polished', 'mint'];
+  const svgOf = (u: string) => decodeURIComponent(u.slice('data:image/svg+xml,'.length)).replace(/'/g, '"');
+
+  it('draws a different picture for every family, tier and quality', () => {
+    const seen = new Set<string>();
+    for (const f of FAMS) for (let t = 1; t <= 10; t++) for (const q of QS) seen.add(partArtUrl(f, t, q));
+    expect(seen.size).toBe(FAMS.length * 10 * QS.length);
+  });
+
+  it('caches one self-contained image per part and keeps it small', () => {
+    for (const f of FAMS) for (let t = 1; t <= 10; t++) {
+      const u = partArtUrl(f, t, 'mint');
+      expect(partArtUrl(f, t, 'mint')).toBe(u); // same string: tiles diff equal and never re-render
+      const svg = svgOf(u);
+      expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+      expect(u.length, `${f} T${t}`).toBeLessThan(9000);
+      expect(u).not.toMatch(/["#<>]/); // safe inside the tile's src="…" attribute
+      // every url(#id) resolves inside the same image
+      for (const m of svg.matchAll(/url\(#([^)]+)\)/g)) expect(svg).toContain(`id="${m[1]}"`);
+      expect((svg.match(/</g) ?? []).length).toBe((svg.match(/>/g) ?? []).length);
+    }
+  });
+
+  it('gives tiles a stable markup with the numeral, band and quality shape', () => {
+    const a = partTileHtml('engine', 8, 'mint', 'up');
+    expect(partTileHtml('engine', 8, 'mint', 'up')).toBe(a);
+    expect(a).toContain('<span class="tier" aria-hidden="true">8</span>');
+    expect(a).toContain('tb-3');
+    expect(a).toContain('class="qtag"');
+    expect(a).toContain('aria-label="T8 Engine, Mint"');
+    expect(partTileHtml('tires', 2, 'std')).not.toContain('qtag');
+    expect(partTileHtml('turbo', 10, 'polished')).toContain(' t10');
+    expect([1, 3, 4, 6, 7, 8, 9, 10].map(bandOf)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+
+  it('crowns T10 and lights the prototype tiers', () => {
+    for (const f of FAMS) {
+      expect(svgOf(partArtUrl(f, 10, 'std'))).toContain('#ffd75e'); // the crown
+      expect(svgOf(partArtUrl(f, 9, 'std'))).toContain('#8af6ff'); // the glow
+      expect(svgOf(partArtUrl(f, 3, 'std'))).not.toContain('#8af6ff');
+    }
+  });
+
+  it('keeps inline SVG ids unique per drawing (art sheet, family icons)', () => {
+    const a = partSvg('tires', 10, 'std', { badge: true }), b = partSvg('tires', 10, 'std', { badge: true });
+    expect(a).not.toBe(b);
+    expect(a).toContain('>10</text>');
+    expect(familyIcon('turbo')).toBe(familyIcon('turbo'));
+    for (const f of FAMS) expect(familyIcon(f)).not.toMatch(/url\(#|id="/);
   });
 });

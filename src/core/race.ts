@@ -1,3 +1,4 @@
+import { type Overbuilt, overbuiltEffects } from './overbuilt'; // Parts Progression
 import { RACE, RIVALS, STAT_SCALE, Segment, TIER_STAT, Track, TRACKS, carById, eventById, trackLength, CarId } from '../data/tables';
 import { Drivetrain, GEARBOX_SETUPS, GearboxId, GearboxSetup, drivetrainFor } from '../data/drivetrain';
 import { LAUNCH_CONTROL } from '../data/circuit';
@@ -5,7 +6,8 @@ import { makeRng } from './rng';
 import type { LeanOutcome } from './state';
 import { mph } from './units';
 
-export interface RacerStats { top: number; accel: number; grip: number }
+/** `over`: Parts Progression Overbuilt steps (core/overbuilt.ts) — the player's parts above the car's cap; rivals never. */
+export interface RacerStats { top: number; accel: number; grip: number; over?: Overbuilt }
 
 /**
  * Who shifts, and how well.
@@ -624,7 +626,8 @@ export class RaceSim {
     const bog = SHIFT.bog[grade] * harsh;
     r.bogT = bog > 0 ? SHIFT.bogS : 0;
     r.bogF0 = this.rpmFrac(r);
-    r.bogDepth = bog > 0 ? Math.min(0.85, bog + SHIFT.bogTurbo * turboShare(r)) : 0;
+    // Parts Progression: an Overbuilt Turbo spools back faster, so a poor shift bogs less (core/overbuilt.ts)
+    r.bogDepth = bog > 0 ? Math.min(0.85, bog + SHIFT.bogTurbo * turboShare(r)) * overbuiltEffects(r.stats.over).bog : 0;
     r.gearT = this.t;
     if (!r.isPlayer) return;
     // the double-tap guard follows the player's own taps only: after an automatic shift the next green is live at once
@@ -737,7 +740,7 @@ export class RaceSim {
     if (seg.type === 'launch') {
       // launch control (Tempest E4): the motors meter torque to the grip, so more of it reaches the road
       const raw = accel * RACE.launchTurboMul * (r.lc ? 1 + LAUNCH_CONTROL.pull : 1) * (r.craft?.launch ?? 1);
-      const traction = st.grip * RACE.tractionG * d.accelScale * (r.lc ? LAUNCH_CONTROL.traction : 1); // the calibration scales the whole launch, so grip still matters off the line
+      const traction = st.grip * RACE.tractionG * d.accelScale * (r.lc ? LAUNCH_CONTROL.traction : 1) * (st.over ? overbuiltEffects(st.over).launch : 1); // + Overbuilt Tires (Parts Progression); the calibration scales the whole launch, so grip still matters off the line
       a = raw > traction ? traction + (raw - traction) * RACE.wheelspinKeep : raw;
       // wheelspin: how far the launch's pull exceeds the tyres' grip (fades as the car gets rolling)
       r.slip = raw > traction ? Math.min(1, ((raw - traction) / raw) * 1.6) * Math.max(0, 1 - r.v / 25) : 0;
@@ -754,6 +757,8 @@ export class RaceSim {
     if (r.cut > 0) { pull = 0; r.cut = Math.max(0, r.cut - dt); }
     else {
       pull = torqueAt(f, d.band[1], d.lowPull);
+      // Parts Progression: an Overbuilt Engine pulls harder low in each gear (below the power band)
+      if (st.over?.engine && f < d.band[0]) pull *= overbuiltEffects(st.over).lowPull;
       // skill-first: a poor shift's bog, recovering as the revs build in the new gear
       if ((r.bogT ?? 0) > 0) {
         const lift = Math.max(1 - r.bogT! / SHIFT.bogS, (f - (r.bogF0 ?? f)) / SHIFT.bogRev);

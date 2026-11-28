@@ -161,6 +161,11 @@ export class Game {
     this.input(now);
     return this.transact((d) => SH.unstorePart(d, id, to), now);
   }
+  /** Parts Progression: fit a shelf part to a car; the part it replaces goes onto the shelf (never needs a bench cell). */
+  fitFromShelf(id: number, car: CarId, now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => SH.fitFromShelf(d, id, car), now);
+  }
   /** Trade surplus parts (shelf, bench or rack; never fitted or starred) for one part of a known family and tier. */
   tradeParts(ids: number[], family: Family, tier: number, now = Date.now()) {
     this.input(now);

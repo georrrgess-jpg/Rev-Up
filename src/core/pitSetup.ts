@@ -9,8 +9,9 @@ import { PartSource, describeCell, fitCandidates, fitted } from './install';
 import { computeLoadout, contributionOn, loadoutWith } from './loadout';
 import type { GameState, Part } from './state';
 import { mph } from './units';
+import { type Overbuilt, overbuiltText } from './overbuilt'; // Parts Progression
 
-type Stats = { top: number; accel: number; grip: number };
+type Stats = { top: number; accel: number; grip: number; over?: Overbuilt };
 export type Demand = 'launch' | 'straights' | 'corners';
 export const DEMAND_FAMILY: Record<Demand, Family> = { launch: 'turbo', straights: 'engine', corners: 'tires' };
 export const DEMAND_LABEL: Record<Demand, string> = { launch: 'Launch', straights: 'Straights', corners: 'Corners' };
@@ -43,6 +44,11 @@ export function changeWords(before: Stats, after: Stats): string[] {
   const a = pct('accel'), g = pct('grip');
   if (a) out.push(`${a > 0 ? 'better' : 'slower'} launch (${a > 0 ? '+' : '−'}${Math.abs(a)}% acceleration)`);
   if (g) out.push(`${g > 0 ? 'more' : 'less'} grip (${g > 0 ? '+' : '−'}${Math.abs(g)}%)`);
+  // Parts Progression: Overbuilt steps gained (parts above the cap; core/overbuilt.ts)
+  for (const f of ['engine', 'tires', 'turbo'] as const) {
+    const d = (after.over?.[f] ?? 0) - (before.over?.[f] ?? 0);
+    if (d > 0) out.push(`Overbuilt ${FAMILIES[f].name} +${after.over![f]}: ${overbuiltText(f, after.over![f])}`);
+  }
   return out;
 }
 
@@ -60,13 +66,14 @@ export function pitSlots(s: GameState, car: CarId, partCap?: number, max = 2): P
   const before = computeLoadout(s, car, undefined, partCap).stats;
   const cap = Math.min(carById(car).cap, partCap ?? Infinity);
   return ACTIVE_FAMILIES.map((family) => {
-    const stat = FAMILIES[family].stat as keyof Stats;
+    const stat = FAMILIES[family].stat as 'top' | 'accel' | 'grip';
     const current = fitted(s, car)[family] ?? null;
     const options: PitOption[] = [];
     for (const src of fitCandidates(s, car, family)) {
       if (options.length >= max) break;
       const after = loadoutWith(s, car, { [family]: src.part }, partCap).stats;
-      if (after[stat] <= before[stat] + 1e-9) continue;
+      const ob = family === 'engine' || family === 'tires' || family === 'turbo' ? (after.over?.[family] ?? 0) - (before.over?.[family] ?? 0) : 0;
+      if (after[stat] <= before[stat] + 1e-9 && !(ob > 0 && after[stat] >= before[stat] - 1e-9)) continue; // + an Overbuilt gain
       options.push({ src, where: where(src), after, words: changeWords(before, after) });
     }
     return { family, current, options, hint: options.length ? null : hintFor(s, car, family, current, cap) };

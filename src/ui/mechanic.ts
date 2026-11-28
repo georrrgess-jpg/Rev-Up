@@ -30,6 +30,10 @@ import { fmt, h } from './dom';
 import { fabBench } from './fabrication';
 import { openTestDrive, type TestDriveOpts } from './testDrive'; // 1.10 Test & Compare
 import { openBuilds } from './projects';
+import { overSteps, partOnCar } from '../core/overbuilt'; // Parts Progression: over-cap parts are Overbuilt
+import { capGoal } from '../core/shelf';
+import { goalOptions } from '../core/goals';
+import * as P from '../core/progression';
 
 export type MechArea = 'engine' | 'wheels' | 'body' | 'tuning';
 type Stats = { top: number; accel: number; grip: number };
@@ -356,7 +360,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
         h('span', { class: 'tile', html: cur ? partTileHtml(cur.f, cur.t, cur.q, 'mini') : `<span class="eqempty">${familyIcon(fam)}</span>`, 'aria-hidden': 'true' }),
         h('div', { class: 'grow' },
           h('div', { class: 't' }, cur ? `${partName(cur)} fitted` : `No ${FAMILIES[fam].name} fitted`),
-          h('div', { class: 'd' }, cur ? `On the car, off the merge board${cur.t > cls.cap ? ` · runs at T${cls.cap}, the ${cls.model}'s limit` : ''}` : `Fit one for more ${FAMILIES[fam].statLabel.toLowerCase()}.`)),
+          h('div', { class: 'd' }, cur ? `On the car, off the merge board${cur.t > cls.cap ? ` · ${partOnCar(s, cur, car).short}` : ''}` : `Fit one for more ${FAMILIES[fam].statLabel.toLowerCase()}.`)),
         h('div', { class: 'btns' }, fam === 'engine' || fam === 'turbo' ? h('button', { class: 'btn sm hear', 'aria-label': 'Hear this engine, with the part you are previewing', onclick: () => hear() }, '▶ Hear') : null,
         cur ? h('button', {
           class: `btn sm${room ? '' : ' off'}`, 'aria-disabled': String(!room),
@@ -377,6 +381,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       const curScore = cur ? contributionOn(cur, cls.cap) : 0;
       const owned = cands.length ? h('div', { class: 'mech-list', role: 'listbox', 'aria-label': `${FAMILIES[fam].plural} you own` }, ...cands.map((c) => {
         const d = statChange(k, lo.stats[k], loadoutWith(s, car, { [fam]: c.part }).stats[k]);
+        const ob = overSteps(c.part, cls.cap) - overSteps(cur, cls.cap); // Overbuilt steps gained over the fitted part
         const on = pending?.k === 'part' && pending.src.part.id === c.part.id;
         const n = 'at' in c ? dupes.get(`${c.part.t}:${c.part.q}`) ?? 1 : 1;
         return h('button', {
@@ -386,8 +391,9 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
         h('span', { class: 'tile', html: partTileHtml(c.part.f, c.part.t, c.part.q, 'mini'), 'aria-hidden': 'true' }),
         h('span', { class: 'grow' },
           h('span', { class: 't' }, partName(c.part), n > 1 ? h('small', {}, ` ×${n}`) : null),
-          h('span', { class: 'd' }, `${cap1('at' in c ? I.describeCell(s, c.at) : `on the ${carById(c.car).model}`)}${c.part.t > cls.cap ? ` · runs at T${cls.cap}` : ''} · free`)),
-        h('span', { class: `delta ${d > 0 ? 'up' : d < 0 ? 'down' : 'same'}` }, d ? changeText(k, d) : cur && contributionOn(c.part, cls.cap) === curScore ? 'same' : '±0'));
+          h('span', { class: 'd' }, `${cap1('at' in c ? I.describeCell(s, c.at) : `on the ${carById(c.car).model}`)}${c.part.t > cls.cap ? ` · runs as T${cls.cap}${overSteps(c.part, cls.cap) ? ` + Overbuilt +${overSteps(c.part, cls.cap)}` : ''}` : ''} · free`)),
+        // Parts Progression: an over-cap part at the same stat still changes the build (its Overbuilt bonus)
+        h('span', { class: `delta ${d > 0 || (!d && ob > 0) ? 'up' : d < 0 ? 'down' : 'same'}` }, d ? changeText(k, d) : ob > 0 ? `Overbuilt +${overSteps(c.part, cls.cap)}` : cur && contributionOn(c.part, cls.cap) === curScore ? 'same' : '±0'));
       })) : h('p', { class: 'd' }, `No spare ${FAMILIES[fam].plural.toLowerCase()} on the bench or rack. Order one below, or merge one on the bench.`);
       // order new for cash
       const maxT = B.orderMaxTier(s);
@@ -403,9 +409,22 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
           onclick: () => { pending = on ? null : { k: 'order', f: fam, t }; note = ''; build(); },
         }, h('b', {}, `T${t}`), h('small', { class: 'mat' }, MATERIAL[t]), h('small', { class: 'num price' }, `$${fmt(price)}`), d > 0 ? h('small', { class: 'up' }, changeText(k, d)) : null);
       }));
+      // Parts Progression: what the previewed (or fitted) over-cap part does on this car, before you fit it, why it is
+      // limited and what opens its full potential
+      const look = pending?.k === 'part' ? pending.src.part : pending?.k === 'order' && pending.f === fam ? { f: fam, t: pending.t } : cur;
+      const ov = look && look.f === fam && look.t > cls.cap ? partOnCar(s, look, car) : null;
+      const goal = ov && !ov.fullOn?.owned ? capGoal(s) : null;
+      const overNote = ov ? h('div', { class: 'mech-over', role: 'note' },
+        h('div', { class: 't' }, ov.line),
+        h('div', { class: 'd' }, `${ov.why}.${ov.steps ? ' Overbuilt scales with each tier above the cap (up to +3); the full part needs a car that fits it.' : ''}`),
+        goal ? h('div', { class: 'd goal' }, goal.text) : null,
+        // the goal that opens its full potential, one tap away (when it is a goal you can chase now)
+        goal && goalOptions(s).some((o) => o.key === goal.car.id) && s.goalPick !== goal.car.id && P.nextCar(s)?.id !== goal.car.id
+          ? h('button', { class: 'btn sm', onclick: () => { game.pickGoal(goal.car.id); app.toast(`Goal: the ${goal.car.model}`); build(); } }, `Make the ${goal.car.model} my goal`) : null) : null;
       return [
         famTabs(),
         fittedRow,
+        overNote,
         h('h3', {}, `${FAMILIES[fam].plural} you own`),
         owned,
         h('h3', {}, fam === 'tires' ? 'Buy new Tires' : `Buy a new ${FAMILIES[fam].name}`),
@@ -576,7 +595,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
           if (miss) { note = `Need ${miss} more for the T${t} ${FAMILIES[p.f].name}.`; noteBad = true; gsfx.invalid(); build(); return; }
           act(() => game.transact((d) => orderAndFit(d, car, p.f, t, pay)), () => { sfx.cash(); gsfx.fit(t); }, pay === 'cash' ? `−$${fmt(price)}.` : `−${fmt(scrap)} scrap.`);
         };
-        const sub = full ? 'Bench full — make room first' : short > 0 ? `$${fmt(short)} more cash needed` : `Cash${cur ? ` · your ${partName(cur)} goes to the bench` : ''}${t > cls.cap ? ` · runs at T${cls.cap}` : ''}`;
+        const sub = full ? 'Bench full — make room first' : short > 0 ? `$${fmt(short)} more cash needed` : `Cash${cur ? ` · your ${partName(cur)} goes to the bench` : ''}${t > cls.cap ? ` · runs as T${cls.cap}${overSteps({ t }, cls.cap) ? ` + Overbuilt +${overSteps({ t }, cls.cap)}` : ''}` : ''}`;
         const scrapBtn = h('button', {
           class: `btn alt${full || sShort > 0 ? ' off' : ''}`, 'aria-disabled': String(full || sShort > 0),
           'aria-label': `Buy and install a T${t} ${FAMILIES[p.f].name} for ${scrap} scrap`, onclick: () => buy('scrap'),
