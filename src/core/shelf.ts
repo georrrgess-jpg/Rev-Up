@@ -1,8 +1,8 @@
 // 1.9 Parts Shelf: storage off the merge board, and immediate uses for surplus parts.
 //
 // The shelf (`s.shelf`, a compact list of parts) holds parts you are not merging now: over-cap parts waiting for a
-// later car, spares, keepers. Shelf parts never merge, never fit and never count as merge ingredients until you move
-// them back. Capacity comes from the Storage path (data: SHELF_SLOTS; board.shelfCap). A part lives in exactly one
+// later car, spares, keepers. Shelf parts never merge and never count as merge ingredients until you move
+// them back; fitFromShelf fits one straight to a car (Parts Progression). Capacity comes from the Storage path (data: SHELF_SLOTS; board.shelfCap). A part lives in exactly one
 // place (board, rack, shelf or one car's slot); every move here is a single transaction with nothing duplicated.
 //
 // Surplus uses, each with its payoff and cost shown before you confirm (the preview runs the same rule as the action):

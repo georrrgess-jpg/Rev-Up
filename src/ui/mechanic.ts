@@ -36,7 +36,7 @@ import { goalOptions } from '../core/goals';
 import * as P from '../core/progression';
 
 export type MechArea = 'engine' | 'wheels' | 'body' | 'tuning';
-type Stats = { top: number; accel: number; grip: number };
+type Stats = { top: number; accel: number; grip: number; over?: import('../core/overbuilt').Overbuilt };
 
 export interface MechanicOpts {
   /** Car to service (default: the active car; must be owned). */
@@ -89,7 +89,7 @@ export function statSummary(a: Stats, b: Stats) {
   }
   return out.join(' · ');
 }
-const STAT_OF: Record<Family, keyof Stats> = { engine: 'top', turbo: 'accel', tires: 'grip', transmission: 'accel', aero: 'grip' };
+const STAT_OF: Record<Family, 'top' | 'accel' | 'grip'> = { engine: 'top', turbo: 'accel', tires: 'grip', transmission: 'accel', aero: 'grip' };
 export const partName = (p: Pick<Part, 'f' | 't' | 'q'>) => `T${p.t} ${FAMILIES[p.f].name}${p.q !== 'std' ? ` · ${qualityName(p.q)}` : ''}`;
 const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const ordinalWord = (n: number) => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][n] ?? `${n}th`;
@@ -325,10 +325,13 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
           const a = lo[k];
           const b = after?.[k];
           const d = b == null ? 0 : statChange(k, a, b);
+          // Parts Progression: same stat, but the previewed part is Overbuilt on this car (its bonus, core/overbuilt.ts)
+          const f = keyStat === k && (fam === 'engine' || fam === 'tires' || fam === 'turbo') ? fam : null;
+          const ob = f && after ? (after.over?.[f] ?? 0) - (lo.over?.[f] ?? 0) : 0;
           return h('div', { class: `ms${keyStat === k ? ' key' : ''}` },
             h('span', { class: 'sl' }, k === 'top' ? 'Top speed' : k === 'accel' ? 'Accel' : 'Grip'),
             h('b', { class: 'sv num' }, statText(k, b ?? a)),
-            h('span', { class: `sd ${d > 0 ? 'up' : d < 0 ? 'down' : 'same'}` }, b == null ? (cosmetic ? 'looks only' : '') : d ? changeText(k, d) : '±0'));
+            h('span', { class: `sd ${d > 0 || (!d && ob > 0) ? 'up' : d < 0 || (!d && ob < 0) ? 'down' : 'same'}` }, b == null ? (cosmetic ? 'looks only' : '') : d ? changeText(k, d) : ob ? `Overbuilt ${ob > 0 ? '+' : '−'}${Math.abs(ob)}` : '±0'));
         }));
     };
 

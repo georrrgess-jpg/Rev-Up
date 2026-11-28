@@ -5,7 +5,7 @@
 // Contract (docs/CONTRACTS.md): owned by the Garage systems workstream. The functions here are the only code
 // that moves parts between the bench and a car's slots. Every operation is all-or-nothing: on any refusal the
 // state is untouched and a single `invalid` event says why (and, where it can, how to fix it).
-import { ACTIVE_FAMILIES, CarId, ENABLED_CARS, FAMILIES, Family, carById } from '../data/tables';
+import { ACTIVE_FAMILIES, CarId, ENABLED_CARS, FAMILIES, Family, OVERBUILT, carById } from '../data/tables';
 import { allParts, craftedTier, firstFree, getPart, setPart } from './board';
 import type { GameEvent, SlotRef } from './events';
 import { computeLoadout, contributionOn, fitScore, loadoutWith } from './loadout';
@@ -158,6 +158,9 @@ export function recommendedFit(s: GameState, car: CarId, benchOnly = false): Par
     const p = src.part;
     if (!ACTIVE_FAMILIES.includes(p.f)) return;
     if (ingredient(src)) return;
+    // Parts Progression: an over-cap bench part with a merge partner is worth more merged (a higher Overbuilt step, a
+    // part for the next car) than fitted now, so it is not recommended until it is merged or alone
+    if ('at' in src && p.t > cap && p.t - cap < OVERBUILT.maxSteps && allParts(s).filter((q) => q.f === p.f && q.t === p.t).length >= 2) return;
     const have = cur[p.f];
     if (have && score(p) <= score(have)) return; // must beat what is fitted
     const lead = best[p.f]?.part;

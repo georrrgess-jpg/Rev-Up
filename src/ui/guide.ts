@@ -30,7 +30,7 @@ export function openGuide(app: App) {
       sec('Your bench',
         legend(h('span', { class: 'lg-match', 'aria-hidden': 'true' }), 'Teal ring: this part has a match on the bench.'),
         legend(h('span', { class: 'lg-dot', 'aria-hidden': 'true' }), 'Coloured dot: family — orange Engine (top speed), blue Tires (grip), green Turbo (acceleration).'),
-        legend(h('span', { class: 'lg-cap', 'aria-hidden': 'true' }, 'CAP'), 'Above this car’s part limit: it still fits, but runs at the limit tier.'),
+        legend(h('span', { class: 'lg-cap', 'aria-hidden': 'true' }, 'CAP'), 'Above this car’s part limit: it still fits and runs at the limit tier, plus a small Overbuilt bonus.' /* Parts Progression */),
         legend(h('span', { class: 'lg-q', 'aria-hidden': 'true' }, 'POL'), 'Polished parts are 15% stronger. Mint parts skip a tier when made.'),
         'The spare rack holds parts when the bench is full. The scrap press turns parts you don’t need into scrap for crates.'),
       sec('Fit parts',

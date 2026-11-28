@@ -144,7 +144,7 @@ export function openShelf(app: App, opts: ShelfOpts = {}): () => void {
       body.replaceChildren(...([
         h('button', { class: 'btn sm close', onclick: close }, 'Close'),
         h('h2', {}, `Parts Shelf · ${view.used}/${view.cap}`),
-        h('p', { class: 'd' }, `Parts on the shelf stay safe off the merge board: they don't merge, fit or count as ingredients until you move them back. ${view.free ? `${view.free} slot${view.free === 1 ? '' : 's'} free.` : "Full — grow it in the Shop's Garage tab."}`),
+        h('p', { class: 'd' }, `Parts on the shelf stay safe off the merge board: they don't merge or count as ingredients until you move them back. Fit puts one straight on your car (its old part comes here). ${view.free ? `${view.free} slot${view.free === 1 ? '' : 's'} free.` : "Full — grow it in the Shop's Garage tab."}`),
         view.items.length ? null : h('p', { class: 'd' }, 'Nothing stored yet.'),
         ...view.items.map(shelfRow),
         over.length ? h('h3', {}, `Over-cap on the bench · ${over.length}`) : null,

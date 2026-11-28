@@ -406,3 +406,5 @@
 .cells-sm .part.over-cap::before { font-size: 7.5px; padding: 0 2px; letter-spacing: -.02em; }
 .cells-sm .tray .part.over-cap::before { font-size: 7px; padding: 0 1px; }
 /* ==== end Parts Progression (part art) ==== */
+/* Parts Progression: on the narrowest phones the picked-up part's four tools (Fit · Store · Recycle · Test) keep whole words */
+@media (max-width: 359px) { .garage .btn.tool .tl { font-size: 0.6875rem; letter-spacing: -0.01em; } .garage .btn.tool { padding-inline: 2px; } }

@@ -1,5 +1,6 @@
 // Plain-language numbers for the Shop and the Race menu: what a part would add to a car, how many goal
 // ingredients you hold, and how a race's field compares with your build. Owned by the mobile UX workstream.
+import { fullCarFor, overSteps, overbuiltText } from '../core/overbuilt';
 import { allParts } from '../core/board';
 import { fitted, recommendedFit } from '../core/install';
 import { computeLoadout } from '../core/loadout';
@@ -32,9 +33,13 @@ export function partGain(s: GameState, car: CarId, part: Pick<Part, 'f' | 't' | 
   const better = after[FAMILIES[part.f].stat as keyof Stats] > before[FAMILIES[part.f].stat as keyof Stats] + 1e-9;
   const capped = part.t > cls.cap;
   const vs = cur ? `over its T${cur.t}` : 'in its empty slot';
+  // above the cap the main stat stops at the car's limit, but the part still adds its Overbuilt bonus
+  const over = capped ? overbuiltText(part.f, overSteps(part, cls.cap)) : '';
+  const overNote = over ? ` · Overbuilt: ${over}` : '';
   return {
-    better, capped,
-    text: better ? `On your ${cls.model}: ${statDelta(part.f, before, after)} ${vs}${capped ? ` (runs at T${cls.cap}, its limit)` : ''}`
+    better: better || (!!over && !(cur && cur.t >= part.t)), capped,
+    text: better ? `On your ${cls.model}: ${statDelta(part.f, before, after)} ${vs}${capped ? ` (runs at T${cls.cap}, its limit)${overNote}` : ''}`
+      : over ? `On your ${cls.model}: runs as T${cls.cap} (its limit)${overNote} · full T${part.t} on the ${fullCarFor(part.t).model}`
       : `Your ${cls.model} already has a T${cur?.t ?? '?'} ${FAMILIES[part.f].name} fitted — this one would not add speed${capped ? ` (it runs parts up to T${cls.cap})` : ''}`,
   };
 }

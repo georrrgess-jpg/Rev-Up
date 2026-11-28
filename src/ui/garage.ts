@@ -1037,11 +1037,11 @@ export class GarageView implements View {
     // Parts Progression: over the cap it runs as the cap tier plus an Overbuilt bonus (core/overbuilt.ts)
     const ov = p.t > car.cap ? partOnCar(s, p, s.activeCar) : null;
     this.selBar.replaceChildren(
-      btn('sel-fit', 'Fit', ov ? (ov.steps ? `T${car.cap} + Overbuilt` : `runs T${car.cap}`) : `to ${car.model.split(' ')[0]}`, ov ? `Fit it: ${ov.line}` : `Fit the T${p.t} ${fam.name} to your ${car.model}`, () => this.fitTo(ref, p.f)),
+      btn('sel-fit', 'Fit', ov ? (ov.steps ? 'Overbuilt' : `runs T${car.cap}`) : `to ${car.model.split(' ')[0]}`, ov ? `Fit it: ${ov.line}` : `Fit the T${p.t} ${fam.name} to your ${car.model}`, () => this.fitTo(ref, p.f)),
       store
         ? btn(`sel-store${over ? ' hot' : ''}`, 'Store', later ? `for ${later.split(' ')[0]}` : 'Parts Shelf', `Store the T${p.t} ${fam.name} on the Parts Shelf${later ? ` for the ${later}` : ''}`, () => { this.setSel(null); this.flushFx(); storePart(this.app.game, ref); })
         : btn('sel-cancel', 'Done', 'put it down', 'Put the part down', () => this.setSel(null)),
-      btn('sel-recycle', 'Recycle', `+${B.scrapValue(p)} scrap`, `Recycle the T${p.t} ${fam.name} for ${B.scrapValue(p)} scrap`, () => { this.setSel(null); this.requestScrap(ref); }),
+      btn('sel-recycle', 'Recycle', `+${B.scrapValue(p)}`, `Recycle the T${p.t} ${fam.name} for ${B.scrapValue(p)} scrap`, () => { this.setSel(null); this.requestScrap(ref); }),
       // 1.10 Test & Compare: race this part against the current build before committing to it
       btn('sel-test', 'Test', 'vs now', `Test the T${p.t} ${fam.name} on track against your ${car.model}'s current build`, () => { this.setSel(null); openTestDrive(this.app, { car: this.s.activeCar, partId: p.id }); }),
     );

@@ -189,7 +189,7 @@ export function applyPreset(game: Game, preset: string) {
         for (const id of ['yard-sprint', 'crusher-run', 'rusty-ray', 'cul-de-sac', 'maple-mile', 'foundry-sprint', 'tapeback-trophy', 'foundry-final', 'harbor-launch']) s.events[id] = { wins: 1, starts: 2, bestPlace: 1, bestTime: 18 };
         s.stagesPaid = ENABLED_CARS.filter((c) => s.owned.includes(c.id)).flatMap((c) => carStages(c).map((d) => d.key));
         s.upgrades = { ...s.upgrades, storage: 1, printer: 2, crateTier: 2 };
-        fill(s, [['engine', 8], ['turbo', 6], ['engine', 4], ['tires', 3], ['turbo', 2], ['engine', 1]]);
+        fill(s, [['engine', 8], ['turbo', 6], ['turbo', 6], ['engine', 4], ['tires', 3], ['turbo', 2], ['engine', 1]]); // a T6 Turbo pair: one merge to a T7 (Overbuilt +2)
         s.shelf = ([['tires', 8], ['turbo', 7]] as [Family, number][]).map(([f, t]) => ({ id: s.nextPartId++, f, t, q: 'std' as const }));
         s.installed = { muscle: Object.fromEntries((['engine', 'tires', 'turbo'] as Family[]).map((f) => [f, { id: s.nextPartId++, f, t: 5, q: 'std' as const }])) };
         break;

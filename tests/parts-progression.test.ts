@@ -74,15 +74,15 @@ describe('Parts Progression: the fourth car with a T8 part', () => {
     const oldEngine = s0.installed.muscle!.engine!, oldTires = s0.installed.muscle!.tires!;
     const ids0 = partIds(s0);
     const cash0 = s0.cash, scrap0 = s0.scrap;
-    g.fitRecommended('muscle', NOW + 1000); // the T8 Engine and the T6 Turbo from the bench
+    g.fitRecommended('muscle', NOW + 1000); // the T8 Engine from the bench (the T6 Turbo pair waits to be merged)
     g.fitFromShelf(tires.id, 'muscle', NOW + 2000); // the T8 Tires from the shelf; the T5 Tires go onto the shelf
     const after = { clean: raceNow(g, 'clean'), ordinary: raceNow(g, 'ordinary') };
-    for (const k of ['clean', 'ordinary'] as const) lines.push(`  ${k.padEnd(8)} T5/T5/T5 ${before[k].time.toFixed(2)} s P${before[k].place} → T8/T8/T6 ${after[k].time.toFixed(2)} s P${after[k].place} (${(after[k].time - before[k].time).toFixed(2)} s)`);
+    for (const k of ['clean', 'ordinary'] as const) lines.push(`  ${k.padEnd(8)} T5/T5/T5 ${before[k].time.toFixed(2)} s P${before[k].place} → T8/T8/T5 ${after[k].time.toFixed(2)} s P${after[k].place} (${(after[k].time - before[k].time).toFixed(2)} s)`);
     lines.push(`  stats before: ${fmtStats(before.clean.stats)}`, `  stats after:  ${fmtStats(after.clean.stats)}`);
     console.log(lines.join('\n'));
     expect(after.clean.stats.top).toBeCloseTo(before.clean.stats.top, 9); // the primary stats stay at the T5 cap
     expect(after.clean.stats.grip).toBeCloseTo(before.clean.stats.grip, 9);
-    expect(after.clean.stats.over).toEqual({ engine: 3, tires: 3, turbo: 1 });
+    expect(after.clean.stats.over).toEqual({ engine: 3, tires: 3, turbo: 0 });
     expect(after.clean.time).toBeLessThan(before.clean.time - 0.1);
     expect(after.ordinary.time).toBeLessThan(before.ordinary.time - 0.1);
     expect(after.clean.time).toBeLessThan(after.ordinary.time); // clean shifting still decides
@@ -97,7 +97,27 @@ describe('Parts Progression: the fourth car with a T8 part', () => {
     expect('at' in (locatePart(back, oldEngine.id) ?? {})).toBe(true); // the T5 Engine is back on the bench
     expect(partIds(back)).toEqual(ids0);
     expect(back.crafted).toEqual(g.state.crafted);
-    expect(computeLoadout(back, 'muscle').stats.over).toEqual({ engine: 3, tires: 3, turbo: 1 });
+    expect(computeLoadout(back, 'muscle').stats.over).toEqual({ engine: 3, tires: 3, turbo: 0 });
+  });
+
+  it('a valuable merge leads to a useful action: the T6 Turbo pair merges into a T7 that is Overbuilt on the Ironhorse', () => {
+    const { g } = preset();
+    const s = g.state;
+    expect(recommendedFit(s, 'muscle').turbo).toBeUndefined(); // a pair above the cap: merge it first
+    const pair = s.board.map((p, i) => (p?.f === 'turbo' && p.t === 6 ? i : -1)).filter((i) => i >= 0);
+    const before = { clean: raceNow(g, 'clean'), ordinary: raceNow(g, 'ordinary') };
+    g.move({ zone: 'board', i: pair[0] }, { zone: 'board', i: pair[1] }, NOW + 1000);
+    const t7 = allParts(g.state).find((p) => p.f === 'turbo' && p.t === 7)!;
+    expect(t7).toBeTruthy();
+    expect(partOnCar(g.state, t7, 'muscle').line).toMatch(/runs as T5 \+ Overbuilt \+2 \(20% less bog after a poor shift\)/);
+    expect(recommendedFit(g.state, 'muscle').turbo?.part.id).toBe(t7.id);
+    const at = locatePart(g.state, t7.id)!;
+    g.installPart('muscle', (at as { at: { zone: 'board' | 'tray'; i: number } }).at, NOW + 2000); // just the Turbo
+    const after = { clean: raceNow(g, 'clean'), ordinary: raceNow(g, 'ordinary') };
+    console.log(`T7 Turbo fitted (T5/T5/T7): clean ${before.clean.time.toFixed(2)} → ${after.clean.time.toFixed(2)} s (a clean shift gains nothing from it), late shifts ${before.ordinary.time.toFixed(2)} → ${after.ordinary.time.toFixed(2)} s`);
+    expect(computeLoadout(g.state, 'muscle').stats.over).toEqual({ engine: 0, tires: 0, turbo: 2 });
+    expect(after.clean.time).toBeCloseTo(before.clean.time, 2);
+    expect(after.ordinary.time).toBeLessThan(before.ordinary.time - 0.01);
   });
 
   it('the same T8 Engine runs in full on the Corvo Rally, and the Ironhorse gets its Overbuilt bonus only', () => {
