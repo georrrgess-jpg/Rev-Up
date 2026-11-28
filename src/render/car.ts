@@ -3064,6 +3064,9 @@ export function drawHeroCar(ctx: CanvasRenderingContext2D, id: CarId | string, x
   ctx.restore();
 }
 
+/** Drop the cached hero bitmaps (the title screen renders a few very large ones once and releases them). */
+export function releaseHeroCache() { heroCache.clear(); }
+
 /** Simple helper to size a canvas to its CSS box with a capped pixel ratio. */
 export function fitCanvas(c: HTMLCanvasElement, maxDpr = 2): { w: number; h: number; dpr: number } {
   const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);

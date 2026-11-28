@@ -105,6 +105,54 @@ export function ignitionCue(car: CarId, engine?: PartLike | null) {
   v.stop(end, 0.4);
 }
 
+/** A tone that swells in and dies away (a rising whine, a passing whoosh), on the effects bus. */
+function swell(freq: number, slideTo: number, dur: number, peak: number, type: OscillatorType, when = 0, peakAt = 0.7) {
+  const l = live();
+  if (!l) return;
+  const t = l.ctx.currentTime + when;
+  const o = l.ctx.createOscillator(), g = l.ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + dur * peakAt);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(l.mix.sfx);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+
+/**
+ * Title intro sound design, cued by its shots: the electric whine of the cold open, the pass (whoosh and a falling
+ * Doppler pitch), the braking spray and the title's impact. Plays only while sound is already running (a replay from
+ * Settings); a first launch stays silent until the tap on Play. Never unlocks or waits for audio.
+ */
+export function introCue(kind: 'whine' | 'pass' | 'brake' | 'slam') {
+  const l = live();
+  if (!l || l.ctx.state !== 'running' || isMuted()) return;
+  if (kind === 'whine') {
+    swell(120, 520, 2.0, 0.035, 'sawtooth', 0, 0.9);
+    swell(240, 1040, 2.0, 0.05, 'sine', 0, 0.9);
+    noise(2.0, 0.05, 0, 500, 'lowpass');
+    tone(2600, 0.3, 'sine', 0.025, 0.42); // the light blade catches
+  } else if (kind === 'pass') {
+    swell(700, 1500, 0.85, 0.05, 'sawtooth', 0, 0.95);
+    swell(1500, 480, 0.7, 0.06, 'sawtooth', 0.85, 0.08); // Doppler: the pitch falls as it passes the camera
+    noise(0.45, 0.3, 0.7, 1400, 'bandpass');
+    noise(0.8, 0.22, 0.85, 450, 'bandpass');
+    const v = newEngine('tempest');
+    if (v) { const t = v.c.currentTime + 0.02; v.start(t); const end = runScript(v, t, [[0, 0.55, 1], [0.8, 0.97, 1], [0.95, 0.6, 0.2], [1.5, 0.25, 0]]); v.stop(end, 0.3); }
+  } else if (kind === 'brake') {
+    noise(0.9, 0.25, 0, 3200, 'highpass'); // the spray off the wet road
+    swell(1300, 380, 0.85, 0.04, 'sawtooth', 0, 0.1);
+    tone(95, 0.3, 'sine', 0.12, 0.8);
+  } else {
+    tone(72, 1.0, 'sine', 0.4, 0, 30); // the title lands: a deep hit, a crack and a shimmer
+    noise(0.5, 0.32, 0, 320, 'lowpass');
+    noise(0.12, 0.18, 0, 4000, 'highpass');
+    tone(2200, 0.8, 'triangle', 0.03, 0.03, 1700);
+  }
+}
+
 // dev-only probe for the browser checks (stripped from production builds)
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   void import('./audio').then((A) => {
