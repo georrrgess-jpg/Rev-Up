@@ -49,6 +49,9 @@ export function runIntro(app: App, opts: { replay?: boolean } = {}): Promise<voi
     const mode = reduced ? 'still' : first ? 'first' : 'quick';
 
     const stage = h('canvas', { class: 'intro-canvas', 'aria-hidden': 'true' });
+    const street = h('canvas', { class: 'intro-canvas intro-street', 'aria-hidden': 'true' });
+    // the camera: zoom, push-ins and shake are a transform on this layer, done by the compositor
+    const cam = h('div', { class: 'intro-cam', 'aria-hidden': 'true' }, street, stage);
     const cta = h('button', { class: 'btn primary intro-go' }, first ? 'Play' : 'Continue');
     const skip = h('button', { class: 'intro-skip', 'aria-label': 'Skip intro' }, 'Skip');
     const level = s.owned.length;
@@ -62,8 +65,8 @@ export function runIntro(app: App, opts: { replay?: boolean } = {}): Promise<voi
     const barBot = h('div', { class: 'intro-bar bottom', 'aria-hidden': 'true' });
     const grain = h('div', { class: 'intro-grain', 'aria-hidden': 'true' });
     const rain = h('div', { class: 'intro-rain', 'aria-hidden': 'true' });
-    const el = h('div', { class: `intro ${mode}${first ? ' first' : ' quick'}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Rev Up' },
-      stage,
+    const el = h('div', { class: `intro ${mode}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Rev Up' },
+      cam,
       rain,
       h('div', { class: 'intro-vignette', 'aria-hidden': 'true' }),
       grain, barTop, barBot,
@@ -71,10 +74,9 @@ export function runIntro(app: App, opts: { replay?: boolean } = {}): Promise<voi
       h('div', { class: 'intro-cta' }, cta, h('small', { class: 'intro-hint' }, first ? 'Tap anywhere to start' : 'Tap to continue')),
       skip,
     );
-    if (mode === 'still') el.classList.remove('first');
     app.root.append(el);
 
-    const film = new IntroFilm(stage, { id: hero, paint, trim: car.trim, style }, mode);
+    const film = new IntroFilm(stage, street, { id: hero, paint, trim: car.trim, style }, mode);
 
     // ---------------- layout ----------------
     const resize = () => {
@@ -106,6 +108,15 @@ export function runIntro(app: App, opts: { replay?: boolean } = {}): Promise<voi
     };
     const clearSlam = () => { word.style.opacity = ''; word.style.transform = ''; word.style.filter = ''; };
     const reveal = (cls: string) => el.classList.add(cls);
+    let lastCam = '', lastBg: boolean | null = null;
+    /** Apply the film's camera (canvas px → CSS px) and show the street layer when the film needs it. */
+    const setCam = (t: number, rest = false) => {
+      const c = film.camera(t, rest), d = film.dpr;
+      const v = `${(c.ox / d).toFixed(1)}px ${(c.oy / d).toFixed(1)}px|translate(${(c.sx / d).toFixed(1)}px,${(c.sy / d).toFixed(1)}px) scale(${c.z.toFixed(4)})`;
+      if (v !== lastCam) { lastCam = v; const [o, tr] = v.split('|'); cam.style.transformOrigin = o; cam.style.transform = tr; }
+      const bg = rest || film.bgOn(t);
+      if (bg !== lastBg) { lastBg = bg; street.style.visibility = bg ? 'visible' : 'hidden'; }
+    };
     let lastRain = -1, lastFast = false;
     /** Rain lives on the compositor: only its strength and its wind change with the shots. */
     const setRain = () => {
@@ -146,7 +157,7 @@ export function runIntro(app: App, opts: { replay?: boolean } = {}): Promise<voi
       tl += Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
       if (!film.ready) film.prepare();
       if (tl >= END) { toTitle(); return; }
-      film.draw(tl);
+      setCam(tl); film.draw(tl);
       dom(tl, true); setRain();
       raf = requestAnimationFrame(loop);
     };
@@ -168,15 +179,15 @@ export function runIntro(app: App, opts: { replay?: boolean } = {}): Promise<voi
       for (const c of ['mark-on', 'mark-in', 'slam', 'tag-in', 'cta-in', 'rest']) reveal(c);
       skip.hidden = true;
       restT0 = performance.now();
-      film.drawRest(0, reduced); setRain();
+      setCam(END, true); film.drawRest(0, reduced); setRain();
       if (!reduced) raf = requestAnimationFrame(restLoop);
       cta.focus({ preventScroll: true });
       if (!first) later(finish, reduced ? 600 : 150); // return launch: straight on into the Garage
     };
 
     const onResize = () => {
-      resize(); lastBar = -1;
-      if (phase === 'film') { film.prepare(true); film.draw(tl); dom(tl, false); } else film.drawRest((performance.now() - restT0) / 1000, reduced);
+      resize(); lastBar = -1; lastCam = ''; lastBg = null;
+      if (phase === 'film') { film.prepare(true); setCam(tl); film.draw(tl); dom(tl, false); } else { setCam(END, true); film.drawRest((performance.now() - restT0) / 1000, reduced); }
     };
     const finish = () => {
       if (phase === 'out') return;
@@ -228,11 +239,11 @@ export function runIntro(app: App, opts: { replay?: boolean } = {}): Promise<voi
       if (hold >= 0) {
         film.prepare(true);
         if (hold >= END) { tl = END; toTitle(); return; }
-        tl = hold; film.draw(hold); dom(hold, false); setRain();
+        tl = hold; setCam(hold); film.draw(hold); dom(hold, false); setRain();
         return;
       }
       last = performance.now();
-      film.draw(0); dom(0, true); setRain();
+      setCam(0); film.draw(0); dom(0, true); setRain();
       raf = requestAnimationFrame(loop);
     });
   });

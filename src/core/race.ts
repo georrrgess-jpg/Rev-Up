@@ -91,6 +91,12 @@ export interface Racer {
   bogF0?: number;
   /** Rivals' race craft for this start (see CRAFT; deterministic per seed and rival). */
   craft?: RivalCraft;
+  /** 1.14: the acceleration applied last step (m/s²); it changes at most SMOOTH.jerk per second. */
+  acc?: number;
+  /** 1.14: sim times of the last upshift and the last braking downshift, and the speed this braking zone began at. */
+  upT?: number; downT?: number; zoneV0?: number;
+  /** 1.14: this braking zone began too soon after a gear change to change down (unless the gear would lug). */
+  zoneHold?: boolean;
   /** Defending: seconds left of the push, and the segment it was used on (once per straight). */
   defendT?: number;
   defendSeg?: number;
@@ -247,6 +253,10 @@ export function fullTop(car: CarId): number {
   return v;
 }
 
+/** 1.14 Smooth Racing: how fast the car's acceleration may change (m/s³), and how firmly it eases onto a speed limit
+ *  (1/s: the share of the speed still to lose that it brakes, or still to gain that it pulls, per second). */
+export const SMOOTH = { jerk: 100, gain: 9, brakeEps: 0.05, slowA: 0.3 };
+
 /** Shift tuning (race workstream). */
 export const SHIFT = {
   /** Extra torque-cut seconds by grade, on top of the car's clean shift time. */
@@ -288,6 +298,15 @@ export const SHIFT = {
   downPerZone: 2,
   /** A braking zone ends after this long without braking. */
   zoneGapS: 0.3,
+  /** 1.14 Smooth Racing: no braking downshift within this long of an upshift (a gear just taken is not dropped again
+   *  straight away: the box holds it through the bend and pulls out of it a little lower in the revs)... */
+  downAfterUpS: 1.3,
+  /** ...nor within this long of the last braking downshift (a run of bends is not a run of gear changes)... */
+  downSpacingS: 2.5,
+  /** ...nor for a braking zone that loses less than this share of its entry speed... */
+  downMinDrop: 0.25,
+  /** ...unless the bend's speed would leave the current gear lugging below this share of the redline. */
+  lugBelow: 0.4,
   /** A green window that braking catches stays green (and a tap clean) this long. */
   brakeGraceS: 0.4,
   /** The judged window reaches this share of the way from the band top to the limiter. */
@@ -629,6 +648,7 @@ export class RaceSim {
     // Parts Progression: an Overbuilt Turbo spools back faster, so a poor shift bogs less (core/overbuilt.ts)
     r.bogDepth = bog > 0 ? Math.min(0.85, bog + SHIFT.bogTurbo * turboShare(r)) * overbuiltEffects(r.stats.over).bog : 0;
     r.gearT = this.t;
+    r.upT = this.t;
     if (!r.isPlayer) return;
     // the double-tap guard follows the player's own taps only: after an automatic shift the next green is live at once
     if (grade !== 'missed' && grade !== 'assist') this.lastShiftT = this.t;
@@ -647,6 +667,14 @@ export class RaceSim {
     let g = r.gear;
     while (g > 0 && r.gear - g < SHIFT.downPerZone && r.brakeTo / vr(g) < SHIFT.downshiftBelow && r.brakeTo / vr(g - 1) <= this.shiftWindow(r, g - 1)[0] - SHIFT.downLand) g--;
     return g;
+  }
+
+  /** 1.14: whether this braking zone should change down at all. A big slow-down always does; a small one, a zone right
+   *  after an upshift, or one soon after the last downshift only does when the bend would leave the gear lugging. */
+  private downshiftWanted(r: Racer): boolean {
+    const lugging = r.brakeTo / (this.gearTop(r) * drivetrainFor(r.car).gears[r.gear]) < SHIFT.lugBelow;
+    if (lugging) return true;
+    return !r.zoneHold && r.brakeTo <= (r.zoneV0 ?? Infinity) * (1 - SHIFT.downMinDrop);
   }
 
   /** Rival moments, newest last (the race screen calls out the ones near the player). */
@@ -689,12 +717,13 @@ export class RaceSim {
     // once per braking zone: straight into the gear the bend needs (up to downPerZone gears at once), so the needle
     // makes one clean jump instead of a saw-tooth. It waits until that gear lands below its green window, so the
     // next upshift always gets its whole window (the HUD flashes the change).
-    if (r.gear > 0 && r.braking && r.zoneDown === 0 && r.nitroLeft <= 0 && f < SHIFT.downshiftBelow && this.t - r.gearT >= SHIFT.downGapS) {
+    if (r.gear > 0 && r.braking && r.zoneDown === 0 && r.nitroLeft <= 0 && f < SHIFT.downshiftBelow && this.t - r.gearT >= SHIFT.downGapS && this.downshiftWanted(r)) {
       const into = this.downshiftTarget(r);
       if (into < r.gear && r.v / (this.gearTop(r) * d.gears[into]) <= this.shiftWindow(r, into)[0] - SHIFT.downLand) {
         const from = r.gear;
         r.gear = into;
         r.gearT = this.t;
+        r.downT = this.t;
         r.zoneDown = from - into;
         if (r.isPlayer) { this.lastDownT = this.t; this.autoDowns++; this.lastDown = { t: this.t, from, into }; this.gearEvent('down', from, into, 'auto-down', true); }
         return;
@@ -779,22 +808,41 @@ export class RaceSim {
     const late = !!r.craft?.late;
     const brake = st.grip * 9.81 * 0.9 * (late ? CRAFT.lateBrake : 1);
     const capMul = late ? CRAFT.lateCap : 1;
-    let cap = Infinity;
-    if (seg.radius) cap = bendCap(st.grip, seg.radius) * capMul;
+    // 1.14 Smooth Racing: the car's acceleration changes at a bounded rate (SMOOTH.jerk) — braking builds in and lets
+    // off, a shift's torque cut and its bog fade in and out, nitro and the bend exits ramp — instead of jumping from
+    // full throttle to full brake in one step. Braking starts a little earlier to cover the brake building up, and the
+    // car eases onto each limit (a bend's speed, the braking curve) instead of hitting it, so it never has to snap.
+    const acc = r.acc ?? 0;
+    const bendV = seg.radius ? bendCap(st.grip, seg.radius) * capMul : Infinity;
+    let cap = bendV;
     // look ahead to the next bend
     const nextSeg = this.track.segments[index + 1];
     if (nextSeg?.radius) {
       const dd = start + seg.length - r.x;
       const vc = bendCap(st.grip, nextSeg.radius) * capMul;
-      cap = Math.min(cap, Math.sqrt(vc * vc + 2 * brake * Math.max(0, dd)));
+      const lead = r.v * ((Math.max(0, acc) + brake) / SMOOTH.jerk / 2 + 1 / SMOOTH.gain);
+      cap = Math.min(cap, Math.sqrt(vc * vc + 2 * brake * Math.max(0, dd - lead)));
     }
-    r.braking = r.v > cap + 1e-9; // slowing for a bend (cruising at a bend's limit is not braking)
-    if (r.braking) { r.brakeT = this.t; r.brakeTo = Math.min(seg.radius ? bendCap(st.grip, seg.radius) * capMul : Infinity, nextSeg?.radius ? bendCap(st.grip, nextSeg.radius) * capMul : Infinity); }
+    const over = r.v > cap + SMOOTH.brakeEps;
+    // wanted: the engine's pull, eased off near a limit (proportional), at most full braking
+    const want = Math.max(-brake, Math.min(a, (cap - r.v) * SMOOTH.gain));
+    const step = SMOOTH.jerk * dt;
+    const applied = Math.max(acc - step, Math.min(acc + step, want));
+    // (no speed is ever gained above a bend's grip limit; the lead above keeps the car from arriving with speed to lose)
+    const vNew = Math.max(0, Math.min(r.v + applied * dt, Math.max(bendV, r.v)));
+    r.acc = (vNew - r.v) / dt;
+    r.v = vNew;
+    // braking for a bend: above the braking curve, or still slowing as the brake lets off (cruising at a bend's limit is
+    // not braking)
+    r.braking = over || r.acc < -SMOOTH.slowA;
+    if (r.braking) {
+      // a new braking zone: its entry speed, and whether it comes too soon after an upshift or the last downshift
+      if (this.t - r.brakeT > SHIFT.zoneGapS) { r.zoneV0 = r.v; r.zoneHold = this.t - (r.upT ?? -9) < SHIFT.downAfterUpS || this.t - (r.downT ?? -9) < SHIFT.downSpacingS; }
+      r.brakeT = this.t; r.brakeTo = Math.min(bendV, nextSeg?.radius ? bendCap(st.grip, nextSeg.radius) * capMul : Infinity);
+    }
     // cornering load: a bend taken near its grip limit squeals (0 on straights)
     if (seg.radius) r.slip = Math.max(r.slip, Math.max(0, Math.min(1, (r.v / bendCap(st.grip, seg.radius) - 0.8) / 0.2)));
     else if (r.zoneDown && this.t - r.brakeT > SHIFT.zoneGapS) r.zoneDown = 0;
-    if (r.v > cap) r.v = Math.max(cap, r.v - brake * dt);
-    else r.v = Math.min(cap, r.v + a * dt);
     const prevX = r.x;
     r.x += r.v * dt;
     // splits
