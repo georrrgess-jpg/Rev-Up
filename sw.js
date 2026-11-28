@@ -1,11 +1,11 @@
 /* Rev Up service worker — generated at build time from src/sw/sw-template.js.
  * Precaches one immutable revision of the app. Updates wait until the page asks
  * (after saving, on a safe screen), so HTML and hashed assets never mix versions. */
-const VERSION = 'e109e04fc532';
+const VERSION = 'a514767041bd';
 const SCOPE = '/Rev-Up/';
 const PREFIX = 'revup:' + SCOPE + ':';
 const CACHE = PREFIX + VERSION;
-const ASSETS = ["./","assets/barlow-latin-400-normal-qiz4-Cze.woff2","assets/barlow-latin-600-normal-DILqtrty.woff2","assets/barlow-latin-800-normal-s1sAMnoV.woff2","assets/index-BhcJXM4I.css","assets/index-CnIo_XxE.js","assets/intro-B1oxh5um.css","assets/intro-DhQk2pee.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","manifest.webmanifest","media/intro-film.mp4","media/intro-film.webm","media/intro-hero.jpg","media/reveal-stage.jpg","media/reveal-stage.mp4","media/reveal-stage.webm","index.html"];
+const ASSETS = ["./","assets/barlow-latin-400-normal-qiz4-Cze.woff2","assets/barlow-latin-600-normal-DILqtrty.woff2","assets/barlow-latin-800-normal-s1sAMnoV.woff2","assets/index-BhcJXM4I.css","assets/index-BrojMTcw.js","assets/intro-B1oxh5um.css","assets/intro-CqmFIlN8.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","manifest.webmanifest","media/intro-film.mp4","media/intro-film.webm","media/intro-hero.jpg","media/reveal-stage.jpg","media/reveal-stage.mp4","media/reveal-stage.webm","index.html"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
