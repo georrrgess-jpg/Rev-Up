@@ -1,3 +1,4 @@
+import { buyView } from '../core/buyCar';
 import type { CarStyle, PaintMaterial, WheelSetId } from '../render/car';
 import * as S from '../core/style';
 import { carStyle } from '../core/style';
@@ -354,6 +355,8 @@ export class ShowroomView implements View {
       // 1.10: an earned variant (the Kestrel 1600 R) shows its challenge chain instead of the Rep ladder, and is drawn
       // lit even before you earn it, so you can see what you are racing for
       const series = car.earnedBy === 'redline' && !owned ? RR.redlineView(state) : null;
+      // buy the next car for cash once you own the Lumen RS (core/buyCar.ts); the price shows as $??? until then
+      const buy = owned || series ? null : buyView(state, car.id);
       const label = pending ? 'Ready to reveal' : active ? 'Current car' : owned ? 'View' : series ? `Redline Series · ${series.done}/${series.of}` : isNext ? 'Next car' : 'Locked';
       const card = h('button', {
         class: `carcard${owned ? '' : ' locked'}${active ? ' active' : ''}`,
@@ -365,8 +368,9 @@ export class ShowroomView implements View {
           else if (series) {
             const st = series.next;
             this.app.toast(series.lockedWhy ? `${car.model}: finish the Redline Series. ${series.lockedWhy}.` : st ? `${car.model}: step ${st.series!.step} of ${series.of} · ${st.name} — ${st.goal}` : `${car.model}: finish the Redline Series`, { label: 'Race', run: () => this.app.go('race') });
-          } else if (isNext) this.app.toast(next.line, { label: 'Garage', run: () => this.app.go('garage') });
-          else this.app.toast(`Collect the previous cars to reach the ${car.model}`);
+          } else if (buy?.can) this.app.toast(`Buy the ${car.model} for $${buy.price!.toLocaleString('en-US')}? It skips its unlock steps.`, { label: 'Buy', run: () => this.app.game.buyCar(car.id) });
+          else if (isNext) this.app.toast(buy?.open ? `${next.line} · or ${buy.text.toLowerCase()}` : next.line, { label: 'Garage', run: () => this.app.go('garage') });
+          else this.app.toast(buy?.open ? `${car.model}: ${buy.text}` : `Collect the previous cars to reach the ${car.model}`);
         },
       }, canvas,
       h('div', { class: 'carcard-info' },
@@ -374,7 +378,8 @@ export class ShowroomView implements View {
         h('div', { class: 'cm' }, `${car.name} · T${car.cap} parts`),
         h('div', { class: 'car-status' }, label),
         series ? h('div', { class: 'car-need' }, h('div', { class: 'need-line' }, series.next ? `Next: ${series.next.name} · ${RR.prizeText(series.next.prize)}` : series.lockedWhy ?? ''), h('div', { class: 'bar' }, h('i', { style: `width:${Math.round((series.done / series.of) * 100)}%` })))
-          : isNext && next ? h('div', { class: 'car-need' }, h('div', { class: 'need-line' }, next.line.replace(/ to unlock the .*$/, '')), h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(next.progress * 100)}%` }))) : null));
+          : isNext && next ? h('div', { class: 'car-need' }, h('div', { class: 'need-line' }, next.line.replace(/ to unlock the .*$/, '')), h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(next.progress * 100)}%` }))) : null,
+        buy ? h('div', { class: `car-buy${buy.can ? ' can' : ''}${buy.open ? '' : ' hidden-price'}` }, buy.text) : null));
       this.redrawCards.push(() => studio(canvas, car.id, state.paints[car.id], 0, pending || isNext, !owned && !isNext && !series, owned ? carStyle(state, car.id) : undefined));
       return card;
     });

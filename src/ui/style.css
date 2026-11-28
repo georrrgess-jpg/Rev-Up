@@ -1001,3 +1001,8 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--amber2
 .race-filter .chip.on { background: var(--amber2); color: var(--amber-ink); }
 .hide-done .evt-row.st-done { display: none; }
 .hide-done .all-won { display: block; }
+
+/* Showroom: a car's cash price (opens with the Lumen RS; "$???" before that) */
+.carcard .car-buy { margin-top: 4px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); color: var(--muted); }
+.carcard .car-buy.can { color: var(--amber2); }
+.carcard .car-buy.hidden-price { opacity: .8; font-style: italic; }

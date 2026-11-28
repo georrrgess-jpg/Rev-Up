@@ -14,6 +14,7 @@ import * as J from './jobs'; // Job Board (New mechanic)
 import * as G from './goals'; // 1.9 Next Goal
 import * as SH from './shelf'; // 1.9 Parts Shelf
 import * as CI from './circuit'; // 1.9 Circuit (Racing workstream)
+import * as BC from './buyCar'; // buy the next car for cash (after the Lumen RS)
 import { settleTutorialForExistingSave } from './tutorial';
 import { RaceOutcome, RaceSetup, RaceSim, leanOutcome } from './race';
 import { KV, LoadResult, loadGame, writeGame } from './save';
@@ -276,6 +277,11 @@ export class Game {
   fitRecommended(car: CarId = this.state.activeCar, now = Date.now()) {
     this.input(now);
     return this.transact((d) => I.fitRecommended(d, car), now);
+  }
+  /** Buy the next car on the ladder outright (opens with the Lumen RS; see core/buyCar.ts). */
+  buyCar(car: CarId, now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => BC.buyCar(d, car), now);
   }
   buyTune(car: CarId, now = Date.now()) {
     this.input(now);

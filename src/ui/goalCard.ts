@@ -2,6 +2,7 @@
 // that goes straight to where that is earned (a race, a craft, an order, a Workshop area, the Parts Shelf or an
 // upgrade). "Change goal" picks another from Progression's goal options. Goals come from src/core/goals.ts through
 // the contracts adapter (the next car's requirements until that lands).
+import { buyView } from '../core/buyCar';
 import * as B from '../core/board';
 import * as P from '../core/progression';
 import type { SlotRef } from '../core/events';
@@ -199,6 +200,7 @@ export function openGoalSheet(app: App) {
   const carWhy = car && nextCar?.id === car
     ? `Fits parts up to T${nextCar.cap} (your ${cur.model}: T${cur.cap}). Stock it runs ${mph(nextCar.base.top)} mph before any parts; your ${cur.model} runs ${mph(computeLoadout(s).stats.top)} mph with its fitted parts.`
     : null;
+  const buy = car ? buyView(s, car) : null;
   const options = goalOptions(s).filter((o) => o.key !== g.key);
   const switchable = canPickGoal(app.game) && options.length > 0;
   const milestone = typeof g.sessionMilestone === 'string' ? g.sessionMilestone : g.sessionMilestone?.label ?? null;
@@ -217,6 +219,12 @@ export function openGoalSheet(app: App) {
     h('div', { class: 'goal-acts' },
       h('button', { class: 'btn primary', onclick: () => { close(); runGoalAction(app, g.action); } }, g.action.label),
       g.alt ? h('button', { class: 'btn', onclick: () => { close(); runGoalAction(app, g.alt!); } }, g.alt.label) : null),
+    // or buy it outright (opens with the Lumen RS; core/buyCar.ts) — the price stays $??? until then
+    buy ? h('div', { class: 'goal-buy' },
+      h('p', { class: 'why' }, buy.open ? 'Or skip the steps and buy it.' : 'Later in the game you can buy cars outright.'),
+      buy.open ? h('button', { class: `btn wide${buy.can ? ' primary' : ''}`, 'aria-disabled': String(!buy.can),
+        onclick: () => { if (!buy.can) { app.toast(buy.text); return; } close(); app.game.buyCar(buy.car.id); } }, buy.text)
+        : h('small', {}, buy.text)) : null,
     switchable ? h('h3', {}, 'Change goal') : null,
     switchable ? h('div', { class: 'goal-options' }, ...options.map((o) => h('button', {
       class: 'goal-option', onclick: () => { pickGoal(app.game, o.key); close(); app.toast(`Goal: ${o.title}`); },
