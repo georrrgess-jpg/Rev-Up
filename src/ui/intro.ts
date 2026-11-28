@@ -27,7 +27,10 @@ const BEAT = { fadeIn: 0.5, keyFrom: 0.3, keyTo: 2.2, sweepFrom: 0.7, sweepTo: 2
 
 interface Sprites { lit: HTMLCanvasElement; lamps: HTMLCanvasElement; fx: HTMLCanvasElement; rear: number; ground: number; carW: number; lamp: { x: number; y: number } }
 
-export function runIntro(app: App): Promise<void> {
+/** The current intro film; players who haven't watched it see it once on their next launch. */
+const FILM_ID = 'tunnel-1';
+
+export function runIntro(app: App, opts: { film?: boolean } = {}): Promise<void> {
   return new Promise((resolve) => {
     const s = app.game.state;
     const first = !s.settings.introSeen;
@@ -66,7 +69,8 @@ export function runIntro(app: App): Promise<void> {
     // Loaded as one blob (iOS Safari plays a whole file reliably from the offline cache, unlike ranged requests); if it
     // can't start quickly the canvas film below plays instead. Reduced motion shows its poster as a still.
     const base = import.meta.env.BASE_URL;
-    const film = first ? h('video', { class: 'intro-video', muted: '', playsinline: '', preload: 'auto', poster: `${base}media/intro-hero.jpg`, 'aria-hidden': 'true' }) as HTMLVideoElement : null;
+    const showFilm = !!opts.film || s.settings.filmSeen !== FILM_ID;
+    const film = showFilm ? h('video', { class: 'intro-video', muted: '', playsinline: '', preload: 'auto', poster: `${base}media/intro-hero.jpg`, 'aria-hidden': 'true' }) as HTMLVideoElement : null;
     let videoMode = false;
     if (film) {
       film.muted = true; film.defaultMuted = true; film.playsInline = true;
@@ -299,7 +303,7 @@ export function runIntro(app: App): Promise<void> {
       if (videoMode && film) { if (!reduced && film.duration && !film.ended) { film.currentTime = Math.max(0, film.duration - 0.06); } film.pause(); }
       else paintFrame(BEAT.end);
       cta.focus({ preventScroll: true });
-      if (!first) later(finish, reduced ? 600 : 150); // return launch: straight on into the Garage
+      if (!first && !film) later(finish, reduced ? 600 : 150); // return launch: straight on into the Garage (after a film, wait for Continue)
     };
 
     const onResize = () => { resize(); if (!videoMode) paintFrame(phase === 'film' ? filmT : BEAT.end); };
@@ -310,6 +314,7 @@ export function runIntro(app: App): Promise<void> {
       cancelAnimationFrame(raf);
       el.classList.add('out');
       if (first) app.game.setSetting('introSeen', true);
+      if (film) app.game.setSetting('filmSeen', FILM_ID);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', onResize);
       later(() => { if (film?.src.startsWith('blob:')) URL.revokeObjectURL(film.src); el.remove(); resolve(); }, reduced ? 120 : 320);

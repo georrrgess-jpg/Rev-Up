@@ -54,6 +54,7 @@ export function openSettings(app: App) {
       h('h3', {}, 'Install'),
       installHelp,
       h('p', {}, offline),
+      h('button', { class: 'btn wide', onclick: () => { close(); void import('./intro').then((m) => m.runIntro(app, { film: true })); } }, 'Watch the intro'),
       app.updateReady ? h('button', { class: 'btn primary', onclick: () => { game.saveNow(); app.updateReady?.(); } }, 'Update ready — reload') : null,
       h('h3', {}, 'Move your save'),
       h('p', {}, 'Safari and the Home Screen app can keep separate saves. Copy the code from one and import it in the other.'),

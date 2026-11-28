@@ -191,7 +191,7 @@ export interface GameState {
   /** 1.9 Time trials: personal-best ghost per event (compact samples of distance over time). */
   ghosts?: Record<string, { t: number; car: CarId; d: number[] }>;
   // ---- end Scrap & surplus
-  settings: { muted: boolean; reducedMotion: boolean; nitroCue: boolean; /** 0..1, default 0.7 */ musicVol?: number; /** 0..1, default 1 */ sfxVol?: number; /** the intro has been seen once (repeat launches are quick) */ introSeen?: boolean; /** 1.10 lighter race effects (fewer particles, no heat shimmer or streaks) */ lightFx?: boolean };
+  settings: { muted: boolean; reducedMotion: boolean; nitroCue: boolean; /** 0..1, default 0.7 */ musicVol?: number; /** 0..1, default 1 */ sfxVol?: number; /** the intro has been seen once (repeat launches are quick) */ introSeen?: boolean; /** 1.13 the id of the last intro film watched (a new film plays once for every player) */ filmSeen?: string; /** 1.10 lighter race effects (fewer particles, no heat shimmer or streaks) */ lightFx?: boolean };
   stats: { fusions: number; races: number; wins: number; mints: number; polished: number; scrapped: number; milestones: Record<string, number>; earned?: number; spent?: number };
   tips: Record<string, boolean>;
   /** 1.10 Redline onboarding: the first-session test run, step by step (resumable; skippable). */
@@ -392,6 +392,7 @@ function sanitizeRedline(m: GameState, g: Partial<GameState>) {
     if (v !== undefined && !(isNum(v) && v >= 0 && v <= 1)) delete m.settings[k];
   }
   if (m.settings.introSeen !== undefined && typeof m.settings.introSeen !== 'boolean') delete m.settings.introSeen;
+  if (m.settings.filmSeen !== undefined && typeof m.settings.filmSeen !== 'string') delete m.settings.filmSeen;
 }
 
 /** Migrate older save shapes forward. Returns null when the save cannot be used. */
