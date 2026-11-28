@@ -7,6 +7,7 @@
 // lets the ignition cue and the soundtrack play.
 // Repeat launches (settings.introSeen): about a second on the player's own car, then straight into the Garage.
 // Reduced motion: one still, lit frame and plain fades. Everything is drawn in 2D canvas from the shared car art.
+import { clipExt } from './clip';
 import './css/intro.css';
 import { ignitionCue, music } from '../audio-api';
 import { carStyle } from '../core/style';
@@ -60,6 +61,20 @@ export function runIntro(app: App): Promise<void> {
       skip,
     );
     app.root.append(el);
+
+    // ---------------- cinematic film (first launch): a pre-rendered clip of the flagship in a night tunnel ----------
+    // Loaded as one blob (iOS Safari plays a whole file reliably from the offline cache, unlike ranged requests); if it
+    // can't start quickly the canvas film below plays instead. Reduced motion shows its poster as a still.
+    const base = import.meta.env.BASE_URL;
+    const film = first ? h('video', { class: 'intro-video', muted: '', playsinline: '', preload: 'auto', poster: `${base}media/intro-hero.jpg`, 'aria-hidden': 'true' }) as HTMLVideoElement : null;
+    let videoMode = false;
+    if (film) {
+      film.muted = true; film.defaultMuted = true; film.playsInline = true;
+      el.insertBefore(film, stage);
+      if (reduced) { videoMode = true; el.classList.add('video'); }
+    }
+    /** The clip's beats (seconds into the clip): the wordmark lands as the camera settles, then Play. */
+    const VBEAT = { mark: 5.2, cta: 6.2 };
 
     // ---------------- drawing ----------------
     let W = 0, H = 0, dpr = 1;
@@ -228,6 +243,36 @@ export function runIntro(app: App): Promise<void> {
     let raf = 0;
     let filmT = 0;
     const timers: number[] = [];
+    /** Play the pre-rendered clip; the canvas film is the fallback if it can't start within ~1.6 s. */
+    function startFilm() {
+      if (!film) return;
+      let started = false;
+      const fallback = window.setTimeout(() => {
+        if (started || phase !== 'film') return;
+        film.remove(); el.classList.remove('video');
+        t0 = performance.now(); paintFrame(0); raf = requestAnimationFrame(loop);
+      }, 1600);
+      timers.push(fallback);
+      const src = `${base}media/intro-film.${clipExt(film)}`;
+      fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => { film.src = URL.createObjectURL(b); })
+        .catch(() => { film.src = src; })
+        .finally(() => { void film.play().catch(() => { /* autoplay refused: the fallback timer takes over */ }); });
+      film.addEventListener('playing', () => {
+        if (phase !== 'film' || started) return;
+        started = true; clearTimeout(fallback);
+        videoMode = true; el.classList.add('video');
+        const tick = () => {
+          if (phase !== 'film') return;
+          const ct = film.currentTime;
+          if (ct >= VBEAT.mark) reveal('mark-in');
+          if (ct >= VBEAT.cta) reveal('cta-in');
+          if (film.ended || (film.duration && ct >= film.duration - 0.05)) { toTitle(); return; }
+          raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      }, { once: true });
+    }
     const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
     const reveal = (cls: string) => el.classList.add(cls);
 
@@ -251,12 +296,13 @@ export function runIntro(app: App): Promise<void> {
       cancelAnimationFrame(raf); raf = 0;
       reveal('mark-in'); reveal('cta-in'); el.classList.add('rest');
       skip.hidden = true;
-      paintFrame(BEAT.end);
+      if (videoMode && film) { if (!reduced && film.duration && !film.ended) { film.currentTime = Math.max(0, film.duration - 0.06); } film.pause(); }
+      else paintFrame(BEAT.end);
       cta.focus({ preventScroll: true });
       if (!first) later(finish, reduced ? 600 : 150); // return launch: straight on into the Garage
     };
 
-    const onResize = () => { resize(); paintFrame(phase === 'film' ? filmT : BEAT.end); };
+    const onResize = () => { resize(); if (!videoMode) paintFrame(phase === 'film' ? filmT : BEAT.end); };
     const finish = () => {
       if (phase === 'out') return;
       phase = 'out';
@@ -266,7 +312,7 @@ export function runIntro(app: App): Promise<void> {
       if (first) app.game.setSetting('introSeen', true);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', onResize);
-      later(() => { el.remove(); resolve(); }, reduced ? 120 : 320);
+      later(() => { if (film?.src.startsWith('blob:')) URL.revokeObjectURL(film.src); el.remove(); resolve(); }, reduced ? 120 : 320);
     };
     /** The player chose to play: the ignition cue, a headlight flash, a beat of the soundtrack, then the Garage. */
     const go = () => {
@@ -276,7 +322,7 @@ export function runIntro(app: App): Promise<void> {
       phase = 'go';
       el.classList.add('go');
       if (!s.settings.muted) ignitionCue(s.activeCar);
-      if (!reduced) {
+      if (!reduced && !videoMode) {
         // flash the headlights once more: replay the flare beat over the resting frame
         const g0 = performance.now();
         const flashLoop = (now: number) => {
@@ -310,6 +356,10 @@ export function runIntro(app: App): Promise<void> {
       resize();
       t0 = performance.now();
       if (reduced) { toTitle(); return; }
+      if (film && !navigator.webdriver || film && new URLSearchParams(location.search).has('introVideo')) {
+        startFilm();
+        return;
+      }
       // dev only: ?introT=1.2 holds the film at that second, for reviewing frames
       const hold = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('introT') ?? NaN) : NaN;
       if (hold >= 0) { filmT = hold; if (hold >= BEAT.mark) reveal('mark-in'); if (hold >= BEAT.cta) reveal('cta-in'); paintFrame(hold); return; }

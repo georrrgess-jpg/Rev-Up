@@ -70,3 +70,19 @@
 .intro.still .intro-skip { animation: none; }
 .intro.still.go .wordmark span { animation: none; opacity: 1; }
 .intro:focus { outline: none; }
+
+/* Cinematic film (first launch): the pre-rendered clip fills the screen; the wordmark sits in the dark top third,
+   Play rests at the bottom; letterbox bars part as the title lands */
+.intro-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; background: #05070b; }
+.intro.video .intro-canvas { display: none; }
+.intro.video { grid-template-rows: minmax(6vh, .26fr) auto minmax(0, 1fr) auto; }
+.intro.video .intro-cta { grid-row: 4; margin: 0 0 4px; }
+.intro.video .intro-vignette { background: linear-gradient(180deg, rgba(3,5,8,.55) 0%, rgba(3,5,8,0) 30%, rgba(3,5,8,0) 62%, rgba(3,5,8,.85) 100%); }
+.intro.video::before, .intro.video::after { content: ''; position: absolute; left: 0; right: 0; height: 11vh; background: #000; z-index: 1; pointer-events: none;
+  transition: transform 1s cubic-bezier(.6,0,.2,1); }
+.intro.video::before { top: 0; }
+.intro.video::after { bottom: 0; }
+.intro.video.mark-in::before { transform: translateY(-100%); }
+.intro.video.mark-in::after { transform: translateY(100%); }
+.intro.video.go .intro-video { filter: brightness(1.35) saturate(1.2); transition: filter .25s ease-out; }
+.intro.video.still::before, .intro.video.still::after { display: none; }

@@ -1006,3 +1006,25 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--amber2
 .carcard .car-buy { margin-top: 4px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); color: var(--muted); }
 .carcard .car-buy.can { color: var(--amber2); }
 .carcard .car-buy.hidden-price { opacity: .8; font-style: italic; }
+
+/* Reveal: a filmed stage (looping clip, tinted per car), a light burst when the spotlight snaps on, a slow camera
+   push-in as the platform turns, and the name landing with a slide and glow */
+.reveal.filmed { background: #030305; }
+.reveal .rv-cam { position: absolute; inset: 0; transform: translateY(var(--lift, 0px)); transform-origin: 50% 64%; transition: transform 2.4s cubic-bezier(.25,.1,.25,1); will-change: transform; }
+.reveal .rv-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.reveal .rv-tint { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color; opacity: .55; }
+.reveal .rv-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(60% 45% at 50% 55%, rgba(255,255,255,.95), color-mix(in srgb, var(--rim, #fff) 55%, transparent) 45%, rgba(0,0,0,0) 75%); }
+.reveal[data-phase="spot"] .rv-flash { animation: rvFlash .55s ease-out both; }
+.reveal[data-phase="turn"] .rv-cam, .reveal[data-phase="done"] .rv-cam { transform: translateY(var(--lift, 0px)) scale(1.04); }
+.reveal[data-phase="done"] .rtext h2 { animation: rvName .6s cubic-bezier(.2,1.2,.4,1) both; text-shadow: 0 0 24px color-mix(in srgb, var(--rim, #ffc457) 60%, transparent), 0 2px 12px rgba(0,0,0,.85); }
+.reveal[data-phase="done"] .rtext .reveal-kicker { animation: fadeUp .4s ease-out both; }
+.reveal[data-phase="done"] .rtext .reveal-cap, .reveal[data-phase="done"] .rtext .m, .reveal[data-phase="done"] .reveal-actions { animation: fadeUp .45s ease-out .18s both; }
+@keyframes rvFlash { 0% { opacity: 0; } 18% { opacity: .9; } 100% { opacity: 0; } }
+@keyframes rvName { from { opacity: 0; transform: translateX(-18px) skewX(-10deg); letter-spacing: .12em; } to { opacity: 1; transform: none; letter-spacing: normal; } }
+.reveal.still .rv-cam { transition: none; transform: translateY(var(--lift, 0px)) !important; }
+.reveal.still .rv-flash { display: none; }
+.reveal.still .rtext * { animation: none !important; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* the lifted stage's lower edge fades into the room instead of ending in a line */
+.reveal .rv-cam::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 26%; pointer-events: none; background: linear-gradient(180deg, rgba(3,3,5,0), #030305 92%); }

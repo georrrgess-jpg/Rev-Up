@@ -1,3 +1,4 @@
+import { clipExt } from './clip';
 import { carStyle } from '../core/style';
 import { mph } from '../core/units';
 import { sfx, unlockAudio } from '../audio';
@@ -61,17 +62,37 @@ export class RevealOverlay {
   private dimmer: HTMLElement;
   private carReady = false;
   private warmTimer = 0;
+  /** The filmed stage: a looping clip of a spotlit round platform (its poster is the same stage, so it works at once).
+   *  The car is drawn on the clip's own platform; a tint layer gives each car its room colour. */
+  private stageVid: HTMLVideoElement;
+  private tint: HTMLElement;
+  private flash: HTMLElement;
+  private cam: HTMLElement;
 
   constructor(private app: App, private car: CarId, private onDone: () => void, private replay = false) {
     this.reduced = app.game.state.settings.reducedMotion;
     const c = carById(car);
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
     this.dimmer = h('div', { 'aria-hidden': 'true', style: 'position:absolute;inset:0;background:#030305;pointer-events:none;will-change:opacity' });
+    const base = import.meta.env.BASE_URL;
+    this.stageVid = h('video', { class: 'rv-film', muted: '', loop: '', playsinline: '', preload: 'auto', poster: `${base}media/reveal-stage.jpg`, 'aria-hidden': 'true' }) as HTMLVideoElement;
+    this.stageVid.muted = true; this.stageVid.defaultMuted = true; this.stageVid.playsInline = true;
+    if (!this.reduced) {
+      const src = `${base}media/reveal-stage.${clipExt(this.stageVid)}`;
+      fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => { this.stageVid.src = URL.createObjectURL(b); })
+        .catch(() => { this.stageVid.src = src; })
+        .finally(() => { void this.stageVid.play().catch(() => { /* the poster stays: same stage, still */ }); });
+    }
+    this.tint = h('div', { class: 'rv-tint', 'aria-hidden': 'true' });
+    this.flash = h('div', { class: 'rv-flash', 'aria-hidden': 'true' });
+    this.cam = h('div', { class: 'rv-cam' });
     this.textEl = h('div', { class: 'rtext' },
       h('div', { class: 'm' }, replay ? c.model : 'New car unlocked'),
       h('div', { class: 'instr' }, 'Pull the cover or tap to unveil'));
-    this.el = h('div', { class: 'reveal reveal-stage', role: 'dialog', 'aria-label': `Reveal the ${c.model}` },
-      this.dimmer, this.canvas, this.textEl,
+    this.cam.append(this.stageVid, this.tint, this.dimmer, this.canvas);
+    this.el = h('div', { class: `reveal reveal-stage filmed${this.reduced ? ' still' : ''}`, role: 'dialog', 'aria-label': `Reveal the ${c.model}` },
+      this.cam, this.flash, this.textEl,
       h('div', { class: 'rbtns' }, h('button', { class: 'btn sm', onclick: () => this.skip() }, 'Skip')));
     this.el.addEventListener('pointerdown', (e) => this.down(e));
     this.el.addEventListener('pointermove', (e) => this.move(e));
@@ -130,6 +151,7 @@ export class RevealOverlay {
 
   private go(p: Phase) {
     this.phase = p;
+    this.el.dataset.phase = p;
     this.t = 0;
     this.last = performance.now();
     const c = carById(this.car);
@@ -175,6 +197,8 @@ export class RevealOverlay {
     clearTimeout(this.warmTimer);
     window.removeEventListener('resize', this.requestDraw);
     if (!this.replay) this.app.game.finishReveal(this.car);
+    this.stageVid.pause();
+    if (this.stageVid.src.startsWith('blob:')) URL.revokeObjectURL(this.stageVid.src);
     this.el.remove();
     this.onDone();
   }
@@ -260,30 +284,26 @@ export class RevealOverlay {
     if (this.bgKey !== this.car) {
       this.bgKey = this.car;
       const [r, g, b] = room.wall;
-      this.el.style.background = `linear-gradient(to bottom, transparent 66%, ${room.floor} 66%), radial-gradient(80% 60% at 50% 35%, rgb(${Math.round(12 + r * 0.5)},${Math.round(10 + g * 0.5)},${Math.round(14 + b * 0.5)}), #030305 78%)`;
+      this.tint.style.background = `radial-gradient(70% 55% at 50% 40%, rgba(${r},${g},${b},0.55), rgba(${r},${g},${b},0.18) 70%)`;
+      this.tint.style.setProperty('--rim', room.rim);
+      this.el.style.setProperty('--rim', room.rim);
     }
     const dim = (0.92 * (1 - Math.round(lit * 40) / 40)).toFixed(3);
     if (this.dimmer.style.opacity !== dim) this.dimmer.style.opacity = dim;
     ctx.clearRect(0, 0, w, hh);
     // layout: the platform sits on the floor line; the car fills ~80% of its diameter
-    const base = Math.min(w * 0.84, hh * 1.25, 720 * dpr);
+    const base = Math.min(w * 0.76, hh * 1.25, 720 * dpr, 352 * Math.max(w / 720, hh / 1280) * 1.5);
     // the platform sits on the floor line, raised on short screens so the hero text below never covers the car
-    const px = w / 2, py = Math.max(hh * 0.42, Math.min(hh * 0.66, hh - 290 * dpr));
-    const rx = Math.min(w * 0.49, base * 0.66), ry = rx * 0.2, th = ry * 0.42;
-    this.stage(w, hh, px, py, rx, ry, th);
-    ctx.globalAlpha = 0.12 + 0.88 * lit;
-    ctx.drawImage(this.stageCache, 0, 0);
-    ctx.globalAlpha = 1;
-    // rim lights chase round the platform edge as it turns
-    const ang = (turn - 1) * Math.PI * 0.9;
-    for (let i = 0; i < 16; i++) {
-      const a = ang + (i / 16) * Math.PI * 2;
-      const s = Math.sin(a);
-      if (s < 0) continue; // only the front half of the rim is visible
-      ctx.fillStyle = room.rim;
-      ctx.globalAlpha = (0.25 + 0.75 * s) * (0.3 + 0.7 * lit);
-      ctx.fillRect(px + Math.cos(a) * rx - 2 * dpr, py + s * ry + th * 0.45 - 1.5 * dpr, 4 * dpr, 3 * dpr);
-    }
+    // the filmed stage is 720×1280 shown with object-fit: cover; its platform top is centred at 66.2% down, with a
+    // half-width of 48.9% of the frame and a 0.107 depth ratio (measured on the clip's poster)
+    const sc = Math.max(w / 720, hh / 1280);
+    const px = w / 2, py = (hh - 1280 * sc) / 2 + 847 * sc;
+    const rx = 352 * sc, ry = rx * 0.107, th = ry * 0.9;
+    // short screens: lift the whole filmed stage (clip and car together) so the hero text below never covers the car
+    const lift = Math.max(0, Math.round(py / dpr + 44 - (hh / dpr - 330)));
+    const liftV = `${-lift}px`;
+    if (this.el.style.getPropertyValue('--lift') !== liftV) this.el.style.setProperty('--lift', liftV);
+    void th; void this.stage;
     ctx.globalAlpha = 1;
     // the car is cached once per size and finish; a silhouette copy lets the light cue fade it up
     const cw = base;
