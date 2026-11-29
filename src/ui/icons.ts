@@ -6,7 +6,7 @@ import { h } from './dom';
 export type IconName =
   | 'garage' | 'race' | 'flag' | 'showroom' | 'settings' | 'help' | 'cash' | 'scrap' | 'rep' | 'crate' | 'shop'
   | 'merge' | 'fit' | 'store' | 'recycle' | 'nitro' | 'pit' | 'test' | 'pause' | 'close' | 'prev' | 'next'
-  | 'inspect' | 'paint' | 'compare' | 'jobs' | 'lock' | 'check' | 'car' | 'trophy' | 'play' | 'spares';
+  | 'inspect' | 'paint' | 'compare' | 'jobs' | 'lock' | 'check' | 'car' | 'trophy' | 'play' | 'spares' | 'sort';
 
 /** Path data per icon (stroked unless the element says fill). */
 const P: Record<IconName, string> = {
@@ -36,6 +36,8 @@ const P: Record<IconName, string> = {
   // a shelf holding two boxes
   store: '<path d="M3 20.5h18M4 20.5V3.5M20 20.5V3.5M4 12h16"/><rect x="6.5" y="6.5" width="5" height="5.5" rx=".6"/><rect x="13" y="14.8" width="5" height="5.7" rx=".6"/>',
   spares: '<path d="M3 20.5h18M4 20.5V3.5M20 20.5V3.5M4 12h16"/><rect x="6.5" y="6.5" width="5" height="5.5" rx=".6"/><rect x="13" y="14.8" width="5" height="5.7" rx=".6"/>',
+  // three bars, longest first, and a down arrow: Auto sort
+  sort: '<path d="M4 6h9M4 12h6.5M4 18h4"/><path d="M17.5 4.5v15M14.5 16.5l3 3 3-3"/>',
   // two chasing arrows
   recycle: '<path d="M19.5 9.5A8 8 0 0 0 5.2 7.3"/><path d="m4.5 3.6.7 3.7 3.7-.7"/><path d="M4.5 14.5a8 8 0 0 0 14.3 2.2"/><path d="m19.5 20.4-.7-3.7-3.7.7"/>',
   // a lightning bolt

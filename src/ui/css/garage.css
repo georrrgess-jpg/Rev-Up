@@ -141,7 +141,7 @@
 .garage .garage-body > .boardwrap { grid-row: 2; container-type: size; align-items: flex-start; }
 .garage .garage-body > .carrow { grid-row: 3; margin: 6px 0 0; }
 .garage .garage-body > .capnote { grid-row: 4; }
-.garage .garage-body > .hint { grid-row: 5; }
+.garage .garage-body > .boardbar { grid-row: 5; }
 .garage .garage-body > .trayrow { grid-row: 6; }
 .garage .boardwrap .board {
   --cell: min(var(--cell-js),
@@ -153,10 +153,16 @@
   position: sticky; bottom: 0; z-index: 2; margin-top: 0; padding: 5px 0 5px; background: var(--bg);
   box-shadow: 0 0 0 1px var(--bg); /* no sub-pixel seam of board showing at fractional zoom */
 }
-.garage .garage-body > .hint {
+.garage .garage-body > .boardbar {
   position: sticky; bottom: calc(max(var(--cell) * .8 + 10px, 44px) + 10px); z-index: 2; margin: 0; padding-top: 4px; background: var(--bg); box-shadow: 0 0 0 1px var(--bg);
 }
-.garage .garage-body > .hint:empty { padding: 0; }
+.garage .garage-body > .boardbar .hint:empty { padding: 0; }
+/* 1.15.1 the bar under the board: the hint, then Auto sort on the right */
+.boardbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.boardbar .hint { flex: 1 1 auto; min-width: 0; margin: 0; }
+.boardbar .sort-board { flex: none; margin-left: auto; min-height: 34px; padding: 4px 12px; gap: 5px; font-size: var(--fs-xs); border-radius: 999px; background: #222b37; border-color: #45525f; }
+.boardbar .sort-board .ico-svg { width: 16px; height: 16px; }
+.boardbar .hint:empty + .sort-board { margin-top: 2px; }
 
 /* short screens: tighter chrome so a full board fits more often without scrolling */
 @media (max-height: 700px) {
@@ -408,3 +414,11 @@
 /* ==== end Parts Progression (part art) ==== */
 /* Parts Progression: on the narrowest phones the picked-up part's four tools (Fit · Store · Recycle · Test) keep whole words */
 @media (max-width: 359px) { .garage .btn.tool .tl { font-size: 0.6875rem; letter-spacing: -0.01em; } .garage .btn.tool { padding-inline: 2px; } }
+@media (max-width: 360px) {
+  .boardbar .sort-board { padding: 4px 9px; min-width: 40px; }
+  .boardbar .sort-board .sl { display: none; }
+  .boardbar .hint { font-size: 11px; line-height: 1.25; }
+}
+@media (max-height: 640px) {
+  .boardbar .sort-board { min-height: 28px; padding-block: 2px; }
+}

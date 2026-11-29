@@ -252,6 +252,34 @@ export function hasAnyPair(s: GameState): boolean {
 // ---------------- Placement & crates ----------------
 
 /** Shared placement rule for every reward source: board first (reading order), then overflow tray. */
+const Q_RANK: Record<Quality, number> = { mint: 0, polished: 1, std: 2 };
+
+/** The order Auto sort uses: family (Engine, Tires, Turbo, Gearbox, Aero), then highest tier, then quality, then oldest. */
+export function sortKey(a: Part, b: Part): number {
+  const fo = Object.keys(FAMILIES) as Family[];
+  return fo.indexOf(a.f) - fo.indexOf(b.f) || b.t - a.t || Q_RANK[a.q] - Q_RANK[b.q] || a.id - b.id;
+}
+
+/** True when the board is already in Auto sort order (packed from the top-left, nothing out of place). */
+export function boardSorted(s: GameState): boolean {
+  const parts = s.board.filter((p): p is Part => !!p);
+  const want = [...parts].sort(sortKey);
+  return want.every((p, i) => s.board[i]?.id === p.id);
+}
+
+/**
+ * 1.15.1 Auto sort: pack every board part into reading order from the top-left, grouped by family, best tier first,
+ * so pairs sit next to each other and the free cells collect at the bottom. The spare rack is left alone.
+ */
+export function sortBoard(s: GameState): GameEvent[] {
+  const parts = s.board.filter((p): p is Part => !!p).sort(sortKey);
+  let moved = 0;
+  const next: (Part | null)[] = s.board.map((_, i) => parts[i] ?? null);
+  next.forEach((p, i) => { if (p && s.board[i]?.id !== p.id) moved++; });
+  s.board = next;
+  return [{ type: 'sorted', moved }];
+}
+
 export function firstFree(s: GameState): SlotRef | null {
   const b = s.board.findIndex((p) => !p);
   if (b >= 0) return { zone: 'board', i: b };

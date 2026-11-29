@@ -119,6 +119,11 @@ export class Game {
     this.input(now);
     return this.transact((d) => B.buyCrate(d, kind, family), now);
   }
+  /** 1.15.1 Auto sort the board (see B.sortBoard). */
+  sortBoard(now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => B.sortBoard(d), now);
+  }
   /** Merge every pair; `family` (Bench rank 2, Batch merge) merges that family only. */
   mergeAll(now = Date.now(), family?: Family) {
     this.input(now);

@@ -50,6 +50,8 @@ export class GarageView implements View {
   private trayEl: HTMLElement;
   private pressEl: HTMLButtonElement;
   private hintEl: HTMLElement;
+  private boardBar: HTMLElement;
+  private sortBoardBtn: HTMLButtonElement;
   private cratesBtn: HTMLButtonElement;
   private printerBar: HTMLElement;
   private mergeAllBtn: HTMLButtonElement;
@@ -92,6 +94,9 @@ export class GarageView implements View {
       icon('recycle', 'pi'), h('span', { class: 'pl' }, 'Recycle'));
     this.pressEl.addEventListener('click', () => this.onPressTap());
     this.hintEl = h('div', { class: 'hint', role: 'status' });
+    // 1.15.1 Auto sort, on the bar right under the board (beside the hint), so it is one thumb-reach from the parts
+    this.sortBoardBtn = h('button', { class: 'btn sm sort-board', 'aria-label': 'Auto sort the parts board', title: 'Sort the board: grouped by part, best first', onclick: () => this.onSortBoard() }, icon('sort'), h('span', { class: 'sl' }, 'Sort'));
+    this.boardBar = h('div', { class: 'boardbar' }, this.hintEl, this.sortBoardBtn);
     this.printerBar = h('i');
     this.cratesBtn = h('button', { class: 'btn tool crates', onclick: () => this.onCrates() });
     this.mergeAllBtn = h('button', { class: 'btn tool', 'data-coach': 'merge-all', onclick: () => this.onMergeAll() });
@@ -114,7 +119,7 @@ export class GarageView implements View {
         h('div', { class: 'boardwrap' }, this.boardEl),
         h('div', { class: 'carrow' }, this.carBtn, this.equipEl), this.capEl,
         h('div', { class: 'trayrow' }, sortBtn, this.trayEl, this.pressEl),
-        this.hintEl),
+        this.boardBar),
       this.actionsEl = h('div', { class: 'actions' }, this.cratesBtn, shopBtn, this.mergeAllBtn, this.selBar, this.raceBtn),
     );
     this.coach = new Coach(this.el,
@@ -128,6 +133,9 @@ export class GarageView implements View {
     // the view also changes height without a window resize (the top bar can take a second row)
     let lastH = 0;
     new ResizeObserver(() => { const hh = this.el.clientHeight; if (this.visible && hh !== lastH) { lastH = hh; this.layout(); } }).observe(this.el);
+    // the bar under the board (hint + Sort) can change height with its text: re-fit the board so nothing hides under it
+    let barH = 0;
+    new ResizeObserver(() => { const hh = this.boardBar.offsetHeight; if (this.visible && hh !== barH) { barH = hh; this.layout(); } }).observe(this.boardBar);
     // the board's row is what the other rows leave: re-fit when one of them changes height (a hint line, the goal card)
     // (not mid-drag: the hint line comes and goes under the finger; the board re-fits once the part is let go)
     const rows = new ResizeObserver(() => { if (!this.visible) return; if (this.drag) this.refitAfterDrag = true; else this.layout(); });
@@ -166,7 +174,7 @@ export class GarageView implements View {
     const pad = 10; // board padding + border, both sides
     const vw = body.clientWidth - 4;
     const cellW = (Math.min(vw, 560) - pad - gap * (s.cols - 1)) / s.cols;
-    const fixed = [this.goal.el, this.el.querySelector('.carrow')!, this.capEl, this.hintEl]
+    const fixed = [this.goal.el, this.el.querySelector('.carrow')!, this.capEl, this.boardBar]
       .reduce((a, e) => a + (e as HTMLElement).offsetHeight, 0) + 14;
     // the board takes what is left; the spare rack (0.8 of a cell, plus its frame) sits under it
     const H = body.clientHeight - fixed;
@@ -610,7 +618,7 @@ export class GarageView implements View {
     this.hintEl.classList.remove('bad');
     // the first session's coach says what to do; once it is skipped or over, the hint line does
     const coached = onboardActive(s);
-    if (!s.stats.milestones.firstMerge) t = coached ? '' : 'Drag two matching parts together to merge them';
+    if (!s.stats.milestones.firstMerge) t = coached ? '' : 'Drag matching parts together to merge';
     else if (s.stats.races === 0 && !s.pendingRace) t = coached ? '' : 'Merged! Tap Race to earn cash and Rep';
     else if (this.sel && coached) t = '';
     else if (this.sel) {
@@ -1314,6 +1322,32 @@ export class GarageView implements View {
       return;
     }
     this.app.game.openCrates();
+  }
+
+  /** 1.15.1 Auto sort: parts glide from their old cells to their new ones (FLIP, transform only). */
+  private onSortBoard() {
+    const s = this.s;
+    if (!s.board.some(Boolean)) { this.app.toast('The board is empty'); return; }
+    if (B.boardSorted(s)) { this.app.toast('Already sorted'); return; }
+    this.setSel(null);
+    this.flushFx();
+    const before = new Map<number, DOMRect>();
+    s.board.forEach((p, i) => { if (p && this.cells[i]) before.set(p.id, this.cells[i].getBoundingClientRect()); });
+    this.app.game.sortBoard();
+    sfx.place();
+    if (this.s.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const glide = () => this.s.board.forEach((p, i) => {
+      const was = p && before.get(p.id);
+      const cell = this.cells[i];
+      const art = cell?.firstElementChild as HTMLElement | null;
+      if (!was || !art) return;
+      const now = cell.getBoundingClientRect();
+      const dx = was.left - now.left, dy = was.top - now.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      art.animate([{ transform: `translate(${dx}px, ${dy}px)`, zIndex: 3 }, { transform: 'none', zIndex: 3 }],
+        { duration: 340 + Math.min(160, Math.hypot(dx, dy) * 0.25), delay: Math.min(120, i * 6), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    });
+    glide();
   }
 
   private onMergeAll() {
