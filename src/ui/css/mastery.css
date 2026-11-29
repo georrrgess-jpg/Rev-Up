@@ -7,7 +7,8 @@
 .mastery .ms-nav, .mastery .topx { min-height: 44px; min-width: 44px; padding: 4px 8px; flex: none; }
 .mastery .ms-stage { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #0b0e13; }
 .mastery .ms-car { display: block; width: 100%; height: clamp(120px, 34vw, 190px); }
-.mastery .ms-sig { position: absolute; left: 10px; top: 8px; display: flex; flex-direction: column; text-shadow: 0 1px 3px #000; }
+.mastery .ms-stage { display: flex; flex-direction: column-reverse; }
+.mastery .ms-sig { display: flex; flex-direction: column; padding: 8px 10px 0; } /* 1.17 lead: above the car, never over its roof */
 .mastery .ms-sig b { font-size: var(--fs-sm); }
 .mastery .ms-sig small { color: var(--muted); font-size: var(--fs-2xs); font-weight: var(--w-strong); }
 .mastery .ms-lesson { margin: 0; font-size: var(--fs-sm); line-height: 1.35; padding: 8px 10px; border-radius: 10px; background: var(--bg2); border-left: 3px solid var(--gold); }

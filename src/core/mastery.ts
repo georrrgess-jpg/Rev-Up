@@ -338,6 +338,15 @@ export function applyRace(s: GameState, input: { mode: 'live' | 'quick'; car: Ca
     const nx = nextStep(s, input.car);
     mp.pin = nx ? { car: input.car, step: nx.step.id } : null;
   }
+  // 1.17 lead: the pinned goal always gets a line when this race could count for it, even without progress, so a
+  // returning player sees what they are chasing and what it asks for ("Hole Shot · not yet: a perfect launch …")
+  if (pinned && !rec.done.includes(pinned) && !progressLines.some((l) => l.pin) && !lines.length) {
+    const st = path.steps.find((x) => x.id === pinned);
+    if (st && f.tags.has(st.course ?? 'any') && !(input.mode === 'quick' && isSkill(st))) {
+      const have = usesEvents(st) ? (rec.ev?.[st.id]?.length ?? 0) : rec.p[st.id] ?? 0;
+      progressLines.push({ text: `${st.title} ${shortProgress(st, have)} · ${st.text}`, pin: true });
+    }
+  }
   progressLines.sort((a, b) => Number(b.pin) - Number(a.pin));
   for (const l of progressLines) if (lines.length < 3) lines.push({ text: l.text });
   remember();
