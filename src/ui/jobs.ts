@@ -29,11 +29,11 @@ export function levelBlock(app: App, compact = false): HTMLElement {
   const s = app.game.state;
   const L = J.levelInfo(s);
   const toGo = Math.max(0, xpFor(L.nextLevel) - L.xp);
-  return h('div', { class: `jb-level${compact ? ' compact' : ''}`, 'aria-label': `Garage Level ${L.level}. ${toGo} XP to level ${L.nextLevel}: ${J.rewardText(s, L.next)}` },
+  return h('div', { class: `jb-level${compact ? ' compact' : ''}`, 'aria-label': `Garage Level ${L.level}. ${toGo} XP to level ${L.nextLevel}: ${J.levelRewardText(s, L.nextLevel)}` },
     h('div', { class: 'jb-lv' }, h('span', { class: 'jb-lvnum' }, `Lv ${L.level}`), h('b', {}, 'Garage Level')),
     h('div', { class: 'jb-lvbody' },
       h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(L.frac * 100)}%` })),
-      h('div', { class: 'jb-next' }, h('span', {}, `Lv ${L.nextLevel}: `), h('b', {}, J.rewardText(s, L.next)), h('span', { class: 'jb-togo' }, ` · ${toGo} XP to go`))));
+      h('div', { class: 'jb-next' }, h('span', {}, `Lv ${L.nextLevel}: `), h('b', {}, J.levelRewardText(s, L.nextLevel)), h('span', { class: 'jb-togo' }, ` · ${toGo} XP to go`))));
 }
 
 /** One job: what to do, how far along, what it pays (with the streak), and its action. */

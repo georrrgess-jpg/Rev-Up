@@ -2,7 +2,7 @@
 // as the action that finished the job), timed refills that respect the save's clock (rollback clamped, one job per
 // slot so reloads and time away never stack), the streak, and Garage Level rewards (granted once per level).
 // Every function that changes state runs inside Game.transact. Owned by the New mechanic workstream.
-import {
+import { AUTO_FIT_LEVEL,
   DELIVER_POLISHED, DELIVER_SHARE, JOBS_UNLOCK_RACES, JOB_PAY, JOB_PAY_MIN, JOB_REFILL_FAST_S, JOB_REFILL_S, JOB_SKIP_S,
   JOB_SLOTS, JOB_SLOTS_MAX, JOB_WEIGHT, JobKind, LevelReward, STREAK_IDLE_S, STREAK_MAX_BONUS, STREAK_STEP, levelReward, xpFor,
 } from '../data/jobs';
@@ -405,6 +405,12 @@ const pickStyle = (s: GameState, kind: 'livery' | 'wheel' | 'paint') =>
   STYLE_ITEMS.filter((i) => i.kind === kind && !(s.owns ?? []).includes(i.id) && !i.blurb.includes('Earned')).sort((a, b) => a.price - b.price)[0];
 
 /** What a level gives, in words (the board shows the next one before you reach it). */
+/** A level's reward as players read it (1.18: the Auto Fit level says so). */
+export function levelRewardText(s: GameState, level: number): string {
+  const t = rewardText(s, levelReward(level));
+  return level === AUTO_FIT_LEVEL ? `${t} · Auto Fit unlocked` : t;
+}
+
 export function rewardText(s: GameState, r: LevelReward): string {
   switch (r.kind) {
     case 'crates': return `${r.crates} crates and ${r.scrap} scrap`;
@@ -429,7 +435,7 @@ export function rewardPart(s: GameState): { family: Family; tier: number } {
 
 function grantLevel(s: GameState, j: JobsState, level: number, events: GameEvent[]): string {
   const r = levelReward(level);
-  const text = rewardText(s, r);
+  const text = levelRewardText(s, level);
   const crates = (n: number) => { for (let k = 0; k < n; k++) s.crates.push({ kind: 'std', source: 'shop' }); };
   switch (r.kind) {
     case 'crates': crates(r.crates); s.scrap += r.scrap; break;

@@ -477,3 +477,12 @@
 .view.garage .press { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 5px rgba(0,0,0,.3); }
 /* the full-board recovery reads as a warm call, not an error */
 .view.garage .hint .recover { border-color: var(--amber); background: linear-gradient(180deg, #3a2a12, #2a1e0e); color: var(--amber2); min-height: 40px; }
+
+/* 1.18 Auto Fit, on the bar under the board (left of Storage); glows green when it would fit something */
+.boardbar .autofit { flex: none; min-height: 40px; padding: 4px 11px; gap: 5px; font-size: var(--fs-xs); border-radius: 999px; background: #222b37; border-color: #45525f; }
+.boardbar .autofit[hidden] { display: none; }
+.boardbar .autofit .ico-svg { width: 16px; height: 16px; }
+.boardbar .autofit.ready { border-color: var(--green, #6fd38a); color: #d9f5d3; background: #1f3320; box-shadow: 0 0 0 1px rgba(111,211,138,.35), 0 0 12px rgba(111,211,138,.25); }
+@media (max-width: 380px) { .boardbar .autofit .sl-long { display: none; } .boardbar .autofit { padding-inline: 9px; } }
+/* with Auto Fit in the bar, a hint takes its own line on narrow phones so it never squeezes into a column */
+@media (max-width: 380px) { .boardbar { flex-wrap: wrap; row-gap: 4px; } .boardbar .hint:not(:empty) { flex: 1 1 100%; } }

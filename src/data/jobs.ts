@@ -52,6 +52,9 @@ export type LevelReward =
   | { kind: 'badge'; badge: string; crates: number }
   | { kind: 'part' };
 
+/** 1.18 Auto Fit (one tap fits the best parts from the bench, spare rack and Parts Storage) opens at this Garage Level. */
+export const AUTO_FIT_LEVEL = 4;
+
 /** The first ten levels by hand; beyond, a repeating pattern (a Polished part every third level). */
 export const LEVEL_REWARDS: Record<number, LevelReward> = {
   2: { kind: 'crates', crates: 2, scrap: 20 },

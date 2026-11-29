@@ -1,3 +1,4 @@
+import * as AF from './autofit';
 import * as I from './install';
 import { eventById } from '../data/tables';
 import * as S from './style';
@@ -302,6 +303,11 @@ export class Game {
   movePartBetweenCars(fromCar: CarId, family: Family, toCar: CarId, now = Date.now()) {
     this.input(now);
     return this.transact((d) => I.movePartBetweenCars(d, fromCar, family, toCar), now);
+  }
+  /** 1.18 Auto Fit: the best parts from the bench, spare rack and Parts Storage, in one tap (core/autofit.ts). */
+  autoFit(car: CarId = this.state.activeCar, now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => AF.autoFit(d, car), now);
   }
   fitRecommended(car: CarId = this.state.activeCar, now = Date.now()) {
     this.input(now);

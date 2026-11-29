@@ -1,3 +1,4 @@
+import * as AF from '../core/autofit'; // 1.18 Auto Fit
 import { sfx } from '../audio';
 import { gsfx } from '../audio-garage';
 import * as B from '../core/board';
@@ -55,6 +56,7 @@ export class GarageView implements View {
   private boardBar: HTMLElement;
   private sortBoardBtn: HTMLButtonElement;
   private storageBtn: HTMLButtonElement;
+  private autoFitBtn: HTMLButtonElement;
   private cratesBtn: HTMLButtonElement;
   private printerBar: HTMLElement;
   private mergeAllBtn: HTMLButtonElement;
@@ -103,7 +105,9 @@ export class GarageView implements View {
     // with a part picked up, it offers that part first)
     this.storageBtn = h('button', { class: 'btn sm storage-open', 'data-coach': 'storage', onclick: () => this.openStorage() },
       icon('store'), h('span', { class: 'sl' }, h('span', { class: 'sl-long' }, 'Parts '), 'Storage'), h('span', { class: 'st-n num' }));
-    this.boardBar = h('div', { class: 'boardbar' }, this.hintEl, this.storageBtn, this.sortBoardBtn);
+    // 1.18 Auto Fit (opens at Garage Level AUTO_FIT_LEVEL): the best parts from the bench, rack and Storage in one tap
+    this.autoFitBtn = h('button', { class: 'btn sm autofit', hidden: true, onclick: () => this.onAutoFit() }, icon('fit'), h('span', { class: 'sl' }, h('span', { class: 'sl-long' }, 'Auto '), 'Fit'));
+    this.boardBar = h('div', { class: 'boardbar' }, this.hintEl, this.autoFitBtn, this.storageBtn, this.sortBoardBtn);
     this.printerBar = h('i');
     this.cratesBtn = h('button', { class: 'btn tool crates', onclick: () => this.onCrates() });
     this.mergeAllBtn = h('button', { class: 'btn tool', 'data-coach': 'merge-all', onclick: () => this.onMergeAll() });
@@ -509,7 +513,7 @@ export class GarageView implements View {
     this.mergeAllBtn.classList.toggle('off', !hasPair);
     this.mergeAllBtn.setAttribute('aria-label', unlocked ? `Merge All: ${hasPair ? 'pairs ready' : 'no pairs on the bench'}` : `Merge All unlocks after ${racesLeft} more finishes`);
     this.mergeAllBtn.title = unlocked ? '' : `Opens in ${racesLeft} race${racesLeft === 1 ? '' : 's'}`;
-    this.renderStorageBtn();
+    this.renderStorageBtn(); this.renderAutoFitBtn();
     const open = B.freeSlots(s);
     this.benchStatus.textContent = open ? `${open} free` : 'Full';
     this.benchStatus.parentElement?.classList.toggle('full', !open);
@@ -547,6 +551,7 @@ export class GarageView implements View {
 
   private fitBenchUpgrades() {
     const s = this.s;
+    if (AF.autoFitUnlocked(s)) { this.onAutoFit(); return; } // 1.18: once unlocked, the car tile's fit uses Auto Fit (Storage too)
     const up = this.benchUpgrade();
     if (!up) return;
     const car = s.activeCar;
@@ -1150,7 +1155,7 @@ export class GarageView implements View {
     this.renderHighlights();
     this.renderHint();
     this.renderSelBar();
-    this.renderStorageBtn();
+    this.renderStorageBtn(); this.renderAutoFitBtn();
   }
 
   // ---------------- 1.16 Parts Storage ----------------
@@ -1177,6 +1182,32 @@ export class GarageView implements View {
 
   /** The Parts Storage button: its count, and a cue when it can help right now (a stored part would upgrade the car,
    *  the picked-up part is over the cap, or the board is full and Storage has room). */
+  /** 1.18 Auto Fit: shown once unlocked; glows when it would fit something. */
+  private renderAutoFitBtn() {
+    const s = this.s;
+    const on = AF.autoFitUnlocked(s);
+    if (this.autoFitBtn.hidden === on) this.autoFitBtn.hidden = !on;
+    if (!on) return;
+    const n = AF.autoFitPlan(s).picks.length;
+    this.autoFitBtn.classList.toggle('ready', n > 0);
+    const aria = n ? `Auto Fit: fit ${n} better part${n > 1 ? 's' : ''} on your ${carById(s.activeCar).model}` : 'Auto Fit: your best parts are already fitted';
+    if (this.autoFitBtn.getAttribute('aria-label') !== aria) this.autoFitBtn.setAttribute('aria-label', aria);
+  }
+
+  private onAutoFit() {
+    const s = this.s;
+    const plan = AF.autoFitPlan(s);
+    if (!plan.picks.length) { this.app.toast('Your best parts are already fitted'); return; }
+    this.setSel(null);
+    this.flushFx();
+    const ev = this.app.game.autoFit();
+    if (!ev.some((e) => e.type === 'install' || e.type === 'move-fit')) return;
+    gsfx.recommended();
+    const what = plan.picks.map((p) => `T${p.part.t} ${FAMILIES[p.f].name}`).join(', ');
+    const bits = statDelta(plan.before, plan.after);
+    this.app.toast(`Auto Fit: ${what}${bits.length ? ` · ${bits.join(' · ')}` : ''}`);
+  }
+
   private renderStorageBtn() {
     const s = this.s;
     const used = B.shelfParts(s).length, cap = B.shelfCap(s);
