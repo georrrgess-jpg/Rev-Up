@@ -72,7 +72,10 @@
 /* the partner part: a copy flying from where it was into the merge cell */
 .mfly { position: absolute; inset: 0; z-index: 2; pointer-events: none; will-change: transform, opacity;
   animation: mFly .17s cubic-bezier(.55, 0, .75, .4) var(--fdelay, 0ms) both; }
-.mfly > .part { width: 100%; height: 100%; }
+.mfly-tile { width: 100%; height: 100%; border-radius: 9px; display: grid; place-items: center; border: 1.5px solid color-mix(in srgb, var(--metal, #5a4838) 55%, #2a2118);
+  background: radial-gradient(120% 90% at 30% 20%, #3a3430 0%, #211b17 70%); box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+.mfly-tile.q-polished { border-color: var(--silver); } .mfly-tile.q-mint { border-color: var(--gold); }
+.mfly-tile img { width: 80%; height: 80%; }
 @keyframes mFly { from { transform: translate3d(var(--dx), var(--dy), 0) scale(1.04); opacity: 1; } 85% { opacity: 1; } to { transform: translate3d(0, 0, 0) scale(.7); opacity: 0; } }
 /* the pop: a flash on the tile and a ring in the family colour (or gold / silver / white for rare and high tiers) */
 .mfx { position: absolute; inset: -2px; z-index: 4; pointer-events: none; border-radius: 12px; }
@@ -105,7 +108,7 @@
 .racelist.cv-all > * { content-visibility: visible; }
 
 /* ---------------------------------------------------------------- Showroom: the car slides between stages */
-.show-hero canvas.hero-next { position: absolute; pointer-events: none; }
+.show-hero > canvas.stage-back { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; }
 .show-hero { touch-action: pan-y; }
 
 /* ---------------------------------------------------------------- reduced motion: no movement at all */

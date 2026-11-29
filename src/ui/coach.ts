@@ -159,9 +159,9 @@ const SEL = {
   fitRecommended: '.sheet [data-coach="fit-recommended"], .sheet .fit-confirm .btn.primary:not(.off)',
 };
 
-// (a hidden screen stays mounted under content-visibility, so it is checked by class before any layout is read)
 /** Short-lived effects (merge flashes, floating labels, the drag ghost): never a cue's target. */
 const FX = '.floater, .mfx, .mfly, .mburst, .flyer, .ghost';
+// (a hidden screen stays mounted under content-visibility, so it is checked by class before any layout is read)
 const visible = (el: Element | null | undefined): el is HTMLElement => !!el && !el.closest('.view:not(.on), .sheet-back.closing') && (el as HTMLElement).getClientRects().length > 0;
 
 export class GuideCoach {

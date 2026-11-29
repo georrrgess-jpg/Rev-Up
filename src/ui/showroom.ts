@@ -255,9 +255,9 @@ export class ShowroomView implements View {
     this.count = h('span', { class: 'collection-count num' });
     this.heroCanvas = h('canvas', { 'aria-hidden': 'true' });
     this.heroInfo = h('div', { class: 'hero-info' });
-    this.heroBack = h('canvas', { 'aria-hidden': 'true', style: 'opacity:0' });
-    this.hero = h('section', { class: 'show-hero', 'aria-label': 'Your car' }, this.heroBack, this.heroCanvas, this.heroInfo);
-    this.heroBox = watchBox(this.hero, () => this.drawHero());
+    this.heroBack = h('canvas', { 'aria-hidden': 'true', class: 'stage-back', style: 'opacity:0' });
+    this.hero = h('section', { class: 'show-hero', 'aria-label': 'Your car' }, this.heroCanvas, this.heroBack, this.heroInfo);
+    this.heroBox = watchBox(this.heroCanvas, () => this.drawHero()); // (both stage canvases share one size)
     this.bindSwipe();
     this.el = h('section', { class: 'view showroom-view', 'aria-label': 'Showroom' },
       h('div', { class: 'scroll', style: 'flex:1;min-height:0' }, this.hero,
@@ -369,7 +369,11 @@ export class ShowroomView implements View {
     inn.style.opacity = '1';
     out.style.opacity = '0';
     out.style.transform = '';
-    this.hero.insertBefore(inn, out.nextSibling); // the old stage leaves over the new one
+    // the new stage takes the canvas's place in the layout; the old one lies over it while it leaves
+    inn.classList.remove('stage-back');
+    out.classList.add('stage-back');
+    this.hero.insertBefore(inn, this.hero.firstChild);
+    inn.after(out);
     const w = this.heroBox.w;
     const ease = 'cubic-bezier(.2, .8, .2, 1)';
     const o = Math.max(-w, Math.min(w, from));

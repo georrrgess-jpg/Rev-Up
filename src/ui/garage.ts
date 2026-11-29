@@ -929,7 +929,12 @@ export class GarageView implements View {
     tile.style.setProperty('--mdelay', `${pop}ms`);
     const kids: HTMLElement[] = [];
     if (flyMs) {
-      const fl = h('div', { class: 'mfly', 'aria-hidden': 'true', html: f.html });
+      // the partner as a bare tile (frame and art, no tier badge or labels): it never reads as a second part in the cell
+      const src = h('div', { html: f.html }).firstElementChild as HTMLElement | null;
+      const img = src?.querySelector('img');
+      const fl = h('div', { class: 'mfly', 'aria-hidden': 'true' },
+        h('div', { class: `mfly-tile ${Array.from(src?.classList ?? []).filter((c) => c.startsWith('q-')).join(' ')}`, style: src?.getAttribute('style') ?? '' },
+          img ? h('img', { src: img.getAttribute('src') ?? '', alt: '', draggable: 'false' }) : null));
       fl.style.setProperty('--dx', `${Math.round(f.dx)}px`);
       fl.style.setProperty('--dy', `${Math.round(f.dy)}px`);
       fl.style.setProperty('--fdelay', `${f.delay}ms`);
