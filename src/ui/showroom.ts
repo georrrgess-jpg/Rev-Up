@@ -509,7 +509,18 @@ export class ShowroomView implements View {
   showCar(id: CarId) { this.heroId = id; if (this.visible) this.renderHero(); }
   hide() { this.visible = false; this.closeDialog?.(); }
   prerender() { if (!this.visible && this.dirty) this.render(); }
-  onEvents(ev: GameEvent[]) { this.dirty ||= !this.visible; if (this.visible && ev.some((e) => e.type === 'unlock')) this.render(); }
+  /** 1.16.2 Any change to the game (a reveal finished, a car bought, a part fitted) marks the collection stale; while
+   *  the Showroom is on screen it rebuilds right after (an unlock at once). Before, a change made while it was showing
+   *  left a card saying "Ready to reveal" after the reveal had played, and tapping it did nothing. */
+  onEvents(ev: GameEvent[]) {
+    this.dirty = true;
+    if (!this.visible) return;
+    if (ev.some((e) => e.type === 'unlock')) { this.render(); return; }
+    if (this.renderQueued) return;
+    this.renderQueued = true;
+    requestAnimationFrame(() => { this.renderQueued = false; if (this.visible && this.dirty) this.render(); });
+  }
+  private renderQueued = false;
 
   render() {
     const state = this.app.game.state;
@@ -544,6 +555,10 @@ export class ShowroomView implements View {
         'aria-label': `${car.model}, ${label}`,
         'data-car': car.id,
         onclick: () => {
+          // read the live state, never the state this card was drawn with (a reveal may have played since)
+          const now = this.app.game.state;
+          if (now.pendingReveal === car.id) { this.app.openReveal(car.id); return; }
+          if (now.owned.includes(car.id)) { if (pending || !owned) this.render(); this.inspect(car.id); return; }
           if (pending) this.app.openReveal(car.id);
           else if (owned) this.inspect(car.id);
           else if (series) {

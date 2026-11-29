@@ -96,6 +96,9 @@ export function changeRows(ch: RunChanges | null): HTMLElement[] {
       h('span', {}, r.label), h('b', { class: 'num' }, r.now), h('small', { class: 'num' }, `${r.better === true ? '▲ ' : r.better === false ? '▼ ' : ''}was ${r.was}`)))) : null)];
 }
 
+/** Which number the countdown shows: 3, 2 or 1 (0 at GO), from the time left and the length of one beat. */
+export const countBeat = (left: number, beat: number) => (left <= 0 ? 0 : Math.min(3, Math.max(1, Math.ceil(left / beat - 1e-9))));
+
 /** The last race started (a retry of the same event within two minutes gets the short countdown). */
 let lastStart = { id: '', at: 0 };
 
@@ -534,9 +537,13 @@ export class RaceScreen {
     }
     if (!this.paused) {
       if (this.countdown > 0) {
-        const before = Math.ceil(this.countdown / (this.reduced ? 0.4 : 0.8));
-        this.countdown -= dt;
-        const after = Math.ceil(this.countdown / (this.reduced ? 0.4 : 0.8));
+        // 1.16.2 always 3 · 2 · 1 · GO: the beats split whatever this countdown's length is (the quick retry's 1.6 s used to
+        // open on "3" with room for only two beats, so it read 3 · 1 · GO), and one slow frame (the first sprites being
+        // drawn) can't jump past a number
+        const beat = this.countdown0 / 3;
+        const before = countBeat(this.countdown, beat);
+        this.countdown -= Math.min(dt, beat * 0.45);
+        const after = countBeat(this.countdown, beat);
         if (this.countdown <= 0) { this.showCallout('GO!', 'perfect', 600); sfx.countdown(true); if (!this.reduced) this.shake = 0.35; }
         else if (after !== before) { this.showCallout(String(after), 'countdown'); sfx.countdown(false); }
       } else if (!this.finished) {
