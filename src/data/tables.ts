@@ -489,6 +489,16 @@ export const STAGE_LINKS: Partial<Record<CarId, { id: string; label: string; win
   sovereign: [{ id: 'causeway', label: 'Win the Causeway Run (Meridian LT)', win: 'causeway-run', reward: { part: { family: 'engine', tier: 9 } } }],
   tempest: [{ id: 'causeway', label: 'Win the Causeway Run (Meridian LT)', win: 'causeway-run', reward: { part: { family: 'turbo', tier: 9 } } }],
 };
+/** 1.16 Night Shift: the longest stretches between two car unlocks (measured on the clean bot's playthrough:
+ *  3.4–5.6 minutes with nothing paid) get one more Rep milestone at this share of the stretch, paying a visible
+ *  cosmetic for every car: a rim set from the shop (its cash price if you already bought it). */
+export const STAGE_REP_EXTRA: Partial<Record<CarId, { at: number; style: string }[]>> = {
+  rally: [{ at: 0.8, style: 'wheel:gravel' }],
+  gt: [{ at: 0.8, style: 'wheel:race' }],
+  proto: [{ at: 0.8, style: 'wheel:disc' }],
+  mako: [{ at: 0.25, style: 'wheel:aero' }],
+  sovereign: [{ at: 0.8, style: 'wheel:wire' }],
+};
 export const SIGNATURE_FINISHES: Partial<Record<CarId, { name: string; paint: string; stripe: string }>> = {
   junker: { name: 'Petrol Blue', paint: '#237481', stripe: '#e6b366' },
   beater: { name: 'Creamline', paint: '#d2b58b', stripe: '#394252' },

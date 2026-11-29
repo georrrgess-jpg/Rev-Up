@@ -192,7 +192,9 @@ describe('Kestrel 1600 R: an earned car with its own role', () => {
     expect(DRIVETRAINS.kestrelr.gears.length).toBe(6);
     const s = garage('tempest');
     expect(P.chaseableCars(s).map((x) => x.id)).not.toContain('kestrelr');
-    expect(P.nextCar(s)).toBeNull();
+    // 1.16: with the ladder done, a Race Weekend side car not yet won can still be the next goal; never the Kestrel R
+    expect(P.nextCar(s)?.id).not.toBe('kestrelr');
+    expect(P.nextCar({ ...s, owned: [...s.owned, 'wisp', 'monsoon'] })).toBeNull();
   });
 
   it('wins hairpins, street circuits and stock-class races at T9, and has the lowest top end of the late cars', () => {

@@ -10,6 +10,7 @@ import { FAMILIES, carById } from '../data/tables';
 import type { App } from './app';
 import { h } from './dom';
 import { icon } from './icons';
+import { ordersBody, readyOrders } from './orders'; // 1.16 Workshop Orders (a tab of this sheet)
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const fam = (job: J.Job) => (job.family ? FAMILIES[job.family] : null);
@@ -122,25 +123,39 @@ export function jobBoardSection(app: App): HTMLElement | null {
     const j = J.readJobs(app.game.state);
     sec.replaceChildren(
       h('div', { class: 'feat-label' }, 'Job Board', h('span', { class: 'jb-count' }, ` · ${j.done} done · refills every ${J.refillS(j) / 60} min`)),
-      ...boardBody(app));
+      ...boardBody(app),
+      ordersLink(app));
   };
   build();
   liveTimers(app, sec, build);
   return sec;
 }
 
-/** The board as a sheet (from the Garage pill). */
-export function openJobBoard(app: App) {
+/** 1.16 One line under the board: Workshop Orders, with how many you can fill now. */
+function ordersLink(app: App): HTMLElement {
+  const n = readyOrders(app);
+  return h('button', { class: `btn sm wo-link${n ? ' primary-lite' : ''}`, onclick: () => openJobBoard(app, 'orders') }, n ? `Workshop Orders · ${n} ready to fill` : 'Workshop Orders: spare parts → a useful part');
+}
+
+/** The board as a sheet (from the Garage pill), with a second tab for Workshop Orders (1.16). */
+export function openJobBoard(app: App, tab: 'jobs' | 'orders' = 'jobs') {
   app.sheet((close) => {
     const body = h('div', { class: 'job-board sheet-board' });
     const build = () => {
       const j = J.readJobs(app.game.state);
+      const n = readyOrders(app);
+      const tabs = h('div', { class: 'jb-tabs', role: 'tablist' },
+        ...([['jobs', 'Jobs'], ['orders', n ? `Workshop Orders · ${n}` : 'Workshop Orders']] as const).map(([id, label]) => h('button', {
+          class: `chip${tab === id ? ' on' : ''}`, role: 'tab', 'aria-selected': String(tab === id), onclick: () => { tab = id; build(); },
+        }, label)));
       body.replaceChildren(
         h('button', { class: 'btn sm close', onclick: close }, 'Close'),
-        h('h2', {}, 'Job Board'),
-        h('p', { class: 'jb-intro' }, `Short jobs that pay at once and raise your Garage Level. A cleared slot refills in ${J.refillS(j) / 60} min, while you play or are away.`),
-        ...boardBody(app, close),
-        ...(j.log.length ? [h('div', { class: 'jb-log' }, h('small', {}, 'Recently done'), ...j.log.slice(0, 3).map((l) => h('div', {}, `✓ ${l.title}`, h('span', { class: 'num' }, `+$${l.cash}`))))] : []));
+        h('h2', {}, tab === 'orders' ? 'Workshop Orders' : 'Job Board'),
+        tabs,
+        ...(tab === 'orders' ? ordersBody(app, build) : [
+          h('p', { class: 'jb-intro' }, `Short jobs that pay at once and raise your Garage Level. A cleared slot refills in ${J.refillS(j) / 60} min, while you play or are away.`),
+          ...boardBody(app, close),
+          ...(j.log.length ? [h('div', { class: 'jb-log' }, h('small', {}, 'Recently done'), ...j.log.slice(0, 3).map((l) => h('div', {}, `✓ ${l.title}`, h('span', { class: 'num' }, `+$${l.cash}`))))] : [])]));
     };
     build();
     liveTimers(app, body, build);
@@ -171,13 +186,13 @@ export class JobsPill {
     if (!on) return;
     const j = J.readJobs(s);
     const open = j.slots.filter(Boolean) as J.Job[];
-    const ready = open.filter((x) => x.kind === 'deliver' && J.deliverPreview(s, x)).length;
+    const ready = open.filter((x) => x.kind === 'deliver' && J.deliverPreview(s, x)).length + readyOrders(this.app); // + 1.16 Workshop Orders
     const L = J.levelInfo(s);
     this.top.textContent = `${open.length}/${j.slots.length}`;
     this.sub.textContent = ready ? `${ready} ready` : `Lv ${L.level}${j.streak ? ` · ×${j.streak}` : ''}`;
     this.el.classList.toggle('ready', ready > 0);
     this.bar.style.width = `${Math.round(L.frac * 100)}%`;
-    this.el.setAttribute('aria-label', `Job Board: ${open.length} of ${j.slots.length} jobs open${ready ? `, ${ready} ready to deliver` : ''}. Garage Level ${L.level}. Tap to open.`);
+    this.el.setAttribute('aria-label', `Job Board: ${open.length} of ${j.slots.length} jobs open${ready ? `, ${ready} ready to deliver or fill` : ''}. Garage Level ${L.level}. Tap to open.`);
   }
   pulse() { this.el.classList.remove('jp-hit'); requestAnimationFrame(() => this.el.classList.add('jp-hit')); }
 }

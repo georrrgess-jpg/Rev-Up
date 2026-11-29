@@ -15,7 +15,7 @@ const T0 = 1_700_000_000_000;
 /** A game on a fresh in-memory save, plus a way to reload it from what was written. */
 function boot(s: GameState, scope = '/st/') {
   const kv = new MemoryKV();
-  s.stats.milestones.firstMerge = true;
+  s.stats.milestones.firstMerge = T0;
   kv.setItem(saveKey(scope), encodeSave(s));
   const game = new Game(kv, scope, T0);
   return { game, reload: () => new Game(kv, scope, T0 + 60_000) };

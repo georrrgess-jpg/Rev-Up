@@ -366,13 +366,14 @@ describe('progress summary and the next milestone', () => {
     const s = stage('mako');
     s.crafted = s.crafted.filter((k) => !k.startsWith('engine:10'));
     // 1.9: the Meridian and the Sovereign are both open after the Mako; the Meridian is first unless you pick
-    expect(P.chaseableCars(s).map((c) => c.id)).toEqual(['meridian', 'sovereign']);
+    expect(P.chaseableCars(s).map((c) => c.id).filter((id) => id !== 'wisp' && id !== 'monsoon')).toEqual(['meridian', 'sovereign']);
     s.goalPick = 'sovereign';
     const m = M.nextMilestone(s)!;
     expect(m.car).toBe('sovereign');
     expect(m.needs.find((n) => n.kind === 'keystone')).toMatchObject({ tier: 10, orderTier: 9, done: false });
     expect(m.unlocks[0]).toMatch(/T10/);
     const all = stage('tempest');
+    all.owned.push('wisp', 'monsoon'); // 1.16: the Race Weekend side cars are milestones too until they are won
     all.bosses = all.bosses.filter((b) => b !== 'vesna');
     const f = M.nextMilestone(all)!;
     expect(f).toMatchObject({ kind: 'finale', title: 'Launch Control' });
@@ -381,7 +382,7 @@ describe('progress summary and the next milestone', () => {
     const sum = M.progressSummary(all);
     expect(sum.earned.topCarCap).toBe(10);
     expect(sum.earned.maxTier).toBe(10);
-    expect(sum.ladder.at(-1)).toMatchObject({ car: 'tempest', owned: true });
+    expect(sum.ladder.filter((x) => !carById(x.car).earnedBy).at(-1)).toMatchObject({ car: 'tempest', owned: true });
   });
 });
 

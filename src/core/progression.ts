@@ -2,7 +2,7 @@ import {
   ACTIVE_FAMILIES, ACTIVE_IDLE_CUTOFF_MS, CATCHUP_EFFORT_THRESHOLD, CarClass, CarId, ENABLED_CARS, EVENTS, FAMILIES, Family,
   MAX_TIER, MERGE_ALL_UNLOCK_ACTIVE_S, MERGE_ALL_UNLOCK_RACES, OFFLINE_MIN_S, PRECISION_BONUS_PER_PERFECT,
   PRINTER_INTERVAL_S, RACE_EFFORT, roundCash, floorCash, STYLE_ITEMS, DistrictId, MEDALS, MEDAL_REWARDS, CREW_NITRO, FRESH_ROUTE_AFTER_RACES, FRESH_ROUTE_BONUS, RaceEvent, SIGNATURE_FINISHES, UPGRADES, carById, eventById, UpgradeId, QUICK_PAY_SHARE, PERFECT_BONUS_SHARE, RIVALS, OFFLINE_HOURS, OFFLINE_BUDGET_RACES, SCRAP_VALUE, UpgradeDef, CRATE_TIER_ODDS, nitroCapFor, TUNE_STAGES, tunePrice,
-  STAGE_LINKS, SHELF_SLOTS, ORDER_DISCOUNT, TRADE_RATE, POLISHED_ORDER_MUL, AUTO_SHELF_RANK, SHELF_SORT_RANK, BATCH_MERGE_RANK,
+  STAGE_LINKS, STAGE_REP_EXTRA, styleItem, SHELF_SLOTS, ORDER_DISCOUNT, TRADE_RATE, POLISHED_ORDER_MUL, AUTO_SHELF_RANK, SHELF_SORT_RANK, BATCH_MERGE_RANK,
   CHAIN_BENCH_RANK, POLISHED_ORDER_RANK } from '../data/tables';
 import { allParts, craftedTier, expandBoard, openCrates } from './board';
 import { fillEmptyFromBench, fitRecommended, fitted } from './install';
@@ -107,7 +107,7 @@ export function unlockEventText(s: GameState, eventId: string): string {
 // chaseable (or in the transaction that unlocks it), so an older save is not back-paid for cars it already owns.
 
 export type StageTest = { rep: number } | { craft: { family: Family; tier: number } } | { podium: string } | { win: string };
-export interface StageReward { part?: { family: Family; tier: number }; tune?: true; scrap?: number; cash?: number }
+export interface StageReward { part?: { family: Family; tier: number }; tune?: true; scrap?: number; cash?: number; /** 1.16 a shop style item (rims) */ style?: string }
 export interface StageDef { key: string; id: string; car: CarId; label: string; test: StageTest; reward: StageReward }
 
 const STAGES_FROM_REP = 500;
@@ -124,7 +124,12 @@ export function carStages(c: CarClass): StageDef[] {
     const half = roundRep(prevRep + (u.rep - prevRep) / 2);
     const fam = FAMILIES[u.family].name;
     const add = (id: string, label: string, test: StageTest, reward: StageReward) => out.push({ key: `${c.id}:${id}`, id, car: c.id, label, test, reward });
+    // 1.16 extra Rep milestones in the longest stretches (a rim set), in Rep order around the halfway stage
+    const extra = (STAGE_REP_EXTRA[c.id] ?? []).map((x) => ({ ...x, rep: roundRep(prevRep + (u.rep - prevRep) * x.at) }));
+    const addExtra = (early: boolean) => { for (const x of extra) if ((x.at < 0.5) === early) add(`rep${Math.round(x.at * 100)}`, `Reach ${x.rep.toLocaleString('en-US')} Rep`, { rep: x.rep }, { style: x.style }); };
+    addExtra(true);
     add('half', `Reach ${half.toLocaleString('en-US')} Rep`, { rep: half }, { part: { family: u.family, tier: Math.max(1, u.tier - 2) } });
+    addExtra(false);
     add('key', `Craft a T${u.tier} ${fam}`, { craft: { family: u.family, tier: u.tier } }, { tune: true });
     if (u.event) add('podium', `A top 3 in ${eventById(u.event).name}`, { podium: u.event }, { scrap: SCRAP_VALUE[c.cap] ?? 0 });
     for (const l of STAGE_LINKS[c.id] ?? []) add(l.id, l.label, { win: l.win }, l.reward);
@@ -153,6 +158,10 @@ export function stageRewardText(s: GameState, r: StageReward): string {
   }
   if (r.scrap) out.push(`${r.scrap.toLocaleString('en-US')} scrap`);
   if (r.cash) out.push(`$${r.cash.toLocaleString('en-US')}`);
+  if (r.style) {
+    const it = styleItem(r.style);
+    if (it) out.push((s.owns ?? []).includes(it.id) ? `$${it.price.toLocaleString('en-US')} (you own the ${it.name} already)` : `${it.name}${/wheels|rims/i.test(it.name) ? '' : ' rims'} for every car`);
+  }
   return out.join(' + ');
 }
 export interface StageView { key: string; label: string; done: boolean; paid: boolean; reward: string }
@@ -176,6 +185,11 @@ function payStage(s: GameState, d: StageDef, events: GameEvent[]) {
   }
   if (r.scrap) s.scrap += r.scrap;
   if (r.cash) { s.cash += r.cash; s.stats.earned = (s.stats.earned ?? 0) + r.cash; events.push({ type: 'cash', amount: r.cash, reason: 'stage' }); }
+  if (r.style) {
+    const it = styleItem(r.style);
+    if (it && !(s.owns ??= []).includes(it.id)) { s.owns.push(it.id); events.push({ type: 'styleBought', item: it.id, car: s.activeCar }); }
+    else if (it) { s.cash += it.price; s.stats.earned = (s.stats.earned ?? 0) + it.price; events.push({ type: 'cash', amount: it.price, reason: 'stage' }); }
+  }
 }
 
 /** Pay every stage met by a chaseable car (or by `extra`, a car unlocking in this transaction). Returns the keys paid. */

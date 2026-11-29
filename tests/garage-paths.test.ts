@@ -42,10 +42,13 @@ function stage(last: string): GameState {
 
 describe('the ladder: branches and the three Circuit supercars', () => {
   it('the Ardent opens beside the Halcyon, the Meridian beside the Sovereign, the Tempest last', () => {
-    expect(P.chaseableCars(stage('gt')).map((c) => c.id)).toEqual(['ardent', 'proto']);
-    expect(P.chaseableCars(stage('mako')).map((c) => c.id)).toEqual(['meridian', 'sovereign']);
+    // 1.16: the two Race Weekend side cars (Wisp S after the Lumen RS, Monsoon GT-T after the Corvo) stay open to
+    // chase beside the ladder until they are won, so they are listed after the ladder's own branches
+    const side = ['wisp', 'monsoon'];
+    expect(P.chaseableCars(stage('gt')).map((c) => c.id)).toEqual(['ardent', 'proto', ...side]);
+    expect(P.chaseableCars(stage('mako')).map((c) => c.id)).toEqual(['meridian', 'sovereign', ...side]);
     const sov = stage('sovereign');
-    expect(P.chaseableCars(sov).map((c) => c.id)).toEqual(['tempest']);
+    expect(P.chaseableCars(sov).map((c) => c.id)).toEqual(['tempest', ...side]);
     for (const id of ['ardent', 'meridian', 'tempest'] as const) {
       const c = carById(id);
       expect(c.enabled).toBe(true);

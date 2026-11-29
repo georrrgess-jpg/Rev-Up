@@ -129,7 +129,7 @@ export function openWeekend(app: App, id: string) {
       const retryIdx = n - 1;
       const canRetry = retryIdx >= 0 && !run.runWon && n < w.rounds.length; // the last round is retried by the main button
       const go = (rid: string) => { close(); race(app, rid); };
-      body.replaceChildren(
+      body.replaceChildren(...[
         h('button', { class: 'btn sm close', onclick: close }, 'Close'),
         h('h2', {}, w.name),
         h('p', { class: 'd' }, w.blurb),
@@ -160,7 +160,7 @@ export function openWeekend(app: App, id: string) {
         canRetry ? h('button', { class: 'btn wide', onclick: () => go(w.rounds[retryIdx].id) }, `Retry ${w.rounds[retryIdx].name.split(' · ')[0].toLowerCase()} (best result counts)`) : null,
         !next && lock.ok ? h('button', { class: 'btn wide primary', onclick: () => { app.game.restartWeekend(w.id); build(); } }, 'Run it again (round purses only)') : null,
         h('div', { class: 'wk-field' }, h('small', {}, 'The field'), ...w.field.map((rid) => h('div', {}, h('b', {}, RIVALS[rid].name), ` — ${RIVALS[rid].line}`))),
-      );
+      ].filter((x): x is HTMLElement => !!x));
     };
     build();
     return body;

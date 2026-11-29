@@ -1,0 +1,22 @@
+/* 1.16 Workshop Orders tab in the Job Board sheet (src/ui/orders.ts). */
+.jb-tabs { display: flex; gap: 6px; margin: 4px 0 10px; }
+.jb-tabs .chip { min-height: 44px; flex: 1 1 0; justify-content: center; color: var(--text); cursor: pointer; }
+.jb-tabs .chip.on { border-color: var(--amber); background: rgba(236, 159, 76, 0.16); color: var(--amber2); }
+.wo-intro, .wo-foot { font-size: var(--fs-xs); color: var(--muted); margin: 0 0 8px; overflow-wrap: anywhere; }
+.wo-order { padding: 10px; margin: 0 0 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--fam, var(--line)); min-width: 0; }
+.wo-order.ready { border-color: rgba(164, 219, 155, 0.5); border-left-color: var(--fam, var(--green)); }
+.wo-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.wo-head b { overflow-wrap: anywhere; }
+.wo-have { color: var(--muted); font-size: var(--fs-sm); }
+.wo-order.ready .wo-have { color: var(--green); }
+.wo-label { display: block; margin-top: 6px; color: var(--dim); font-size: var(--fs-2xs); }
+.wo-uses { margin: 2px 0 0; padding-left: 18px; font-size: var(--fs-sm); }
+.wo-uses small { color: var(--muted); }
+.wo-need, .wo-starred { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+.wo-starred { color: var(--gold); }
+.wo-rewards { display: grid; gap: 6px; margin-top: 4px; }
+.wo-reward { justify-content: flex-start; text-align: left; min-height: 48px; width: 100%; }
+.wo-reward .stack { display: flex; flex-direction: column; min-width: 0; }
+.wo-reward small { font-weight: var(--w-body); color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
+.wo-swatch { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.4); }
+.wo-link { width: 100%; min-height: 44px; margin-top: 6px; justify-content: center; }
