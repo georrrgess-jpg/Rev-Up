@@ -13,6 +13,8 @@ export type CarId =
   | 'ardent' | 'meridian' | 'tempest'
   // 1.10 Redline: the Kestrel 1600 R, an earned variant (finish the Redline Series; never on the Rep ladder)
   | 'kestrelr'
+  // 1.16 Night Shift: a featherweight technical racer and a wide turbo coupe for fast routes (content owns the details)
+  | 'wisp' | 'monsoon'
   // Legacy placeholder id (never enabled; kept so old data still type-checks):
   | 'hyper';
 
@@ -448,6 +450,19 @@ export const CARS: CarClass[] = [
     paint: '#f2efe6', trim: '#e0202e', blurb: 'The Kestrel, rebuilt for the Redline Series: seam-welded shell, a cage, a carbon bonnet, a swan wing and a 10,500 rpm four. Earned, never sold.',
     offlineRate: 15, rev: { base: 105, peak: 390 },
     handling: 'The most grip and the sharpest launch in the game; the lowest top speed of the late cars. Wins hairpins, street circuits and stock-class races; loses long straights.',
+  },
+  // ---- 1.16 Night Shift (placeholders until the content pass enables them: stats, unlock, district and prices are theirs)
+  {
+    id: 'wisp', name: 'Featherweight', model: 'Wisp S', district: 'summit', cap: 7,
+    base: { top: 40, accel: 6.2, grip: 1.6 }, unlock: null, enabled: false,
+    paint: '#e8e4d8', trim: '#1f8a5b', blurb: 'A tiny open-wheel-arched featherweight: a bubble canopy, a short tail and almost nothing to slow it down in a bend.',
+    offlineRate: 12, rev: { base: 120, peak: 400 }, handling: 'The lightest car in the game: carries speed through technical courses; short of power on long straights.',
+  },
+  {
+    id: 'monsoon', name: 'Turbo coupe', model: 'Monsoon GT-T', district: 'riviera', cap: 8,
+    base: { top: 48, accel: 7.0, grip: 1.15 }, unlock: null, enabled: false,
+    paint: '#2a3b5c', trim: '#f2b134', blurb: 'A wide, long-hooded turbo coupe with box flares, a big intercooler grin and a fat single exit.',
+    offlineRate: 14, rev: { base: 75, peak: 300 }, handling: 'A wide turbo coupe: huge pull from mid-revs and the best top end of its tier on fast routes; heavy in the tight stuff.',
   },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];
