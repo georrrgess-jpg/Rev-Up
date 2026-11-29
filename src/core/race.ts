@@ -226,6 +226,9 @@ export interface RaceOutcome {
   trace?: number[];
   /** 1.17 Car Mastery telemetry (additive, read only by src/core/mastery.ts): each nitro tap's speed (m/s) and grade. */
   boosts?: { t: number; v: number; perfect: boolean }[];
+  /** 1.17 telemetry (additive, for finish reasons): each nitro tap, the boost zone's segment it was in (or just
+   *  passed), Perfect or not, and late (tapped within 25 m after a zone closed). */
+  boostLog?: { t: number; seg?: number; perfect: boolean; late?: boolean }[];
 }
 
 /** Sim steps between ghost samples (0.25 s at 60 Hz). */
@@ -399,7 +402,7 @@ export class RaceSim {
   /** Step indices of the player's nitro taps (replayed by the counterfactual runs). */
   nitroTaps: number[] = [];
   /** 1.17 Car Mastery telemetry: speed and grade of each nitro tap (no effect on the race). */
-  boostLog: { t: number; v: number; perfect: boolean }[] = [];
+  boostLog: { t: number; v: number; perfect: boolean; seg?: number; late?: boolean }[] = [];
   private pendingCost = 0;
   private lastShiftT = -1;
   /** The last tap made before the green window (a fumble: no gear change). */
@@ -659,7 +662,8 @@ export class RaceSim {
     p.nitroMul = perfect ? this.perfectMul : NITRO.offZoneMul;
     if (perfect) this.perfects++;
     this.boostStart = { gap: p.x - this.ghost.x, perfect };
-    this.boostLog.push({ t: this.t, v: p.v, perfect }); // 1.17 Car Mastery telemetry
+    const lateW = active ? undefined : this.windows.find((w) => p.x > w.end && p.x < w.end + 25); // 1.17 telemetry
+    this.boostLog.push({ t: this.t, v: p.v, perfect, ...(active ? { seg: active.segIndex } : lateW ? { seg: lateW.segIndex, late: true } : {}) }); // 1.17 telemetry
     this.lastBoostGain = null;
     return perfect ? 'perfect' : 'boost';
   }
@@ -1010,7 +1014,8 @@ export class RaceSim {
       shifts: counted.length, shiftsClean: counted.filter((s) => s.grade === 'clean').length, shiftLog: this.shiftLog.map((s) => ({ ...s })),
       topSpeed: p.peak, shiftLoss: null, boostLoss: null, coach: null,
       eventId: this.setup.eventId, perfectLaunch: this.perfectLaunch(), launchControl: !!p.lc, trace: [...this.trace],
-      boosts: this.boostLog.map((b) => ({ ...b })), // 1.17 Car Mastery telemetry
+      boosts: this.boostLog.map((b) => ({ t: b.t, v: b.v, perfect: b.perfect })), // 1.17 Car Mastery telemetry
+      boostLog: this.boostLog.map((b) => ({ t: b.t, perfect: b.perfect, ...(b.seg !== undefined ? { seg: b.seg } : {}), ...(b.late ? { late: true } : {}) })), // 1.17 telemetry (finish reasons)
     };
     if (this.setup.analysis !== false && p.finishTime !== null) this.analyse(out, place > 1 ? st[place - 2] : null);
     return out;

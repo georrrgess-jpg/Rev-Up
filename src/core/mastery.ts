@@ -386,14 +386,19 @@ export function eventAdvances(s: GameState, car: CarId, st: MasteryStep, e: Race
 /** The best race for a step in this car: an open event of the right kind near the car's own level (its class meet
  *  first), one not yet counted for an "at different events" step, a fresh route over a repeat; null when none is open. */
 export function raceFor(s: GameState, car: CarId, stepId: string): string | null {
+  return rankedRaces(s, car, stepId)[0] ?? null;
+}
+
+/** Every open event that can advance this step in this car, best first (raceFor's order). */
+export function rankedRaces(s: GameState, car: CarId, stepId: string): string[] {
   const st = pathFor(car)?.steps.find((x) => x.id === stepId);
-  if (!st || !s.owned.includes(car)) return null;
+  if (!st || !s.owned.includes(car)) return [];
   const home = homeIndex(car);
   const counted = new Set(recOf(s, car)?.ev?.[st.id] ?? []);
   const recent = s.recentEvents ?? [];
   const busy = s.pendingQuick?.eventId;
   const cands = EVENTS.map((e, i) => ({ e, i })).filter(({ e }) => e.id !== busy && eventAdvances(s, car, st, e));
-  if (!cands.length) return null;
+  if (!cands.length) return [];
   const winNeeded = needsWin(st.metric);
   const score = ({ e, i }: { e: RaceEvent; i: number }) => {
     let v = Math.abs(i - home) + (i < home ? 0.5 : 0); // the car's own level first; an easier race just below it
@@ -405,7 +410,7 @@ export function raceFor(s: GameState, car: CarId, stepId: string): string | null
     return v;
   };
   cands.sort((a, b) => score(a) - score(b));
-  return cands[0].e.id;
+  return cands.map((c) => c.e.id);
 }
 
 /** The pinned goal as a view (null when nothing is pinned or it is no longer open). */
@@ -437,7 +442,11 @@ export function advancesPinned(s: GameState, eventId: string): string | null {
   let e: RaceEvent;
   try { e = eventById(eventId); } catch { return null; }
   if (!st || stepViews(s, g.car).find((x) => x.step.id === st.id)?.locked) return null;
-  return eventAdvances(s, g.car, st, e) ? `Advances: ${st.title}` : null;
+  if (!eventAdvances(s, g.car, st, e)) return null;
+  // only where the step really fits: a course-specific step on its course kind (its 3 best fits); an "any race" step
+  // on its 2 best-fitting events, so the tag points somewhere instead of at every open race
+  const top = rankedRaces(s, g.car, st.id).slice(0, (st.course ?? 'any') === 'any' ? 2 : 3);
+  return top.includes(e.id) ? `Advances: ${st.title}` : null;
 }
 
 /** Lines for the results screen describing mastery progress made by this race (already applied to the state). */

@@ -44,7 +44,7 @@ export const BENCHMARK_MPH: Partial<Record<CarId, number>> = {
   junker: 85, beater: 105, hothatch: 130, muscle: 150, tourer: 165, tuner: 140, super: 205, rally: 150, gt: 190, proto: 225, vireo: 230, mako: 240, sovereign: 255, ardent: 200, meridian: 250, tempest: 270,
   kestrelr: 210, // 1.10 Redline (Progression): the Kestrel 1600 R, the lowest top end of the late cars
   wisp: 130, monsoon: 215, // 1.16 Night Shift: the featherweight runs out of top end early; the turbo coupe keeps pulling
-  scamp: 98, vandal: 141, stiletto: 258, // 1.17 Car Mastery: a low-geared rally hatch, a launch-first V8, a long-legged long tail
+  scamp: 98, vandal: 141, stiletto: 255, // 1.17 Car Mastery: a low-geared rally hatch, a launch-first V8, a long-legged long tail
 };
 
 export const DRIVETRAINS: Record<CarId, Drivetrain> = {

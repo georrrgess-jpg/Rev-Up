@@ -537,7 +537,7 @@ export const STAGE_REP_EXTRA: Partial<Record<CarId, { at: number; style?: string
   // 1.17 (tests/probe-gaps.test.ts, clean and mixed bots): the longest waits left between two usable rewards were the
   // Mako's stretch right after the Vireo (4.0 min), the Tempest's last Rep (3.3), the Ironhorse's last Rep after the
   // Scamp (3.3) and the Ardent's start (3.8, mixed player): one more milestone in each
-  mako: [{ at: 0.1, tune: true }, { at: 0.25, style: 'wheel:aero' }],
+  mako: [{ at: 0.18, tune: true }, { at: 0.25, style: 'wheel:aero' }],
   sovereign: [{ at: 0.8, style: 'wheel:wire' }],
   muscle: [{ at: 0.8, style: 'wheel:dish' }],
   ardent: [{ at: 0.25, style: 'wheel:fan' }],
@@ -595,12 +595,14 @@ export const carById = (id: CarId): CarClass => {
 
 /** Effective stat mapping from summed part contribution to physics. */
 export const STAT_SCALE = { top: 0.12, accel: 0.034, grip: 0.0055 };
-/** 1.17 Car Mastery balance: how far one part tier below the car's cap moves each stat, as a multiple of STAT_SCALE.
- *  Anchored at the cap, so a car fully built to its cap (and every rival) is exactly as before; below the cap each
- *  family's tier is worth about the same in a race (measured in tests/probe-balance.test.ts: before 1.17 one Tires tier
- *  cost 0.6–1.0 s a race and one Engine tier 0.03–0.2 s). `engineAccel`: an Engine also pulls harder (power), as a
- *  share of a Turbo step's acceleration. The first cars ease in (`fromCap`: the Tapeback keeps the old steps, the
- *  Corsa takes half, the Vexa GTi and later cars all of it), so the opening races are unchanged. */
+/** 1.17 Car Mastery balance: how far one part tier below the cap moves each stat, as a multiple of STAT_SCALE.
+ *  Anchored at the cap (the car's, or a stock-class race's part cap), so a car built to it — and every rival — is
+ *  exactly as before. Before 1.17 one Tires tier below the cap cost 0.6–1.0 s a race against 0.03–0.2 s for an Engine
+ *  tier and 0.13–0.37 s for a Turbo tier (tests/probe-balance.test.ts PROBE_PART=families), so a tyre deficit decided
+ *  races that clean driving should; at 0.75 it costs ~0.5–0.8 s and stays the biggest single part. Engine and Turbo
+ *  steps are unchanged: raising them made a one-tier-lower Engine + Turbo lose to the same car shifting late
+ *  (tests/skill-first.test.ts), the opposite of skill first. `engineAccel` (an Engine's extra pull) is kept at 0 for
+ *  the same reason. The first cars ease in (`fromCap` → `fullCap`), so the opening races are unchanged. */
 export const FAMILY_SLOPE = { top: 1, engineAccel: 0, accel: 1, grip: 0.75, fromCap: 2, fullCap: 4 };
 
 // ---------------- Tracks ----------------

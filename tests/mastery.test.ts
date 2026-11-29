@@ -61,6 +61,13 @@ describe('mastery paths', () => {
     s.owned = ENABLED_CARS.map((c) => c.id); s.rep = 1e7; s.bosses = ['ray'];
     for (const e of EVENTS) { s.events[e.id] = { wins: 1, starts: 1, bestPlace: 1, bestTime: null }; if (e.goals) s.stars[e.id] = 7; }
     for (const c of ENABLED_CARS) for (const st of MASTERY[c.id]!.steps) expect(MA.raceFor(s, c.id, st.id), `${c.id}:${st.id}`).not.toBeNull();
+    // the Race menu tag points at a few best-fitting events, not every open race
+    for (const c of ENABLED_CARS) for (const st of MASTERY[c.id]!.steps.slice(0, -1)) {
+      s.masteryPath = { cars: {}, pin: { car: c.id, step: st.id } };
+      const tagged = EVENTS.filter((e) => MA.advancesPinned(s, e.id));
+      expect(tagged.length, `${c.id}:${st.id}`).toBeGreaterThan(0);
+      expect(tagged.length, `${c.id}:${st.id}`).toBeLessThanOrEqual(3);
+    }
   });
 });
 

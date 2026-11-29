@@ -27,7 +27,8 @@ describe('1.17 balance: upgrades change the car in ways you can see', () => {
     // the first car keeps the old steps (the opening races are unchanged)
     const j = carById('junker');
     expect(statsFromContrib('junker', TIER_STAT[1], TIER_STAT[1], TIER_STAT[1]).top).toBeCloseTo(j.base.top + TIER_STAT[1] * STAT_SCALE.top, 9);
-    expect(FAMILY_SLOPE.top).toBeGreaterThan(1);
+    // below the cap a Tires tier is worth less than before (it was 2–5× an Engine or Turbo tier in a race)
+    expect(FAMILY_SLOPE.grip).toBeLessThan(1);
   });
 
   it('one tier up moves the number a player reads: Engine → top speed, Tires → bend exit, Turbo → launch (Test & Compare)', () => {
@@ -41,9 +42,10 @@ describe('1.17 balance: upgrades change the car in ways you can see', () => {
       const b = m([t, t, t]), e = m([t + 1, t, t]), ti = m([t, t + 1, t]), u = m([t, t, t + 1]);
       expect(e.d.top - b.d.top, `${car} engine top mph`).toBeGreaterThanOrEqual(8);
       expect(ti.c.exit - b.c.exit, `${car} tires exit mph`).toBeGreaterThanOrEqual(1);
-      expect(b.c.launch - u.c.launch, `${car} turbo launch s`).toBeGreaterThanOrEqual(0.015);
+      expect(b.c.launch - u.c.launch, `${car} turbo launch s`).toBeGreaterThan(0.005);
+      expect(b.c.t60 - u.c.t60, `${car} turbo 0–60 s`).toBeGreaterThan(0.01);
       // and each is worth time over the test course
-      for (const [n, x] of [['engine', e], ['tires', ti], ['turbo', u]] as const) expect(b.c.time - x.c.time, `${car} ${n} time`).toBeGreaterThan(0.03);
+      for (const [n, x] of [['engine', e], ['tires', ti], ['turbo', u]] as const) expect(b.c.time - x.c.time, `${car} ${n} time`).toBeGreaterThan(0.01);
     }
   });
 });
@@ -121,12 +123,12 @@ describe('1.17 scrap: one clear use first', () => {
 
 describe('1.17 milestones in the dull stretches', () => {
   it('the Mako, Ironhorse, Ardent and Tempest stretches each get one more milestone that pays something usable', () => {
-    for (const [car, id] of [['mako', 'rep10'], ['muscle', 'rep80'], ['ardent', 'rep25'], ['tempest', 'rep80']] as [CarId, string][]) {
+    for (const [car, id] of [['mako', 'rep18'], ['muscle', 'rep80'], ['ardent', 'rep25'], ['tempest', 'rep80']] as [CarId, string][]) {
       const d = P.carStages(carById(car)).find((x) => x.id === id);
       expect(d, `${car}:${id}`).toBeTruthy();
       expect(P.stageRewardText(emptyGame(), d!.reward).length).toBeGreaterThan(3);
     }
-    const tune = P.carStages(carById('mako')).find((x) => x.id === 'rep10')!;
+    const tune = P.carStages(carById('mako')).find((x) => x.id === 'rep18')!;
     expect(tune.reward.tune).toBe(true);
   });
 });

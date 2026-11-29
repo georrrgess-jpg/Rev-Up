@@ -2614,7 +2614,7 @@ function raceFinish(c: Ctx) {
   strokeFar(Math.max(0.02, 2 * px), `rgba(6,8,12,${0.5 + 0.2 * (1 - dark)})`, 0, 0.6 * px);
   path(ctx, g.out); ctx.strokeStyle = `rgba(6,8,12,${0.55 + 0.15 * (1 - dark)})`; ctx.lineWidth = Math.max(0.016, 1.4 * px); ctx.stroke();
   // a cool sky rim along the top of dark paints, so they separate from a dark road and a night sky
-  if (dark > 0) strokeFar(Math.max(0.012, 1.1 * px), `rgba(178,206,240,${0.25 + 0.4 * dark})`, 0, -0.4 * px);
+  if (dark > 0) strokeFar(Math.max(0.014, 1.3 * px), `rgba(186,212,244,${0.3 + 0.5 * dark})`, 0, -0.5 * px);
   // the shoulder highlight where the side meets the top planes, wide enough to survive the downscale
   ctx.strokeStyle = lit(paint, 0.62 + dark * 0.15); ctx.lineWidth = Math.max(0.018, 1.3 * px); ctx.globalAlpha = 0.85;
   ctx.beginPath();
