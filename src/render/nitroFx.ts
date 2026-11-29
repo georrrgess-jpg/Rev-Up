@@ -19,6 +19,8 @@ import type { RaceSim, Racer } from '../core/race';
 import { carLengthM, nitroExits, nitroFlameLen } from './car';
 import { hash } from './scene';
 import { FINISH_SETTLE_S, PERFECT_GLOW, nitroEnvelope, nitroIgnition, nitroReadiness, nitroStyleOf } from '../ui/nitroSequence';
+import { FLAME_COLOURS } from '../data/kit';
+import { isSig, rgbOf, sigFlameGlow } from './masteryKit'; // 1.18 Mastery Tiers: the signature flame's light
 
 export { nitroEnvelope, nitroStyleOf } from '../ui/nitroSequence';
 
@@ -71,6 +73,8 @@ export class NitroFx {
   private emitAcc = 0;
   private quality = 1;
   private car = '';
+  /** 1.18: the player's flame kit value (Customize colour or the car's signature `m-<car>` flame). */
+  flameKit = '';
 
   /** Drawn over each car right after it (the race effects' overtake flash rides on this hook). */
   over: ((ctx: CanvasRenderingContext2D, r: Racer, sx: number, gy: number, len: number, dpr: number) => void) | null = null;
@@ -145,7 +149,14 @@ export class NitroFx {
   }
   perfectOf(r: Racer): boolean { return r.isPlayer ? this.perfect : r.nitroMul > 1; }
 
-  private colour(): [number, number, number] { return this.perfect ? PERFECT_GLOW : nitroStyleOf(this.car).glow; }
+  private colour(): [number, number, number] { return this.perfect ? PERFECT_GLOW : this.baseGlow(this.car); }
+  /** The boost light of the player's flame: its own flame kit if fitted, else the car's nitro colour. */
+  private baseGlow(car: string): [number, number, number] {
+    const f = this.flameKit;
+    if (isSig(f)) return sigFlameGlow(car) ?? nitroStyleOf(car).glow;
+    if (f && FLAME_COLOURS[f]) return rgbOf(FLAME_COLOURS[f][1]);
+    return nitroStyleOf(car).glow;
+  }
 
   /** Under the player's car: the boost's light pool on the road, and the Ready beat's pilot glow at the exhaust. */
   drawUnder(ctx: CanvasRenderingContext2D, r: Racer, sx: number, gy: number, len: number, dpr: number) {
@@ -162,7 +173,7 @@ export class NitroFx {
       ctx.globalAlpha = 1;
     } else if (this.ready > 0.01) {
       // Ready: a steady pilot light at each exhaust exit, growing as the zone nears (never blinks)
-      const spr = glowSprite(nitroStyleOf(r.car).glow);
+      const spr = glowSprite(this.baseGlow(r.car));
       const s = k * (0.3 + 0.25 * this.ready);
       ctx.globalAlpha = 0.3 + 0.5 * this.ready;
       for (const e of exits) ctx.drawImage(spr, e.x - s, e.y - s, s * 2, s * 2);

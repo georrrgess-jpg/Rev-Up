@@ -5,7 +5,9 @@
 import type { CarId } from './tables';
 import { MASTERY } from './mastery'; // 1.17 Car Mastery: signature pieces
 
-export type KitSlot = 'rimfin' | 'caliper' | 'spoiler' | 'front' | 'arches' | 'skirts' | 'hood' | 'exhaust' | 'tint' | 'underglow' | 'decal' | 'leds';
+export type KitSlot = 'rimfin' | 'caliper' | 'spoiler' | 'front' | 'arches' | 'skirts' | 'hood' | 'exhaust' | 'tint' | 'underglow' | 'decal' | 'leds'
+  // 1.18 Mastery Tiers: the Mastery badge (earned only) and the nitro flame
+  | 'badge' | 'flame';
 /** The kit fitted to one car: one value per slot (missing = the factory part). */
 export type Kit = Partial<Record<KitSlot, string>>;
 
@@ -22,7 +24,11 @@ export const KIT_SLOTS: readonly { id: KitSlot; name: string; blurb: string }[] 
   { id: 'underglow', name: 'Underglow', blurb: 'Light under the car, on the ground.' },
   { id: 'decal', name: 'Decals', blurb: 'Numbers, stickers and graphics on top of the livery.' },
   { id: 'leds', name: 'Light signature', blurb: 'Supercars: the colour of the LED blades along the body.' },
+  { id: 'flame', name: 'Nitro flame', blurb: 'The colour of the nitro flame out of the exhaust.' },
+  { id: 'badge', name: 'Mastery badge', blurb: 'A metal plaque on the rear quarter. Earned on the car’s mastery path; it upgrades with every tier.' },
 ];
+/** 1.18: slots with no shop parts (only mastery rewards fill them). */
+export const EARNED_ONLY_SLOTS: readonly KitSlot[] = ['badge'];
 
 /** Cars with the supercar look: carbon sills, LED light blades, a deeper clearcoat and the spotlit platform. */
 export const SUPER_LOOK_CARS: readonly CarId[] = ['super', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest'];
@@ -127,16 +133,33 @@ export const KIT_ITEMS: readonly KitItem[] = [
   K('leds', 'violet', 'Violet blades', 1800, 6, 'Violet LED blades. Supercars only.', { only: 'super', swatch: '#a46bff' }),
   K('leds', 'red', 'Red blades', 1800, 7, 'Red LED blades. Supercars only.', { only: 'super', swatch: '#ff3434' }),
   K('leds', 'gold', 'Gold blades', 2500, 7, 'Gold LED blades. Supercars only.', { only: 'super', swatch: '#ffc857' }),
+  // ---- 1.18 nitro flame colour (the shape stays the car's own; a signature flame is earned on the mastery path)
+  K('flame', 'ice', 'Ice flame', 500, 2, 'A blue-white nitro flame.', { swatch: '#9fd8ff' }),
+  K('flame', 'violet', 'Violet flame', 700, 3, 'A violet-pink nitro flame.', { swatch: '#b26bff' }),
+  K('flame', 'green', 'Toxic flame', 700, 3, 'A lime-green nitro flame.', { swatch: '#7dff4a' }),
+  K('flame', 'inferno', 'Inferno flame', 900, 4, 'A deep red-orange nitro flame.', { swatch: '#ff4a1a' }),
 ];
+/** 1.18: the flame colours by value (hot core, body, tail) for the renderer. */
+export const FLAME_COLOURS: Record<string, [string, string, string]> = {
+  ice: ['#ffffff', '#9fd8ff', '#3a7bff'], violet: ['#ffffff', '#b26bff', '#ff4fc0'],
+  green: ['#f4ffe8', '#7dff4a', '#1fae5a'], inferno: ['#fff0d0', '#ff4a1a', '#8a0a0a'],
+};
 
-// ---- 1.17 Car Mastery: each car's signature underglow, callipers and (supercars) LED blades, in the car's own colours
+// ---- 1.17 Car Mastery: each car's signature underglow, callipers and LED blades, in the car's own colours
 // (src/data/mastery.ts). Drawn by the colour slots like any kit part; only that car can wear them; never sold.
+// 1.18 Mastery Tiers adds the tier rewards (src/data/masteryTiers.ts), all `m-<car>`: the badge (bronze), forged rims
+// in the signature finish (gold), the livery and nitro flame (platinum) and light blades on any car (legend). Their
+// art is per car in src/render/masteryKit.ts.
 export const SIGNATURE_KIT: readonly KitItem[] = Object.entries(MASTERY).flatMap(([car, p]) => {
-  const sig = p!.sig, extra = { car: car as CarId, earned: 'mastery' as const };
+  const sig = p!.sig, extra = { car: car as CarId, earned: 'mastery' as const }, v = `m-${car}`;
   return [
-    K('underglow', `m-${car}`, `${sig.name} glow`, 0, 1, `Signature underglow. Earned on its mastery path.`, { ...extra, swatch: sig.glow }),
-    K('caliper', `m-${car}`, `${sig.name} callipers`, 0, 1, `Signature callipers. Earned on its mastery path.`, { ...extra, swatch: sig.caliper }),
-    ...(sig.leds ? [K('leds', `m-${car}`, `${sig.name} blades`, 0, 1, `Signature LED blades. Earned on its mastery path.`, { ...extra, swatch: sig.leds, only: 'super' as const })] : []),
+    K('badge', v, `${sig.name} badge`, 0, 1, 'Mastery badge: a metal plaque in your highest tier. Bronze reward.', { ...extra, swatch: '#b4733f' }),
+    K('underglow', v, `${sig.name} glow`, 0, 1, `Signature two-tone underglow. Earned on its mastery path.`, { ...extra, swatch: sig.glow }),
+    K('caliper', v, `${sig.name} callipers`, 0, 1, `Signature callipers. Earned on its mastery path.`, { ...extra, swatch: sig.caliper }),
+    K('rimfin', v, `${sig.name} forged`, 0, 1, 'Exclusive forged rims in the signature finish. Gold reward.', { ...extra, swatch: sig.rim ?? sig.caliper }),
+    K('decal', v, `${sig.name} livery`, 0, 1, 'The car’s own signature livery. Platinum reward.', { ...extra, swatch: sig.glow }),
+    K('flame', v, `${sig.name} flame`, 0, 1, 'The car’s own nitro flame. Platinum reward.', { ...extra, swatch: sig.glow }),
+    K('leds', v, `${sig.name} blades`, 0, 1, `Signature light blades, on any car. Legend reward.`, { ...extra, swatch: sig.leds ?? sig.glow }),
   ];
 });
 const ALL_KIT: readonly KitItem[] = [...KIT_ITEMS, ...SIGNATURE_KIT];

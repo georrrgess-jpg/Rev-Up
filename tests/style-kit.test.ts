@@ -4,7 +4,7 @@ import { Game } from '../src/core/game';
 import { MemoryKV, encodeSave, saveKey } from '../src/core/save';
 import { migrate, newGame, validateState } from '../src/core/state';
 import * as S from '../src/core/style';
-import { KIT_ITEMS, KIT_SLOT_IDS, SUPER_LOOK_CARS, kitFitBlock, kitItem } from '../src/data/kit';
+import { EARNED_ONLY_SLOTS, KIT_ITEMS, KIT_SLOT_IDS, SUPER_LOOK_CARS, kitFitBlock, kitItem } from '../src/data/kit';
 import { ENABLED_CARS, STYLE_ITEMS, onCashStep } from '../src/data/tables';
 import { SLOT_ANCHORS } from '../src/render/carKit';
 import { carLengthM, kitAnchors } from '../src/render/car';
@@ -24,7 +24,8 @@ function garage(n: number, cash: number) {
 describe('kit catalogue', () => {
   it('has many parts in every slot, unique ids, prices on the cash steps', () => {
     expect(KIT_ITEMS.length).toBeGreaterThanOrEqual(60);
-    for (const slot of KIT_SLOT_IDS) expect(KIT_ITEMS.filter((i) => i.slot === slot).length).toBeGreaterThanOrEqual(3);
+    // 1.18: every shop slot has a choice; the Mastery badge is earned only (tests/mastery-fx.test.ts)
+    for (const slot of KIT_SLOT_IDS) if (!EARNED_ONLY_SLOTS.includes(slot)) expect(KIT_ITEMS.filter((i) => i.slot === slot).length, slot).toBeGreaterThanOrEqual(3);
     expect(new Set(KIT_ITEMS.map((i) => i.id)).size).toBe(KIT_ITEMS.length);
     for (const i of KIT_ITEMS) {
       expect(i.id).toBe(`kit:${i.slot}:${i.value}`);

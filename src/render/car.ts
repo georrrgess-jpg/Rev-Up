@@ -2,7 +2,10 @@ import type { CarId } from '../data/tables';
 import { RIVAL_ART as RIVAL_ONLY } from './rivalArt';
 import { VARIANT_ART } from './variantArt'; // 1.10 Redline (Progression): earned variants drawn through the rival-body hooks
 import { type KitAnchors, type KitCtx, computeAnchors, kitDecals, kitGlass, kitGlow, kitSide, kitTakesWing, kitTop, kitUnder } from './carKit'; // 1.15 Sound & Style
-import { type Kit, KIT_SLOT_IDS, isSuperLook, kitColour } from '../data/kit';
+import { type Kit, FLAME_COLOURS, KIT_SLOT_IDS, isSuperLook, kitColour } from '../data/kit';
+import type { Tier } from '../data/masteryTiers';
+import { MASTERY } from '../data/mastery';
+import { type SigArt, blitSigRim, drawSigFlame, drawSigRim, drawSigRimRace, isSig, sigArt, sigRimArt } from './masteryKit'; // 1.18 Mastery Tiers
 const RIVAL_ART = { ...RIVAL_ONLY, ...VARIANT_ART }; // 1.10 Redline: lookups below see both; RIVAL_ART_IDS stays rivals only
 
 // Rev Up vehicle renderer.
@@ -21,9 +24,12 @@ export type V = [number, number, number?, string?];
 
 interface WheelStyle { kind: 'steel' | 'cover' | 'sport' | 'dish' | 'center' | 'aero' | 'gravel' | 'race' | 'forged' | 'split' | 'blade' | 'mag' | 'fan' | 'disc' | 'mesh' | 'multi' | 'mono' | 'deep'
   /** 1.16 Night Shift: the Wisp's cream dimple discs and the Monsoon's deep lip dish */ | 'dimple' | 'lipdish'
-  /** 1.17 Car Mastery: the Scamp's white pepperpots, the Vandal's gold five-slots, the Stiletto's twin-needle spokes */ | 'pot' | 'slot' | 'needle'; rim: number; tire: string; side?: string; caliper?: string; rimCol?: string;
+  /** 1.17 Car Mastery: the Scamp's white pepperpots, the Vandal's gold five-slots, the Stiletto's twin-needle spokes */ | 'pot' | 'slot' | 'needle'
+  /** 1.18 Mastery Tiers: the car's exclusive forged rim (design and finish in `sig`) */ | 'sig'; rim: number; tire: string; side?: string; caliper?: string; rimCol?: string;
   /** 1.15: a rim finish colour from the Customize screen (overrides the set's own metal); chrome adds a mirror sheen. */
-  fin?: string; chrome?: boolean }
+  fin?: string; chrome?: boolean;
+  /** 1.18: the signature forged rim's art (kind 'sig'). */
+  sig?: SigArt }
 
 /** What can be seen through the side glass: seat colour, an optional roll cage, the dash. */
 interface Cabin { seat: string; cage?: boolean; single?: boolean }
@@ -567,7 +573,8 @@ export interface CarDrawOpts {
 export type WheelSetId = 'steel' | 'turbine' | 'fivespoke' | 'dish' | 'wire' | 'aero' | 'gravel' | 'race'
   // 1.15 Sound & Style
   | 'multi' | 'mesh' | 'split' | 'forged' | 'mono' | 'deep' | 'mag' | 'blade' | 'fan' | 'disc';
-export type PaintMaterial = 'metallic' | 'pearl' | 'candy' | 'matte' | 'chrome' | 'flip';
+export type PaintMaterial = 'metallic' | 'pearl' | 'candy' | 'matte' | 'chrome' | 'flip'
+  /** 1.18 Mastery Tiers: the Legend material, a pearl colour-shift in the car's signature tones (earned, never sold) */ | 'legend';
 /**
  * restore: Tapeback restoration stage — 1 rust and tape fixed, 2 straight panels and one colour, 3 brightwork.
  * livery: a graphic from LIVERIES drawn over the paint (stripes, numbers, flames …); fits every car.
@@ -578,6 +585,8 @@ export interface CarStyle {
   concours?: number;
   /** 1.15: body kit parts from the Customize screen (src/data/kit.ts), drawn by src/render/carKit.ts. */
   kit?: Kit;
+  /** 1.18 Mastery Tiers: the car's highest mastery tier reached (the badge's metal, the showroom's Legend aura). */
+  tier?: Tier;
 }
 
 /** Liveries: graphics drawn over any car's paint, coloured to contrast with it. Catalogue/prices live in STYLE_ITEMS. */
@@ -620,16 +629,18 @@ const styledDefs = new Map<string, CarDef>();
 function styledDef(id: string, st?: CarStyle): CarDef {
   const d = defFor(id);
   const set = st?.wheel && WHEEL_SETS[st.wheel] ? st.wheel : '';
-  const fin = st?.kit?.rimfin && RIM_FINISH[st.kit.rimfin] ? st.kit.rimfin : '';
+  const sigRim = isSig(st?.kit?.rimfin) ? sigRimArt(id) : undefined; // 1.18 gold: the exclusive forged rim
+  const fin = sigRim ? '' : st?.kit?.rimfin && RIM_FINISH[st.kit.rimfin] ? st.kit.rimfin : '';
   const cal = kitColour('caliper', st?.kit?.caliper) ?? '';
-  if (!set && !fin && !cal) return d;
-  const key = `${id}|${set}|${fin}|${cal}`;
+  if (!set && !fin && !cal && !sigRim) return d;
+  const key = `${id}|${set}|${fin}|${cal}|${sigRim ? 'sig' : ''}`;
   let v = styledDefs.get(key);
   if (!v) {
     const wheel: WheelStyle = { ...d.wheel, ...(set ? WHEEL_SETS[set as WheelSetId] : {}) };
     if (fin) wheel.fin = RIM_FINISH[fin];
     if (fin === 'chrome') wheel.chrome = true;
     if (cal) wheel.caliper = cal;
+    if (sigRim) { wheel.kind = 'sig'; wheel.sig = sigRim; wheel.rim = Math.max(wheel.rim, 0.76); wheel.caliper = cal || MASTERY[id as CarId]?.sig.caliper || wheel.caliper; }
     v = { ...d, wheel };
     styledDefs.set(key, v);
   }
@@ -639,7 +650,7 @@ function styledDef(id: string, st?: CarStyle): CarDef {
 export const wheelKindOf = (id: CarId | string, st?: CarStyle) => styledDef(id, st).wheel.kind;
 /** The kit as a short stable string (cache keys). */
 const kitKey = (kit?: Kit) => (kit ? KIT_SLOT_IDS.map((s) => kit[s] ?? '').join(',') : '');
-const styleKey = (st?: CarStyle) => (st ? `${st.wheel ?? ''}.${st.material ?? ''}.${st.restore ?? 0}.${st.livery ?? ''}.${st.concours ?? 0}.${kitKey(st.kit)}` : '');
+const styleKey = (st?: CarStyle) => (st ? `${st.wheel ?? ''}.${st.material ?? ''}.${st.restore ?? 0}.${st.livery ?? ''}.${st.concours ?? 0}.${kitKey(st.kit)}.${st.kit?.badge ? st.tier ?? '' : ''}` : '');
 
 // ---------------------------------------------------------------- wheels
 
@@ -703,6 +714,17 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
   const fin = d.wheel.fin; // 1.15 rim finish (Customize)
   const dark = k === 'race' || k === 'aero' || k === 'forged' || k === 'split' || k === 'disc' || k === 'lipdish';
   const braked = k !== 'steel' && k !== 'cover';
+  if (!detail && blur >= 0.6 && k === 'sig' && d.wheel.sig) {
+    // 1.18: the signature forged rim at race speed: its own disc, a strobe of its spokes and the gold centre lock
+    drawSigRimRace(ctx, R, d.wheel.sig, angle, blur);
+    raceLip(ctx, R);
+    if (d.wheel.caliper) {
+      ctx.fillStyle = d.wheel.caliper;
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.8, Math.PI * 0.55, Math.PI * 0.95); ctx.arc(0, 0, R * 0.56, Math.PI * 0.95, Math.PI * 0.55, true); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
   if (!detail && blur >= 0.6) {
     // fully blurred at race speed: spokes cannot be seen, so draw only the smeared disc (cheaper than the rim)
     ctx.fillStyle = '#07080a';
@@ -732,7 +754,7 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
   ctx.beginPath(); ctx.arc(D.x * 0.05, D.y * 0.05, R * 0.94, 0, Math.PI * 2); ctx.fill();
   if (braked) {
     // brake disc (with a machined ring) and caliper sit behind the spokes and do not rotate
-    const big = k === 'race' || k === 'aero' || k === 'forged' || k === 'split' || k === 'blade' || k === 'mag' || k === 'fan' || k === 'disc' || k === 'mesh' || k === 'mono' || k === 'deep' || k === 'multi' || k === 'lipdish' || k === 'dimple' || k === 'pot' || k === 'slot' || k === 'needle';
+    const big = k === 'race' || k === 'aero' || k === 'forged' || k === 'split' || k === 'blade' || k === 'mag' || k === 'fan' || k === 'disc' || k === 'mesh' || k === 'mono' || k === 'deep' || k === 'multi' || k === 'sig' || k === 'lipdish' || k === 'dimple' || k === 'pot' || k === 'slot' || k === 'needle';
     const disc = ctx.createRadialGradient(-R * 0.2, R * 0.2, R * 0.1, 0, 0, R * 0.8);
     if (big) { disc.addColorStop(0, '#5d6268'); disc.addColorStop(0.6, '#3d4146'); disc.addColorStop(1, '#2a2d31'); } // carbon-ceramic
     else { disc.addColorStop(0, '#9aa1a8'); disc.addColorStop(1, '#4d5258'); }
@@ -763,7 +785,12 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
     ctx.beginPath(); ctx.arc(0, 0, R * 0.7, 0, Math.PI * 2); ctx.fill();
   }
   ctx.rotate(-angle);
-  if (k === 'steel') {
+  if (k === 'sig' && d.wheel.sig) {
+    // 1.18 gold: the exclusive forged rim (race size: a cached face turned with the wheel, one blit a frame)
+    const T = ctx.getTransform();
+    if (detail || !blitSigRim(ctx, R, d.wheel.sig, Math.hypot(T.a, T.b))) drawSigRim(ctx, R, d.wheel.sig, detail);
+  }
+  else if (k === 'steel') {
     const g = ctx.createRadialGradient(-R * 0.3, R * 0.3, R * 0.1, 0, 0, R);
     g.addColorStop(0, fin ? lit(fin, 0.15) : '#6d7275'); g.addColorStop(1, fin ? lit(fin, -0.35) : '#33383b');
     ctx.fillStyle = g;
@@ -1284,7 +1311,8 @@ function carbon(ctx: CanvasRenderingContext2D, pts: P[], sheen = 0.12) {
 // ---------------------------------------------------------------- body layers
 
 interface Ctx { ctx: CanvasRenderingContext2D; id: string; d: CarDef; g: Geo; paint: string; trim: string; stripe: string | null; detail: boolean; mat?: PaintMaterial; restore: number; liv?: string; /** 0..1 extra key light */ lt?: number; /** 0..1 hood / engine cover opening */ hood?: number; /** Concours restoration stage 0..3 */ cc?: number;
-  /** 1.15 body kit, and the LED breathing level 0..1 */ kit?: Kit; pulse?: number }
+  /** 1.15 body kit, and the LED breathing level 0..1 */ kit?: Kit; pulse?: number;
+  /** 1.18 the car's highest mastery tier */ tier?: Tier }
 
 // ---------------------------------------------------------------- 1.15 body kit hooks (src/render/carKit.ts)
 
@@ -1298,7 +1326,7 @@ function kitCtx(c: Ctx): KitCtx {
   const { ctx, g } = c;
   return {
     ctx, id: c.id, d: c.d, g, paint: c.paint, trim: c.trim, kit: c.kit ?? {}, fine: FINE, open: (c.hood ?? 0) > 0,
-    pulse: c.pulse ?? 0.8, ink: liveryCol(c), num: NUMBERS[c.id] ?? '9',
+    pulse: c.pulse ?? 0.8, ink: liveryCol(c), num: NUMBERS[c.id] ?? '9', tier: c.tier,
     lit, mix, extrude: (pts, colour) => extrude(ctx, pts, null, g.D, (n) => colour(n)), fill: (pts, f) => fillPts(ctx, pts, f),
     carbon: (pts) => carbon(ctx, pts), ty: (x) => topAt(g, x), fp: (u, y) => fp(g, u, y),
   };
@@ -1603,6 +1631,8 @@ function paintMaterial(c: Ctx) {
     ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = fg; ctx.fillRect(0, 0, d.L, 1.6); ctx.restore();
     ctx.fillStyle = fg; ctx.globalAlpha = 0.35; ctx.fillRect(0, 0, d.L, 1.6); ctx.globalAlpha = 1;
     ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(d.L * 0.15, d.belt - 0.08, d.L * 0.7, 0.014);
+  } else if (c.mat === 'legend') {
+    legendMaterial(c);
   } else if (c.mat === 'candy') {
     // candy: the colour is pushed deeper and more saturated (overlay), glows where the light lands, and has a wet highlight
     ctx.save();
@@ -1617,6 +1647,36 @@ function paintMaterial(c: Ctx) {
     ctx.fillStyle = cg; ctx.fillRect(0, 0, d.L, 1.6);
     ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(d.L * 0.18, d.belt - 0.07, d.L * 0.64, 0.016);
   }
+}
+
+/** 1.18 Legend material: a deep pearl that shifts from violet at the tail through the paint to the car's own glow and
+ *  gold at the nose, a milky clearcoat band, fine prismatic flake and a crisp wet highlight. Baked into the sprites. */
+function legendMaterial(c: Ctx) {
+  const { ctx, d, paint } = c;
+  const glow = hexOf(MASTERY[c.id as CarId]?.sig.glow ?? '#ffd36e');
+  ctx.save();
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.fillStyle = paint; ctx.globalAlpha = 0.7; ctx.fillRect(0, 0, d.L, 1.6);
+  ctx.restore();
+  const sh = ctx.createLinearGradient(0, 0.2, d.L, 1.2);
+  sh.addColorStop(0, 'rgba(139,92,255,0.42)'); sh.addColorStop(0.35, mix(paint, paint, 0, 0)); sh.addColorStop(0.62, mix(glow, glow, 0, 0.3));
+  sh.addColorStop(0.85, 'rgba(255,211,110,0.36)'); sh.addColorStop(1, 'rgba(255,240,200,0.2)');
+  ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = sh; ctx.fillRect(0, 0, d.L, 1.6); ctx.restore();
+  ctx.fillStyle = sh; ctx.globalAlpha = 0.45; ctx.fillRect(0, 0, d.L, 1.6); ctx.globalAlpha = 1;
+  const milk = ctx.createLinearGradient(0, d.belt + 0.05, 0, d.belt - 0.38);
+  milk.addColorStop(0, 'rgba(255,250,240,0.34)'); milk.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = milk; ctx.fillRect(0, d.belt - 0.38, d.L, 0.43);
+  const low = ctx.createLinearGradient(0, d.sill + 0.25, 0, d.sill);
+  low.addColorStop(0, 'rgba(40,10,90,0)'); low.addColorStop(1, 'rgba(40,10,90,0.4)');
+  ctx.fillStyle = low; ctx.fillRect(0, d.sill, d.L, 0.25);
+  if (FINE) {
+    const flake = ['rgba(255,240,200,0.6)', 'rgba(190,160,255,0.55)', 'rgba(160,255,240,0.5)'];
+    for (let k = 0; k < 300; k++) {
+      const fx = ((k * 0.6180339) % 1) * d.L, fy = d.sill + ((k * 0.7548776) % 1) * (d.belt - d.sill + 0.1);
+      ctx.fillStyle = flake[k % 3]; ctx.fillRect(fx, fy, 0.009, 0.009);
+    }
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(d.L * 0.12, d.belt - 0.075, d.L * 0.76, 0.014);
 }
 
 // ---------------------------------------------------------------- 1.16 Night Shift: finish pass
@@ -3449,6 +3509,10 @@ const TRAILS: Record<string, { ys: number[]; len: number; cols: [string, string,
 /** A Perfect boost: every trail shifts to the same gold-white, so it reads at a glance whatever the car. */
 const PERFECT_COLS: [string, string, string, string] = ['rgba(255,255,255,1)', 'rgba(255,244,170,0.98)', 'rgba(255,214,94,0.65)', 'rgba(255,190,70,0)'];
 const trailOf = (id: string) => TRAILS[id] ?? RIVAL_ART[id]?.trail;
+/** 1.18: a Customize flame colour (core, body, tail) as the trail's four stops. */
+function flameCols([a, b, t]: [string, string, string]): [string, string, string, string] {
+  return [mix(a, a, 0, 0.97), mix(b, b, 0, 0.92), mix(t, t, 0, 0.45), mix(t, t, 0, 0)];
+}
 
 /** Canvas points of a car's nitro exits (where the flame or light trail leaves the body), for a car drawn with
  *  drawCar(ctx, id, x, y, w, …). The bloom, road glow and Ready pilot light sit here. */
@@ -3470,8 +3534,11 @@ function flame(c: Ctx, k: number, phase: number, perfect = false) {
   const lvl = Math.max(0, Math.min(1, k));
   const len = nitroFlameLen(c.id, lvl, perfect) + 0.08 * Math.sin(phase * 5) * (tr?.len ?? 1);
   const x0 = (tr?.x0 ?? 0) + 0.02;
+  const fl = c.kit?.flame;
+  if (isSig(fl) && sigArt(c.id)) { drawSigFlame(ctx, c.id, tr?.ys ?? [0.3], x0, len, lvl, phase, perfect); return; } // 1.18 platinum
   const gr = ctx.createLinearGradient(x0, 0, x0 - len, 0);
-  const cols = perfect ? PERFECT_COLS : tr?.cols;
+  const fc = fl ? FLAME_COLOURS[fl] : undefined; // 1.18 a flame colour from Customize
+  const cols = perfect ? PERFECT_COLS : fc ? flameCols(fc) : tr?.cols;
   if (cols) { gr.addColorStop(0, cols[0]); gr.addColorStop(0.2, cols[1]); gr.addColorStop(0.6, cols[2]); gr.addColorStop(1, cols[3]); }
   else { gr.addColorStop(0, 'rgba(255,255,240,0.95)'); gr.addColorStop(0.25, 'rgba(120,205,255,0.9)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); }
   ctx.fillStyle = gr;
@@ -3777,7 +3844,7 @@ export function drawCar(ctx: CanvasRenderingContext2D, id: CarId | string, x: nu
   if (o.pose) applyPose(ctx, x, y, w, d, o.pose);
   setupCtx(ctx, x, y, w, id);
   const hood = Math.max(0, Math.min(1, o.hood ?? 0));
-  const c: Ctx = { ctx, id, d, g, paint, trim, stripe: o.livery ?? null, detail, mat: o.style?.material, restore: o.style?.restore ?? 0, liv: o.style?.livery, lt: Math.max(0, Math.min(1, o.light ?? 0)), hood, cc: o.style?.concours ?? 0, kit: o.style?.kit, pulse: o.pulse };
+  const c: Ctx = { ctx, id, d, g, paint, trim, stripe: o.livery ?? null, detail, mat: o.style?.material, restore: o.style?.restore ?? 0, liv: o.style?.livery, lt: Math.max(0, Math.min(1, o.light ?? 0)), hood, cc: o.style?.concours ?? 0, kit: o.style?.kit, pulse: o.pulse, tier: o.style?.tier };
   if (o.silhouette) {
     if (o.shadow !== false) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(d.L / 2, 0.02, d.L * 0.55, 0.12, 0, 0, Math.PI * 2); ctx.fill(); }
     hull(c, '#0f141b');
@@ -3822,7 +3889,7 @@ function drawCached(ctx: CanvasRenderingContext2D, id: string, x: number, y: num
     const draw = (cv: HTMLCanvasElement, fn: (c: Ctx) => void) => {
       const cx = cv.getContext('2d')!;
       cx.save(); setupCtx(cx, pad, oy, W, id);
-      fn({ ctx: cx, id, d, g, paint, trim, stripe: o.livery ?? null, detail: false, mat: o.style?.material, restore: o.style?.restore ?? 0, liv: o.style?.livery, cc: o.style?.concours ?? 0, kit: o.style?.kit });
+      fn({ ctx: cx, id, d, g, paint, trim, stripe: o.livery ?? null, detail: false, mat: o.style?.material, restore: o.style?.restore ?? 0, liv: o.style?.livery, cc: o.style?.concours ?? 0, kit: o.style?.kit, tier: o.style?.tier });
       cx.restore();
     };
     FINE = false;
@@ -3840,7 +3907,7 @@ function drawCached(ctx: CanvasRenderingContext2D, id: string, x: number, y: num
   const blit = (cv: HTMLCanvasElement) => { posed(); ctx.drawImage(cv, x - s!.pad * f, y - oy * f, cv.width * f, cv.height * f); ctx.restore(); };
   if (o.headlights || o.nitro) {
     posed(); setupCtx(ctx, x, y, w, id);
-    const c: Ctx = { ctx, id, d, g, paint, trim, stripe: null, detail: false, restore: 0 };
+    const c: Ctx = { ctx, id, d, g, paint, trim, stripe: null, detail: false, restore: 0, kit: o.style?.kit };
     if (o.headlights) beam(c, o.headlights);
     if (o.nitro) flame(c, o.nitro, o.wheelAngle ?? 0, o.nitroPerfect);
     ctx.restore();
@@ -3956,7 +4023,7 @@ export function drawHeroCar(ctx: CanvasRenderingContext2D, id: CarId | string, x
   const m = ctx.getTransform();
   const s = Math.max(1, Math.hypot(m.a, m.b)); // render the cache at the device scale so it stays sharp
   const W = Math.round(w * s);
-  const key = [id, o.paint, o.trim ?? '', o.livery ?? '', W, styleKey(o.style), o.light ?? 0.8, o.headlights ?? 0].join('|');
+  const key = [id, o.paint, o.trim ?? '', o.livery ?? '', W, styleKey(o.style), o.light ?? 0.8, o.headlights ?? 0, o.nitro ?? 0].join('|');
   let c = heroCache.get(key);
   if (!c) {
     if (heroCache.size > 4) heroCache.clear();

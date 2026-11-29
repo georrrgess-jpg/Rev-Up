@@ -1,39 +1,157 @@
-/* 1.17 Car Mastery: the Mastery sheet, the Garage pinned-goal strip, the Showroom badge. */
-.mastery { display: flex; flex-direction: column; gap: 8px; }
+/* Car Mastery (1.17) · 1.18 Mastery Tiers: the Mastery sheet as a luxury object — brushed metal, carbon and foil in
+   CSS only (gradients, conic sheens, a faint noise, embossed type, inner bevels), five medals on a rail, reward cards
+   framed like collectibles in their rank's metal, sealed ranks; the Garage pinned-goal strip; the Showroom rank row. */
+.ms-sheet {
+  --ms-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  --ms-brushed: repeating-linear-gradient(90deg, rgba(255,255,255,.028) 0 1px, rgba(0,0,0,.035) 1px 2px, transparent 2px 4px);
+  --ms-carbon: repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 3px, transparent 3px 6px), repeating-linear-gradient(-45deg, rgba(0,0,0,.25) 0 3px, transparent 3px 6px);
+  background: var(--ms-noise), var(--ms-brushed), linear-gradient(180deg, #1c2129 0%, #12151b 38%, #0c0e12 100%);
+  border-color: #3a3f47;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.09);
+}
+.mastery { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mastery * { min-width: 0; }
+
+/* ---- head: embossed title, the rank line */
 .mastery .ms-head { display: flex; align-items: center; gap: 6px; }
-.mastery .ms-title { flex: 1; min-width: 0; }
-.mastery .ms-title small { display: block; color: var(--muted); font-size: var(--fs-2xs); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .06em; }
-.mastery .ms-title h2 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mastery .ms-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mastery .ms-title small { color: #c9b98f; font-size: var(--fs-2xs); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .14em; text-shadow: 0 1px 0 rgba(0,0,0,.7); }
+.mastery .ms-title h2 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xl); letter-spacing: .01em;
+  background: linear-gradient(180deg, #ffffff 0%, #d9dee5 48%, #9aa3ae 52%, #e9edf1 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0,0,0,.8)) drop-shadow(0 -1px 0 rgba(255,255,255,.06)); }
+.mastery .ms-rankline { display: flex; align-items: center; gap: 5px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); color: var(--gold); letter-spacing: .03em; line-height: 1.2; }
 .mastery .ms-nav, .mastery .topx { min-height: 44px; min-width: 44px; padding: 4px 8px; flex: none; }
-.mastery .ms-stage { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #0b0e13; }
-.mastery .ms-car { display: block; width: 100%; height: clamp(120px, 34vw, 190px); }
-.mastery .ms-stage { display: flex; flex-direction: column-reverse; }
-.mastery .ms-sig { display: flex; flex-direction: column; padding: 8px 10px 0; } /* 1.17 lead: above the car, never over its roof */
-.mastery .ms-sig b { font-size: var(--fs-sm); }
-.mastery .ms-sig small { color: var(--muted); font-size: var(--fs-2xs); font-weight: var(--w-strong); }
-.mastery .ms-lesson { margin: 0; font-size: var(--fs-sm); line-height: 1.35; padding: 8px 10px; border-radius: 10px; background: var(--bg2); border-left: 3px solid var(--gold); }
-.mastery .ms-lesson b { color: var(--gold); }
+
+/* ---- shared press feel: a short, firm press-in */
+.mastery .btn, .mastery .ms-tier, .mpin .mp-open, .ms-row { transition: transform .08s ease-out, box-shadow .08s ease-out, filter .12s; }
+.mastery .btn:active, .mastery .ms-tier:active, .mpin .mp-open:active, .ms-row:active { transform: translateY(1px) scale(.975); filter: brightness(.93); box-shadow: inset 0 2px 6px rgba(0,0,0,.5); }
+
+/* ---- the plinth stage: a framed, bevelled window in the rank's metal */
+.mastery .ms-stage { position: relative; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; border: 1.5px solid transparent;
+  background: linear-gradient(#0b0d11, #0b0d11) padding-box, linear-gradient(135deg, var(--m1, #f4f8fc), var(--m0, #b9c2cc) 30%, var(--m2, #5d6670) 60%, var(--m1, #f4f8fc)) border-box;
+  box-shadow: 0 6px 18px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12); }
+.mastery .ms-stage.r-bronze { --m0: #b4733f; --m1: #f0b27a; --m2: #5e3517; }
+.mastery .ms-stage.r-silver { --m0: #b9c2cc; --m1: #f4f8fc; --m2: #5d6670; }
+.mastery .ms-stage.r-gold { --m0: #d9a92f; --m1: #ffe7a0; --m2: #7a5410; }
+.mastery .ms-stage.r-platinum { --m0: #cfe3ea; --m1: #ffffff; --m2: #5f7f8c; }
+.mastery .ms-stage.r-legend { --m0: #8b5cff; --m1: #ffd36e; --m2: #2a145e; }
+.mastery .ms-car { display: block; width: 100%; height: clamp(130px, 38vw, 200px); }
+.mastery .ms-sig { display: flex; flex-direction: column; padding: 8px 12px 0; background: linear-gradient(180deg, rgba(255,255,255,.05), transparent); } /* above the car, never over its roof */
+.mastery .ms-sig b { font-size: var(--fs-sm); letter-spacing: .08em; text-transform: uppercase; color: #f1e6c8; text-shadow: 0 1px 0 #000; }
+.mastery .ms-sig small { color: var(--muted); font-size: var(--fs-2xs); font-weight: var(--w-strong); line-height: 1.3; }
+
+/* ---- the medals */
+.ms-medal { position: relative; display: inline-grid; place-items: center; flex: none; border-radius: 50%; }
+.ms-medal canvas { display: block; }
+.ms-medal.sm canvas { width: 26px; height: 26px; }
+.ms-medal.md canvas { width: 44px; height: 44px; }
+.ms-medal.lg canvas { width: 64px; height: 64px; }
+.ms-medal.sealed canvas { filter: grayscale(.9) brightness(.5) contrast(.9); }
+.ms-medal.lit::after { content: ''; position: absolute; inset: 8%; border-radius: 50%; box-shadow: 0 0 0 2px color-mix(in srgb, var(--m1) 70%, transparent), 0 0 14px 2px color-mix(in srgb, var(--m0) 60%, transparent); animation: mslit 2.4s ease-in-out infinite; pointer-events: none; }
+@keyframes mslit { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+/* ---- the tier track: five medals on a rail */
+.mastery .ms-track { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 8px 4px 6px; border-radius: 14px;
+  background: var(--ms-carbon), linear-gradient(180deg, #171b21, #0e1014); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.04); }
+.mastery .ms-rail { position: absolute; left: 10%; right: 10%; top: 30px; height: 4px; border-radius: 2px; background: #05070a; box-shadow: inset 0 1px 2px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.06); overflow: hidden; }
+.mastery .ms-rail i { display: block; height: 100%; background: linear-gradient(90deg, #b4733f, #d9dee5 30%, #d9a92f 55%, #cfe3ea 78%, #8b5cff); box-shadow: 0 0 8px rgba(255,215,94,.6); }
+.mastery .ms-tier { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 44px; padding: 0 0 2px; background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer; border-radius: 10px; }
+.mastery .ms-tier small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .02em; line-height: 1.1; white-space: nowrap; }
+.mastery .ms-tier em { font-style: normal; font-size: var(--fs-2xs); font-weight: var(--w-strong); color: var(--dim); line-height: 1.1; }
+.mastery .ms-tier.lit small, .mastery .ms-tier.lit em { color: var(--gold); }
+.mastery .ms-tier.done small { color: var(--text); }
+.mastery .ms-tier.done em { color: var(--green); }
+.mastery .ms-tier:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+/* ---- the goal that matters now */
+.mastery .ms-goal { display: flex; gap: 8px; align-items: center; padding: 10px; border-radius: 14px; border: 1px solid #5d4c1f;
+  background: linear-gradient(100deg, rgba(255,215,94,.14), rgba(255,215,94,0) 55%), var(--ms-brushed), #171a20; box-shadow: inset 3px 0 0 var(--gold), inset 0 1px 0 rgba(255,255,255,.07); }
+.mastery .ms-goal-t { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.mastery .ms-goal-t small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); color: var(--gold); text-transform: uppercase; letter-spacing: .08em; }
+.mastery .ms-goal-t b { font-size: var(--fs-md); }
+.mastery .ms-goal-t > span:not(.ms-bar) { font-size: var(--fs-sm); color: var(--muted); line-height: 1.3; }
+.mastery .ms-goal-t em { font-style: normal; font-size: var(--fs-2xs); font-weight: var(--w-strong); color: var(--text); line-height: 1.3; }
+.mastery .ms-goal-race { flex: none; min-height: 48px; padding: 6px 14px; }
 .mastery .ms-wear { width: 100%; }
+
+.mastery .ms-lesson { margin: 0; font-size: var(--fs-sm); line-height: 1.35; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.28); box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.04); color: var(--muted); }
+.mastery .ms-lesson b { color: #e8d9ad; }
+
+/* ---- a rank: header, reward card, steps (sealed ranks show what they ask) */
+.mastery .ms-rank { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 16px; background: var(--ms-brushed), linear-gradient(180deg, #1a1e25, #13161b);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 0 -1px 0 rgba(0,0,0,.6), 0 2px 8px rgba(0,0,0,.35); border: 1px solid #2c3139; }
+.mastery .ms-rank.lit { border-color: color-mix(in srgb, var(--gold) 45%, #2c3139); }
+.mastery .ms-rank.sealed { background: repeating-linear-gradient(135deg, rgba(255,255,255,.02) 0 8px, transparent 8px 16px), linear-gradient(180deg, #15181d, #101216); }
+.mastery .ms-rank-h { display: flex; align-items: center; gap: 8px; }
+.mastery .ms-rank-h h3 { margin: 0; flex: 1; font-size: var(--fs-md); color: var(--text); text-transform: uppercase; letter-spacing: .12em; text-shadow: 0 1px 0 #000, 0 -1px 0 rgba(255,255,255,.05); }
+.mastery .ms-rank.sealed .ms-rank-h h3 { color: var(--dim); }
+.mastery .ms-rank-s { flex: none; font-size: var(--fs-2xs); font-weight: var(--w-heavy); color: var(--muted); text-align: right; }
+.mastery .ms-rank.lit .ms-rank-s { color: var(--gold); }
+.mastery .ms-rank.done .ms-rank-s { color: var(--green); }
+.mastery .ms-donelist { margin: 0; display: flex; gap: 6px; align-items: flex-start; font-size: var(--fs-xs); color: var(--muted); line-height: 1.35; padding: 0 2px; }
+.mastery .ms-donelist svg { width: 14px; height: 14px; flex: none; color: var(--green); margin-top: 2px; }
+.mastery .ms-sealed { display: flex; gap: 10px; align-items: center; padding: 6px 4px 2px; }
+.mastery .ms-sealed p { margin: 0; font-size: var(--fs-xs); color: var(--dim); line-height: 1.35; }
+.mastery .ms-wax { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #f6d9c9;
+  background: radial-gradient(circle at 35% 30%, #c4483c, #7a1c16 60%, #4c0f0b); box-shadow: inset 0 -2px 3px rgba(0,0,0,.5), inset 0 2px 2px rgba(255,255,255,.2), 0 1px 3px rgba(0,0,0,.6); }
+.mastery .ms-wax svg { width: 16px; height: 16px; }
+
+/* ---- reward cards: collectibles framed in their rank's metal (Legend in an iridescent foil) */
+.ms-card { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; overflow: hidden; isolation: isolate;
+  border: 1.5px solid transparent;
+  background: linear-gradient(160deg, #22272f, #15181d) padding-box, conic-gradient(from 210deg, var(--m2), var(--m1), var(--m0), var(--m1), var(--m2), var(--m0), var(--m2)) border-box;
+  box-shadow: 0 3px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.1); }
+.ms-card::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--m0) 22%, transparent), transparent 60%); }
+.ms-card.r-legend { background: linear-gradient(160deg, #241a3a, #120d1e) padding-box, conic-gradient(from 0deg, #ffd36e, #ff7ad9, #8b5cff, #4fd8ff, #7dffb5, #ffd36e) border-box; }
+.ms-card.sealed { filter: saturate(.35) brightness(.78); }
+.ms-card.owned { box-shadow: 0 3px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 1px color-mix(in srgb, var(--m1) 25%, transparent); }
+.ms-card-txt { display: flex; flex-direction: column; gap: 1px; }
+.ms-card-txt small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .1em; color: var(--m1); text-shadow: 0 1px 0 rgba(0,0,0,.8); }
+.ms-card-txt b { font-size: var(--fs-sm); line-height: 1.25; }
+.ms-card-x { font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-strong); line-height: 1.3; }
+.ms-card-seal { width: 22px; height: 22px; display: grid; place-items: center; color: var(--m1); }
+.ms-card-seal svg { width: 16px; height: 16px; }
+.ms-card.owned .ms-card-seal { color: var(--green); }
+/* the sheen sweep on reveal (the sheet opening, a new car) */
+.ms-card::after, .mastery .ms-stage::after { content: ''; position: absolute; inset: -20% auto -20% -60%; width: 40%; z-index: 2; pointer-events: none; opacity: 0;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.28) 45%, rgba(255,255,255,.08) 55%, transparent); transform: skewX(-18deg); }
+.mastery.sheen .ms-card::after, .mastery.sheen .ms-stage::after { animation: mssheen 1.15s cubic-bezier(.3,.6,.3,1) .15s 1 both; }
+.mastery.sheen .ms-rank:nth-of-type(2) .ms-card::after { animation-delay: .25s; }
+.mastery.sheen .ms-rank:nth-of-type(3) .ms-card::after { animation-delay: .35s; }
+.mastery.sheen .ms-rank:nth-of-type(4) .ms-card::after { animation-delay: .45s; }
+.mastery.sheen .ms-rank:nth-of-type(5) .ms-card::after { animation-delay: .55s; }
+@keyframes mssheen { 0% { left: -60%; opacity: 0; } 15% { opacity: 1; } 100% { left: 130%; opacity: 0; } }
+
+/* the card's emblem: CSS art in the car's own colours */
+.ms-emb { position: relative; width: 40px; height: 40px; flex: none; border-radius: 10px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.1), transparent 70%), #0c0e12; box-shadow: inset 0 1px 3px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.07); }
+.ms-emb.e-glow::before { content: ''; width: 30px; height: 6px; border-radius: 4px; background: var(--sg); box-shadow: 0 0 10px 3px var(--sg); }
+.ms-emb.e-glow::after { content: ''; position: absolute; width: 9px; height: 9px; border-radius: 3px; right: 6px; top: 7px; background: var(--sc); box-shadow: inset 0 -2px 2px rgba(0,0,0,.4); }
+.ms-emb.e-rims i { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, #0c0e12 0 18%, transparent 19%), repeating-conic-gradient(var(--sr) 0 14deg, #1a1d22 14deg 36deg); box-shadow: 0 0 0 2px #2a2e34, inset 0 0 0 2px rgba(255,255,255,.15); }
+.ms-emb.e-livery { overflow: hidden; background: var(--sp); }
+.ms-emb.e-livery i { position: absolute; width: 60px; height: 6px; background: var(--sg); transform: rotate(-28deg); }
+.ms-emb.e-livery i + i { width: 60px; height: 3px; transform: rotate(-28deg) translateY(8px); background: #fff; opacity: .8; }
+.ms-emb.e-legend { background: conic-gradient(from 0deg, var(--sp), var(--sl), #ffd36e, var(--sp)); }
+.ms-emb.e-legend i { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 8%, transparent 30%), conic-gradient(from 90deg, #ff7ad9, #8b5cff, #4fd8ff, #7dffb5, #ffd36e, #ff7ad9); box-shadow: 0 0 10px rgba(255,211,110,.6); }
+
+/* ---- steps */
 .mastery .ms-path { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.mastery .ms-step { display: flex; gap: 8px; padding: 8px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); }
-.mastery .ms-step.pinned { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
-.mastery .ms-step.done { opacity: .78; }
-.mastery .ms-step.locked { opacity: .7; }
-.mastery .ms-step.sig { background: linear-gradient(160deg, #3a3018, var(--panel2) 60%); }
-.mastery .ms-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: var(--w-heavy); font-size: var(--fs-sm); background: var(--bg2); border: 1px solid var(--line); }
-.mastery .ms-step.done .ms-num { background: var(--green); color: #07210f; border-color: transparent; }
+.mastery .ms-step { display: flex; gap: 8px; padding: 8px; border-radius: 12px; background: linear-gradient(180deg, #20252c, #191d23); border: 1px solid #2f353e; box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+.mastery .ms-step.pinned { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset, 0 0 12px rgba(255,215,94,.15); }
+.mastery .ms-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: var(--w-heavy); font-size: var(--fs-sm);
+  background: radial-gradient(circle at 40% 30%, #3a414b, #1b1f25); box-shadow: inset 0 1px 0 rgba(255,255,255,.15), inset 0 -1px 2px rgba(0,0,0,.6), 0 1px 2px rgba(0,0,0,.6); color: #e2e6ea; }
+.mastery .ms-step.done .ms-num { background: radial-gradient(circle at 40% 30%, #c8f2c0, #5fae55); color: #07210f; }
 .mastery .ms-num svg { width: 15px; height: 15px; }
 .mastery .ms-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .mastery .ms-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .mastery .ms-top b { font-size: var(--fs-sm); }
-.mastery .ms-kind { flex: none; font-size: var(--fs-2xs); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .05em; padding: 1px 6px; border-radius: 6px; }
+.mastery .ms-kind { flex: none; font-size: var(--fs-2xs); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .05em; padding: 1px 6px; border-radius: 6px; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
 .mastery .ms-kind.skill { background: #4a2b5c; color: #f0d8ff; }
 .mastery .ms-kind.count { background: #1f3b4f; color: #cfeaff; }
-.mastery .ms-text { margin: 0; font-size: var(--fs-sm); line-height: 1.3; }
+.mastery .ms-text { margin: 0; font-size: var(--fs-sm); line-height: 1.3; color: var(--text); }
 .mastery .ms-course { color: var(--muted); }
-.mastery .ms-bar { height: 6px; border-radius: 3px; background: var(--bg2); overflow: hidden; }
-.mastery .ms-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb02e, var(--gold)); border-radius: 3px; }
-.mastery .ms-step.done .ms-bar i { background: var(--green); }
+.mastery .ms-bar, .ms-mini { display: block; height: 6px; border-radius: 3px; background: #07090c; overflow: hidden; box-shadow: inset 0 1px 2px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.05); }
+.mastery .ms-bar i, .ms-mini i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(180deg, #ffe7a0, #d9a92f 55%, #a87a18); box-shadow: 0 0 6px rgba(255,215,94,.45); }
 .mastery .ms-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-strong); }
 .mastery .ms-reward { display: inline-flex; align-items: center; gap: 3px; color: var(--text); }
 .mastery .ms-reward svg { width: 13px; height: 13px; flex: none; }
@@ -44,24 +162,36 @@
 .mastery .ms-race { flex: 1; min-width: 0; }
 .mastery .ms-race .stack { min-width: 0; }
 .mastery .ms-race small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mastery .ms-note { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-2xs); line-height: 1.35; }
+.mastery .ms-note { margin: 2px 0 0; color: var(--dim); font-size: var(--fs-2xs); line-height: 1.35; }
 
 /* Garage: the pinned goal under the Next Goal card (wraps onto its own line of the goal row) */
 .goal-row:has(.mpin:not([hidden])) { flex-wrap: wrap; row-gap: 4px; }
 .goal-row:has(.mpin:not([hidden])) > .goal { flex: 1 1 0; } /* keeps the goal card and the jobs pill on the first line */
 .goal-row > .mpin { flex: 1 0 100%; display: flex; gap: 6px; align-items: stretch; min-width: 0; }
 .goal-row > .mpin[hidden] { display: none; }
-.mpin .mp-open { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 4px; column-gap: 6px; row-gap: 2px; align-items: center; padding: 4px 8px; min-height: 36px; border-radius: 10px; background: var(--panel); border: 1px solid #6b5a26; text-align: left; }
-.mpin .mp-i { grid-row: 1 / 3; width: 16px; height: 16px; color: var(--gold); }
+.mpin .mp-open { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 4px; column-gap: 6px; row-gap: 2px; align-items: center; padding: 4px 8px; min-height: 40px; border-radius: 10px; text-align: left; color: var(--text); font: inherit;
+  border: 1px solid #6b5a26; background: linear-gradient(100deg, rgba(255,215,94,.1), transparent 60%), repeating-linear-gradient(90deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px), var(--panel); box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }
+.mpin .mp-m { grid-row: 1 / 3; display: grid; }
 .mpin .mp-txt { display: flex; gap: 6px; min-width: 0; font-size: var(--fs-2xs); font-weight: var(--w-heavy); }
 .mpin .mp-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mpin .mp-p { flex: none; color: var(--gold); }
-.mpin .mp-bar { height: 4px; border-radius: 2px; background: var(--bg2); overflow: hidden; }
-.mpin .mp-bar i { display: block; height: 100%; background: var(--gold); }
-.mpin .mp-race { flex: none; min-height: 36px; padding: 2px 10px; }
+.mpin .mp-bar { height: 4px; border-radius: 2px; background: #07090c; overflow: hidden; box-shadow: inset 0 1px 1px rgba(0,0,0,.8); }
+.mpin .mp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #d9a92f, #ffe7a0); }
+.mpin .mp-race { flex: none; min-height: 40px; padding: 2px 10px; }
 .mpin.mp-hit .mp-open { animation: mphit 1s ease-out; }
 @keyframes mphit { 0% { box-shadow: 0 0 0 0 rgba(255,215,94,.8); } 100% { box-shadow: 0 0 0 10px rgba(255,215,94,0); } }
-@media (prefers-reduced-motion: reduce) { .mpin.mp-hit .mp-open { animation: none; } }
 
-/* Showroom: the Mastery button's progress */
+/* Showroom: the Mastery row (rank medal, rank progress, next step) */
 .btn .ms-badge { font-size: var(--fs-2xs); color: var(--gold); font-weight: var(--w-heavy); }
+.btn.ms-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; }
+.btn.ms-row .stack { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+.btn.ms-row .stack small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn.ms-row .ms-mini { height: 4px; width: 100%; max-width: 200px; }
+
+/* ---- reduced motion: no sweep, no pulse, no press travel */
+@media (prefers-reduced-motion: reduce) {
+  .mastery.sheen .ms-card::after, .mastery.sheen .ms-stage::after, .ms-medal.lit::after, .mpin.mp-hit .mp-open { animation: none; }
+  .mastery .btn:active, .mastery .ms-tier:active, .mpin .mp-open:active, .ms-row:active { transform: none; }
+}
+.reduced .mastery.sheen .ms-card::after, .reduced .mastery.sheen .ms-stage::after, .reduced .ms-medal.lit::after, .reduced .mpin.mp-hit .mp-open { animation: none; }
+.reduced .mastery .btn:active, .reduced .mastery .ms-tier:active, .reduced .mpin .mp-open:active, .reduced .ms-row:active { transform: none; }

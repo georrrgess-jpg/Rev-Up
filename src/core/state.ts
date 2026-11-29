@@ -27,7 +27,9 @@ export interface CarMastery {
 
 /** 1.17 Car Mastery: per car, progress by step id (a count, or the best single-race score for a challenge), the events
  *  already counted by an "at different events" step, and the steps done. */
-export interface MasteryCarRecord { p: Record<string, number>; ev?: Record<string, string[]>; done: string[] }
+/** 1.18 Mastery Tiers: `tiers` the ranks reached (rewards paid), from Bronze; `legacy` a 1.17 Signature look was
+ *  earned (keeps its paint). Both optional: a 1.17 record is moved onto the ranks on load (core/mastery cleanMastery). */
+export interface MasteryCarRecord { p: Record<string, number>; ev?: Record<string, string[]>; done: string[]; tiers?: import('../data/masteryTiers').Tier[]; legacy?: boolean }
 export interface MasteryPathState { cars: Partial<Record<CarId, MasteryCarRecord>>; pin?: { car: CarId; step: string } | null }
 
 // ---- Rival Runs (Pit Stop): one record per run id. `claimed` is set in the same transaction that grants the prize.
@@ -465,7 +467,7 @@ export function migrate(raw: unknown): GameState | null {
   if (g.orders && typeof g.orders === 'object' && Number.isFinite((g.orders as { done?: unknown }).done)) merged.orders = { done: Math.max(0, Math.floor(g.orders.done)) };
   else delete merged.orders;
   // ---- 1.17 Car Mastery: known cars and steps only, finite counts; malformed values dropped (never fatal)
-  const mp = cleanMastery(g.masteryPath);
+  const mp = cleanMastery(g.masteryPath, merged); // 1.18: ranks from 1.17 progress, reached ranks' pieces owned
   if (mp) merged.masteryPath = mp; else delete merged.masteryPath;
   if (merged.lastResult && typeof merged.lastResult === 'object' && merged.lastResult.weekend !== undefined && (typeof merged.lastResult.weekend !== 'object' || merged.lastResult.weekend === null)) delete merged.lastResult.weekend;
   if (fromV1) { merged.v = SAVE_VERSION; installLegacyLoadout(merged); }

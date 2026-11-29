@@ -181,6 +181,27 @@ export function introCue(kind: 'whine' | 'pass' | 'brake' | 'slam') {
   }
 }
 
+/**
+ * 1.18 Mastery Tiers rank-up: the spotlight's clunk, then (at `land` s) the medal's metallic hit — a deep thump, a
+ * ringing strike in the tier's own pitch — and a short warm brass-and-bell arpeggio that grows a note per tier
+ * (Legend adds a shimmer). About 1.8 s; quiet enough to sit over the music.
+ */
+export function masteryFanfare(tier: 'bronze' | 'silver' | 'gold' | 'platinum' | 'legend', land = 0.95) {
+  const l = live();
+  if (!l || isMuted()) return;
+  const r = ['bronze', 'silver', 'gold', 'platinum', 'legend'].indexOf(tier);
+  noise(0.05, 0.2, 0.25, 900, 'lowpass'); tone(120, 0.08, 'square', 0.05, 0.25, 70); // the spotlight snaps on
+  tone(68, 0.75, 'sine', 0.34, land, 36); noise(0.16, 0.22, land, 520, 'lowpass'); // the medal lands
+  const strike = [523, 880, 740, 1046, 659][r];
+  for (const [p, v] of [[1, 0.09], [2.76, 0.04], [5.4, 0.018]] as const) tone(strike * p, 1.3 / p, 'sine', v, land, strike * p * 0.995);
+  const notes = [392, 523, 659, 784, 1046, 1318, 1568];
+  for (let i = 0; i < 3 + r; i++) {
+    const t = land + 0.12 + i * 0.085;
+    tone(notes[i], 0.55, 'triangle', 0.06, t); tone(notes[i] / 2, 0.6, 'sine', 0.05, t); tone(notes[i] * 2, 0.35, 'sine', 0.015, t);
+  }
+  if (r === 4) { tone(2093, 1.2, 'sine', 0.025, land + 0.6, 2637); tone(3136, 1.0, 'sine', 0.012, land + 0.75, 3520); }
+}
+
 // dev-only probe for the browser checks (stripped from production builds)
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   void import('./audio').then((A) => {

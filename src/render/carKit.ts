@@ -5,6 +5,8 @@
 // src/render/car.ts inside its layers, so race sprites cache the kit with the body. Imports only types from car.ts.
 import type { CarDef, P } from './car';
 import { type Kit, isSuperLook, kitColour } from '../data/kit';
+import type { Tier } from '../data/masteryTiers';
+import { badgeAnchor, drawBadge, drawSigLivery, drawSigUnder, isSig } from './masteryKit'; // 1.18 Mastery Tiers
 
 export interface KitGeo { out: P[]; tags: string[]; glass: P[][]; top: { a: P; b: P }[]; front: P[]; D: P }
 
@@ -19,6 +21,8 @@ export interface KitCtx {
   pulse: number;
   /** A graphic colour that reads against the paint, and the car's race number. */
   ink: string; num: string;
+  /** 1.18: the car's highest mastery tier (the badge metal). */
+  tier?: Tier;
   lit(c: string, t: number): string; mix(a: string, b: string, t: number, alpha?: number): string;
   extrude(pts: P[], colour: (n: P) => string | CanvasGradient | null): void;
   fill(pts: P[], f: string | CanvasGradient): void;
@@ -43,6 +47,8 @@ export interface KitAnchors {
   door: { x: number; y: number; h: number };
   /** Wheel centres and arch radii. */
   arches: { f: number; r: number; fr: number; rr: number };
+  /** 1.18: the Mastery badge's centre and height (the rear quarter). */
+  badge: { x: number; y: number; s: number };
 }
 
 const pt = (x: number, y: number): P => ({ x, y });
@@ -51,7 +57,10 @@ const pt = (x: number, y: number): P => ({ x, y });
 export const SLOT_ANCHORS: Record<import('../data/kit').KitSlot, (keyof KitAnchors)[]> = {
   spoiler: ['deck', 'roofEnd'], front: ['nose'], arches: ['arches'], skirts: ['sill'], hood: ['hood'], exhaust: ['tail'],
   rimfin: ['arches'], caliper: ['arches'], tint: ['door'], underglow: ['sill'], decal: ['door', 'arches', 'sill'], leds: ['sill', 'nose'],
+  badge: ['badge', 'arches'], flame: ['tail'], // 1.18 Mastery Tiers
 };
+/** 1.18: per-car nudges for the Mastery badge (found on the mastery art sheet). */
+const BADGE_FIX: Record<string, { dx?: number; dy?: number; s?: number }> = {};
 
 /** Per-car nudges where the generic placement needs help (found on the art sheet). */
 const FIX: Record<string, Partial<{ deckX: number; deckY: number; hood0: number; hood1: number; noseY: number; tailY: number }>> = {
@@ -83,7 +92,8 @@ export function computeAnchors(id: string, d: CarDef, g: KitGeo, ty: (x: number)
   const hood = { x0: fix.hood0 ?? cowl + 0.06, x1: fix.hood1 ?? Math.max(cowl + 0.3, h1 - 0.1) };
   const lo = d.sill + 0.04, hi = d.belt - 0.04;
   const door = { x: (d.rx + d.fx) / 2 + 0.1, y: (lo + hi) / 2, h: hi - lo };
-  return { deck, roofEnd, nose, tail, sill, hood, door, arches: { f: d.fx, r: d.rx, fr: arF, rr: arR } };
+  const badge = badgeAnchor(d, arR, BADGE_FIX[id]);
+  return { deck, roofEnd, nose, tail, sill, hood, door, arches: { f: d.fx, r: d.rx, fr: arF, rr: arR }, badge };
 }
 
 /** The LED colour: the light-signature choice, else the car's own trim glow. */
@@ -91,6 +101,8 @@ function ledCol(k: KitCtx): string {
   return kitColour('leds', k.kit.leds) ?? (/^#[a-f\d]{6}$/i.test(k.trim) ? k.trim : '#5ef2ff');
 }
 const superOf = (k: KitCtx) => isSuperLook(k.id);
+/** The light blades: the supercar look, or (1.18 Legend) the signature blades on any car. */
+const bladesOf = (k: KitCtx) => superOf(k) || isSig(k.kit.leds);
 
 // ---------------------------------------------------------------- under the car
 
@@ -99,6 +111,7 @@ export function kitUnder(k: KitCtx) {
   const { ctx, d, g } = k;
   const col = kitColour('underglow', k.kit.underglow);
   if (!col) return;
+  if (isSig(k.kit.underglow)) { drawSigUnder(k, col); return; } // 1.18 the two-tone signature glow
   const cx = d.L / 2 + g.D.x / 2, cy = g.D.y / 2;
   const ug = ctx.createRadialGradient(cx, cy, 0.05, cx, cy, d.L * 0.62);
   ug.addColorStop(0, k.mix(col, '#ffffff', 0.25, 0.95)); ug.addColorStop(0.35, k.mix(col, col, 0, 0.6)); ug.addColorStop(1, k.mix(col, col, 0, 0));
@@ -136,6 +149,7 @@ export function kitDecals(k: KitCtx, A: KitAnchors) {
   const { ctx, d } = k;
   const dec = k.kit.decal;
   if (!dec) return;
+  if (isSig(dec)) { drawSigLivery(k, A); return; } // 1.18 the platinum signature livery
   const { x: dx, y: dy, h } = A.door;
   const lo = dy - h / 2, hi = dy + h / 2;
   if (dec === 'number') {
@@ -401,7 +415,7 @@ function arches(k: KitCtx, A: KitAnchors) {
 
 function skirts(k: KitCtx, A: KitAnchors) {
   const sk = k.kit.skirts;
-  const sup = superOf(k);
+  const sup = bladesOf(k);
   if (!sk && !sup) return;
   const { ctx } = k;
   const { x0, x1, y } = A.sill;
@@ -515,7 +529,7 @@ function topDecal(k: KitCtx) {
 
 /** The supercar light blade across the lower front fascia. */
 function frontBlade(k: KitCtx, A: KitAnchors) {
-  if (!superOf(k)) return;
+  if (!bladesOf(k)) return;
   const { ctx } = k;
   const led = ledCol(k);
   const y = A.nose.y + 0.09;
@@ -538,11 +552,12 @@ export function kitTop(k: KitCtx, A: KitAnchors) {
   exhaust(k, A);
   spoiler(k, A);
   frontBlade(k, A);
+  drawBadge(k, A); // 1.18 the Mastery badge
 }
 
 /** A soft breathing halo over the LED blades (drawn live over a cached car in the garage and showroom). */
 export function kitGlow(k: KitCtx, A: KitAnchors, amount: number) {
-  if (!superOf(k) || amount <= 0) return;
+  if (!bladesOf(k) || amount <= 0) return;
   const { ctx } = k;
   const led = ledCol(k);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';

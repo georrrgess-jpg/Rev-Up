@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?sheet=roster">Roster</a><a href="?sheet=closeup&car=junker">Close-up</a><a href="?lit">Lit</a></nav>
+<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=mastery">Mastery</a><a href="?sheet=ceremony">Ceremony</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?sheet=roster">Roster</a><a href="?sheet=closeup&car=junker">Close-up</a><a href="?lit">Lit</a></nav>
 <canvas id="c"></canvas>
 <script type="module">
   // Dev-only art sheet: every car at hero / card / race / thumbnail sizes, plus liveries, wheel sets, materials and race scenery.
@@ -87,6 +87,129 @@
         }
       });
     });
+  } else if (sheet === 'mastery' || sheet === 'ceremony') {
+    // 1.18 Mastery Tiers: every car at each tier (badge → glow → forged rims → livery + flame → Legend) at showroom and
+    // race size, the 1.17 signature look on the left for comparison, and the tier medals on top.
+    // ?car=… one car · ?sheet=ceremony shows rank-up ceremony frames (?tier=…, phone sizes)
+    const M = await import('/src/render/masteryFx.ts');
+    const T = await import('/src/data/masteryTiers.ts');
+    const { MASTERY } = await import('/src/data/mastery.ts');
+    const TIERS = T.TIERS;
+    if (sheet === 'ceremony') {
+      const C = await import('/src/ui/masteryCeremony.ts');
+      const car = only ?? 'muscle';
+      const tier = q.get('tier') ?? 'gold';
+      if (q.has('live')) {
+        // the real overlay on a phone-sized page (?live&tier=…&car=…&still)
+        await import('/src/ui/style.css');
+        document.querySelector('nav').remove(); c.remove();
+        const root = document.createElement('div'); root.style.cssText = 'position:fixed;inset:0'; document.body.append(root);
+        const app = { root, game: { state: { style: {}, paints: {}, concours: {}, settings: { reducedMotion: q.has('still') } } } };
+        const R = { bronze: [['Mastery badge', 'plate'], ['$1,200', 'cash'], ['2 crates', 'crates']], silver: [['Signature glow + callipers', 'glow'], ['$2,400', 'cash'], ['40 scrap', 'scrap']],
+          gold: [['Forged rims', 'rims'], ['$4,000', 'cash'], ['3 crates', 'crates'], ['Polished part', 'part']], platinum: [['Signature livery', 'livery'], ['Signature flame', 'livery'], ['$6,000', 'cash'], ['60 scrap', 'scrap']],
+          legend: [['Legend paint', 'legend'], ['Light blades', 'glow'], ['Showroom aura', 'other'], ['$10,000', 'cash'], ['5 crates', 'crates']] }[tier];
+        const go = () => C.playMasteryCeremony(app, { car, tier, title: MASTERY[car].sig.name, rewards: R.map(([label, kind]) => ({ label, kind })), onWear: () => console.log('wear') }).then(() => { window.__closed = true; });
+        window.__go = go; go();
+      } else {
+      const frames = (q.get('t') ?? '150,450,900,1500,2600').split(',').map(Number);
+      const sizes = [[390, 844], [320, 568]];
+      const ctx = size(sizes[0][1] * 2 + 60);
+      ctx.fillStyle = '#0b0d10'; ctx.fillRect(0, 0, W, sizes[0][1] * 2 + 60);
+      let y = 20;
+      for (const [w, hh] of sizes) {
+        frames.forEach((ms, k) => {
+          const x = 10 + k * (w + 14);
+          ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.rect(0, 0, w, hh); ctx.clip();
+          C.renderCeremonyFrame(ctx, w, hh, { car, tier, paint: look(car).paint, trim: look(car).trim, reduced: q.has('still') }, ms);
+          ctx.restore();
+          ctx.fillStyle = '#9fb0bf'; ctx.fillText(`${w}×${hh} · ${ms} ms`, x, y + hh + 12);
+        });
+        y += hh + 30;
+      }
+      }
+    } else if (q.has('tier')) {
+      // one tier on every car (showroom size + race size), 4 per row
+      const tier = q.get('tier'), list = cars.filter((c) => MASTERY[c.id]);
+      const K = await import('/src/render/masteryKit.ts');
+      const per = 4, cw = W / per, rh = Math.round(cw * 0.42) + 80, ctx = size(Math.ceil(list.length / per) * rh + 10);
+      bg(ctx, 0, Math.ceil(list.length / per) * rh + 10);
+      list.forEach((car, i) => {
+        const x = (i % per) * cw + 8, y0 = Math.floor(i / per) * rh, gy = y0 + Math.round(cw * 0.32) + 10, len = cw * 0.86;
+        const legend = tier === 'legend';
+        const style = { kit: K.tierKit(car.id, tier), tier, ...(legend ? { material: 'legend' } : {}) };
+        const paint = legend ? MASTERY[car.id].sig.paint : car.paint;
+        drawCar(ctx, car.id, x, gy, len, { paint, trim: car.trim, style, light: 0.5, wheelAngle: 0.3, detail: true });
+        drawCarGlow(ctx, car.id, x, gy, len, paint, car.trim, style, 0.8);
+        drawCar(ctx, car.id, x + 4, gy + 55, 110, { paint, trim: car.trim, style, cache: true, wheelAngle: 1.1, blur: 0.3 });
+        drawCar(ctx, car.id, x + cw * 0.5, gy + 55, 110, { paint, trim: car.trim, style, cache: true, wheelAngle: 2.1, blur: 0.8, nitro: 1 });
+        ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${car.id} · ${K.sigArt(car.id).livery} · ${K.sigArt(car.id).flame}`, x, y0 + 14);
+      });
+    } else if (q.has('rims')) {
+      // every car's forged rim large, still and spinning at race size
+      const K = await import('/src/render/masteryKit.ts');
+      const list = cars.filter((c) => MASTERY[c.id]);
+      const per = 8, cell = W / per, ctx = size(Math.ceil(list.length / per) * (cell + 90) + 20);
+      bg(ctx, 0, Math.ceil(list.length / per) * (cell + 90) + 20);
+      list.forEach((car, i) => {
+        const x = (i % per) * cell + cell / 2, y = Math.floor(i / per) * (cell + 90) + cell / 2 + 10, R = cell * 0.36;
+        const art = K.sigRimArt(car.id);
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, -1);
+        ctx.fillStyle = '#121213'; ctx.beginPath(); ctx.arc(0, 0, R * 1.3, 0, 7); ctx.fill();
+        ctx.fillStyle = '#07080a'; ctx.beginPath(); ctx.arc(0, 0, R * 1.02, 0, 7); ctx.fill();
+        K.drawSigRim(ctx, R, art, true);
+        ctx.restore();
+        ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${car.id} · ${art.rim}`, x - cell * 0.45, y + R * 1.3 + 14);
+        const st = { kit: { rimfin: `m-${car.id}` } };
+        drawCar(ctx, car.id, x - cell * 0.45, y + R * 1.3 + 75, cell * 0.45, { paint: car.paint, trim: car.trim, style: st, cache: true, wheelAngle: 0.7, blur: 0.2 });
+        drawCar(ctx, car.id, x + cell * 0.02, y + R * 1.3 + 75, cell * 0.45, { paint: car.paint, trim: car.trim, style: st, cache: true, wheelAngle: 2.7, blur: 0.8 });
+      });
+    } else {
+    const look2 = (car) => { const sig = MASTERY[car.id]?.sig; return sig; };
+    const styleAt = (car, tier) => {
+      const r = TIERS.indexOf(tier), v = `m-${car.id}`, kit = { badge: v };
+      if (r >= 1) { kit.underglow = v; kit.caliper = v; }
+      if (r >= 2) kit.rimfin = v;
+      if (r >= 3) { kit.decal = v; kit.flame = v; }
+      if (r >= 4) kit.leds = v;
+      return { kit, tier, ...(r >= 4 ? { material: 'legend' } : {}) };
+    };
+    const COLS = Number(q.get('cols') ?? 6), cw = W / COLS, ROWS = Math.ceil(6 / COLS), RRH = Math.round(cw * 0.5) + 120, RH = ROWS * RRH + 30, TOP = 170;
+    const list = cars.filter((c) => MASTERY[c.id]);
+    const ctx = size(TOP + list.length * RH);
+    bg(ctx, 0, TOP);
+    const tt = Number(q.get('t') ?? 0);
+    TIERS.forEach((tier, i) => {
+      const x = 70 + i * (W - 100) / 5;
+      M.drawMasteryMedal(ctx, x, 70, 96, tier, tt);
+      M.drawMasteryMedal(ctx, x + 80, 50, 48, tier, tt + 1.4);
+      M.drawMasteryMedal(ctx, x + 80, 100, 24, tier, tt);
+      M.drawMasteryMedal(ctx, x + 112, 100, 16, tier, tt);
+      ctx.fillStyle = '#dfe6ec'; ctx.font = '700 13px system-ui'; ctx.fillText(T.TIER_NAME[tier], x - 20, 140);
+    });
+    ctx.font = '12px system-ui';
+    list.forEach((car, i) => {
+      const y0 = TOP + i * RH;
+      bg(ctx, y0, RH);
+      const sig = look2(car);
+      ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${car.model} (${car.id}) · ${sig.name}`, 10, y0 + 14);
+      ['before', ...TIERS].forEach((tier, k) => {
+        const x = 8 + (k % COLS) * cw, len = cw * 0.86, gy = y0 + Math.floor(k / COLS) * RRH + Math.round(cw * 0.4) + 30;
+        const before = tier === 'before';
+        const style = before ? { kit: { underglow: `m-${car.id}`, caliper: `m-${car.id}` } } : styleAt(car, tier);
+        const paint = before || tier === 'legend' ? sig.paint : car.paint;
+        if (tier === 'legend') M.drawMasteryStage(ctx, 'behind', car.id, x, gy, len, style, 1800, cw * 0.6);
+        drawCar(ctx, car.id, x, gy, len, { paint, trim: car.trim, style, light: 0.5, wheelAngle: 0.3, detail: true });
+        drawCarGlow(ctx, car.id, x, gy, len, paint, car.trim, style, 0.8);
+        if (tier === 'legend') M.drawMasteryStage(ctx, 'front', car.id, x, gy, len, { ...style, tier: undefined }, 1800, cw * 0.6);
+        // race size: rolling (spokes visible) and at speed with the nitro lit from platinum up
+        const ry = gy + 70;
+        const r = before ? -1 : TIERS.indexOf(tier);
+        drawCar(ctx, car.id, x + 6, ry, 96, { paint, trim: car.trim, style, cache: true, wheelAngle: 1.1, blur: 0.3 });
+        drawCar(ctx, car.id, x + cw * 0.5, ry, 96, { paint, trim: car.trim, style, cache: true, wheelAngle: 2.3, blur: 0.8, nitro: r >= 3 ? 1 : 0 });
+        ctx.fillStyle = '#9fb0bf'; ctx.fillText(before ? '1.17 signature' : T.TIER_NAME[tier], x, ry + 18);
+      });
+    });
+    }
   } else if (sheet === 'kit') {
     // 1.15 body kits: every car stock vs three full builds, at showroom and race sizes
     const BUILDS = [

@@ -10,6 +10,8 @@ export function carStyle(s: GameState, car: CarId): CarStyle {
   const st = s.style?.[car];
   const out: CarStyle = st ? { wheel: st.wheel as WheelSetId | undefined, material: st.material as PaintMaterial | undefined, restore: st.restore, livery: st.livery } : {};
   if (st?.kit && Object.keys(st.kit).length) out.kit = { ...st.kit }; // 1.15 body kit
+  const mt = s.masteryPath?.cars?.[car]?.tiers; // 1.18 Mastery Tiers: the badge's metal, the Legend aura
+  if (mt?.length) out.tier = mt[mt.length - 1];
   const cc = s.concours?.[car];
   if (cc) out.concours = cc; // Concours restoration stage: drawn by the car renderer
   return out;

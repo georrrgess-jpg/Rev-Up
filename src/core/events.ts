@@ -52,6 +52,7 @@ export type GameEvent =
   | { type: 'weekend'; id: string; round: number; points: number; counted: boolean; done: boolean; champion: boolean; reward?: string }
   | { type: 'order'; id: string; used: number[]; reward: string }
   // ---- 1.17 Car Mastery (core/mastery.ts): a step done and its reward paid; `signature`: the car's Signature look is complete
-  | { type: 'mastery'; car: CarId; step: string; title: string; reward: string; signature: boolean };
+  // 1.18 Mastery Tiers: `tier` the step's rank; `rankUp` when the step completed that rank (its reward is in `reward`)
+  | { type: 'mastery'; car: CarId; step: string; title: string; reward: string; signature: boolean; tier?: import('../data/masteryTiers').Tier; rankUp?: import('../data/masteryTiers').Tier };
 
 export const sameRef = (a: SlotRef, b: SlotRef) => a.zone === b.zone && a.i === b.i;

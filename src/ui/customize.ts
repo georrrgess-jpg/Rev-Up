@@ -32,6 +32,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'decal', label: 'Decals' },
   { id: 'livery', label: 'Livery' },
   { id: 'leds', label: 'Light blades' },
+  { id: 'flame', label: 'Nitro flame' }, // 1.18 Mastery Tiers
+  { id: 'badge', label: 'Badge' },
 ];
 
 export interface CustomizeOpts {
@@ -111,13 +113,14 @@ export function openCustomize(app: App, car0: CarId, opts: CustomizeOpts = {}): 
         ctx.restore();
       }
       // the car: rendered once per look and size, the LED halo breathes live on top
-      const key = `${car}|${w}|${hh}|${paint}|${JSON.stringify(style)}`;
+      const flameOn = tab === 'flame'; // 1.18: the flame tab shows the nitro lit
+      const key = `${car}|${w}|${hh}|${paint}|${JSON.stringify(style)}|${flameOn}`;
       if (bitmap.key !== key || !bitmap.cv) {
         const cv = bitmap.cv ?? document.createElement('canvas');
         cv.width = w; cv.height = hh;
         const c2 = cv.getContext('2d')!;
         c2.clearRect(0, 0, w, hh);
-        drawCar(c2, car, x0, gy, len, { paint, trim: cls.trim, livery: finishStripe(car, paint), style, detail: true, light: 0.7, wheelAngle: 0.35 });
+        drawCar(c2, car, x0, gy, len, { paint, trim: cls.trim, livery: finishStripe(car, paint), style, detail: true, light: 0.7, wheelAngle: 0.35, nitro: flameOn ? 0.9 : 0 });
         bitmap.key = key; bitmap.cv = cv;
       }
       ctx.drawImage(bitmap.cv, 0, 0);
@@ -155,7 +158,7 @@ export function openCustomize(app: App, car0: CarId, opts: CustomizeOpts = {}): 
         ];
       }
       const list = S.kitItems(s, car, tab);
-      const factory = tab === 'spoiler' ? 'Factory spoiler' : tab === 'rimfin' ? 'Factory finish' : tab === 'caliper' ? 'Factory callipers' : tab === 'leds' ? 'Factory light colour' : 'Stock';
+      const factory = tab === 'spoiler' ? 'Factory spoiler' : tab === 'rimfin' ? 'Factory finish' : tab === 'caliper' ? 'Factory callipers' : tab === 'leds' ? 'Factory light colour' : tab === 'flame' ? 'Factory flame' : tab === 'badge' ? 'No badge' : 'Stock';
       return [
         { key: 'factory', name: factory, sub: 'Free. The part it came with.', on: !cur.kit?.[tab], owned: true, price: 0, locked: null, value: null },
         ...list.map(({ item, owned, on, locked, block }) => ({ key: item.id, name: item.name, sub: item.blurb, swatch: item.swatch, on, owned, price: item.price, locked: block ?? locked, value: item.value })),

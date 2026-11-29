@@ -9,10 +9,10 @@ import * as P from '../core/progression';
 import { STYLE_ITEMS, StyleItem, BLUEPRINT_FINISHES, CarId, DISTRICTS, ENABLED_CARS, EVENTS, SIGNATURE_FINISHES, carById, finishStripe } from '../data/tables';
 import * as RR from '../core/rivalRuns'; // 1.10 Redline Series: the earned car's card
 import { FACTORY_LOOKS, LIVERIES, PLATFORM_CARS, drawCar, drawCarGlow, fitCanvas } from '../render/car';
+import { drawMasteryStage, masteryStageLive } from '../render/masteryFx'; // 1.18 Mastery Tiers: the Legend aura, plinth medal
 import { kitColour } from '../data/kit'; // 1.15 Sound & Style
 import { openCustomize } from './customize';
-import * as MA from '../core/mastery'; // 1.17 Car Mastery
-import { openMastery } from './mastery'; // 1.15 Sound & Style
+import { masteryRow } from './mastery'; // 1.17 Car Mastery (1.18: the rank row)
 import { mph } from '../core/units';
 import { openFitParts } from './fit';
 import type { App, View } from './app';
@@ -117,7 +117,9 @@ function studio(canvas: HTMLCanvasElement, id: CarId, paint: string | undefined,
     paint: paint ?? car.paint, trim: car.trim, livery: finishStripe(id, paint), headlights: lit,
     cover: covered ? 1 : 0, silhouette: locked, style, light: platform ? 0.55 + 0.3 * lit : lit * 0.3,
   };
+  const mstyle = !locked && !covered ? style : undefined; // 1.18 the mastery stage (aura, glow pool, medal, LEGEND plate)
   if (!platform) {
+    if (mstyle) drawMasteryStage(ctx, 'behind', id, x0, gy, length, mstyle, t, gy);
     if (!locked) {
       // a low display plinth under the car with a soft rim light in the stage colour
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -125,7 +127,20 @@ function studio(canvas: HTMLCanvasElement, id: CarId, paint: string | undefined,
       ctx.strokeStyle = st.floor ?? 'rgba(210,230,240,0.14)'; ctx.lineWidth = Math.max(1, length * 0.006);
       ctx.beginPath(); ctx.ellipse(w / 2, gy - length * 0.03, length * 0.62, length * 0.085, 0, 0.1, Math.PI - 0.1); ctx.stroke();
     }
-    drawCar(ctx, id, x0, gy, length, opts);
+    if (t >= 0 && !locked && !covered) {
+      // animated (a mastery stage): the car is rendered once per size and look, the light layers move over it
+      const key = `${Math.round(length)}|${w}|${height}|${id}|${JSON.stringify(opts)}`;
+      let bm = carBitmaps.get(canvas);
+      if (!bm || bm.key !== key) {
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = height;
+        drawCar(cv.getContext('2d')!, id, x0, gy, length, opts);
+        bm = { key, cv };
+        carBitmaps.set(canvas, bm);
+      }
+      ctx.drawImage(bm.cv, 0, 0);
+    } else drawCar(ctx, id, x0, gy, length, opts);
+    if (mstyle) drawMasteryStage(ctx, 'front', id, x0, gy, length, mstyle, t, gy);
     if (!locked && !covered && (style?.concours ?? 0) >= 3) rosette(ctx, w, height);
     return;
   }
@@ -193,6 +208,7 @@ function studio(canvas: HTMLCanvasElement, id: CarId, paint: string | undefined,
   };
   ctx.fillStyle = 'rgba(0,0,0,0.5)';
   ctx.beginPath(); ctx.ellipse(px, gy - length * 0.02, length * 0.55 * sx, ry * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+  if (mstyle && turn >= 1) drawMasteryStage(ctx, 'behind', id, x0, gy, length, mstyle, t, gy);
   ctx.save();
   ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
   ctx.translate(0, gy * 2); ctx.scale(1, -1);
@@ -200,6 +216,7 @@ function studio(canvas: HTMLCanvasElement, id: CarId, paint: string | undefined,
   ctx.restore();
   blit(1);
   if (turn >= 1) drawCarGlow(ctx, id, x0, gy, length, opts.paint, car.trim, style, breathe); // 1.15 the LED blades breathe
+  if (mstyle && turn >= 1) drawMasteryStage(ctx, 'front', id, x0, gy, length, mstyle, t, gy);
   if (turn < 1) {
     // a highlight runs along the paint as the car comes round
     const hx = px + length * sx * (0.6 - 1.2 * turn);
@@ -304,13 +321,7 @@ export class ShowroomView implements View {
 
   /** 1.17 Car Mastery: one button to the car's Mastery sheet, with its progress and next step. */
   private masteryRow(id: CarId): HTMLElement | null {
-    const s = this.app.game.state;
-    if (!MA.pathFor(id)) return null;
-    const p = MA.carProgress(s, id);
-    const nx = MA.nextStep(s, id);
-    return h('button', { class: 'btn hero-mastery', 'aria-label': `Mastery for the ${carById(id).model}: ${p.done} of ${p.total} steps${nx ? `. Next: ${nx.step.title}, ${MA.progressText(nx)}` : ''}`, onclick: () => openMastery(this.app, id, { onClose: () => { if (this.visible) this.renderHero(); } }) },
-      icon('trophy'), h('span', { class: 'stack' }, h('span', {}, 'Mastery ', h('span', { class: 'ms-badge num' }, `${p.done}/${p.total}`)),
-        h('small', {}, nx ? `${nx.step.title} · ${MA.progressText(nx)}` : `${MA.pathFor(id)!.sig.name} look earned`)));
+    return masteryRow(this.app, id, () => { if (this.visible) this.renderHero(); }); // 1.18 Mastery Tiers: rank medal + progress
   }
 
   /** The next thing to collect for this car: its signature finish, Concours stages, or the collection's next item. */
@@ -467,14 +478,15 @@ export class ShowroomView implements View {
     const s = this.app.game.state;
     // a still stage is copied from the cache (1.15 smoothness); an animated one draws live below
     // (not cached yet: drawn straight onto the stage as before, and kept as a still in idle time)
-    const animated = PLATFORM_CARS.includes(id) && !s.settings.reducedMotion;
+    const live = masteryStageLive(carStyle(s, id)); // 1.18: a Legend aura or signature glow moves too
+    const animated = (PLATFORM_CARS.includes(id) || live) && !s.settings.reducedMotion;
     const still = !animated ? this.heroImage(id, true) : null;
     if (still) { blit(this.heroCanvas, still); return; }
     if (!animated) onIdle(() => { if (this.visible) this.heroImage(id); }, { timeout: 1500 });
-    studio(this.heroCanvas, id, s.paints[id], 0, false, false, carStyle(s, id), 1, PLATFORM_CARS.includes(id) && !s.settings.reducedMotion ? performance.now() : -1);
-    // 1.15: a supercar on stage breathes its light signature (~30 fps while the Showroom is open)
+    studio(this.heroCanvas, id, s.paints[id], 0, false, false, carStyle(s, id), 1, animated ? performance.now() : -1);
+    // 1.15: a supercar on stage breathes its light signature (~30 fps while the Showroom is open); 1.18 a mastery stage too
     cancelAnimationFrame(this.heroRaf); this.heroRaf = 0;
-    if (PLATFORM_CARS.includes(id) && !s.settings.reducedMotion) {
+    if (animated) {
       let last = 0;
       const loop = (now: number) => {
         if (!this.visible || this.heroId !== id || !this.heroCanvas.isConnected) { this.heroRaf = 0; return; }

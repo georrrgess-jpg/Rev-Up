@@ -232,6 +232,7 @@ export class RaceScreen {
     this.countdown0 = this.countdown;
     this.look = sceneLook(this.sim.track.theme, this.sim.track.id);
     this.fx = new RaceFx(this.reduced, this.look, !!app.game.state.settings.lightFx); // [nitro] lighter effects setting
+    this.fx.nitro.flameKit = carStyle(app.game.state, this.sim.player.car as CarId).kit?.flame ?? ''; // 1.18 the player's own flame
     this.eventName = this.test ? this.sim.track.name : app.game.rivalRunName ?? eventById(setup.eventId).name;
     this.canvas = h('canvas', { class: 'track', 'aria-hidden': 'true' });
     this.ctx = this.canvas.getContext('2d', { alpha: false })!;
