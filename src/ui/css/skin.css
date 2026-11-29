@@ -6,14 +6,41 @@
    the panels inside it scroll, and they never rubber-band past their ends.
    ===================================================================================================================== */
 :root {
-  --surface-1: #19212b;  /* panels */
-  --surface-2: #222b37;  /* raised controls */
-  --surface-3: #2c3746;  /* pressed / selected */
-  --stroke: #3d4a5a;
-  --stroke-hi: #586a80;
+  /* 1.20 Night Garage palette: deep blue-violet night, coloured light. Every screen and sheet reads these. */
+  --bg: #0a0d18;
+  --bg2: #111628;
+  --panel: #151b2e;
+  --panel2: #1f2740;
+  --line: #333d5c;
+  --muted: #c1c8dc;      /* 10.1:1 on --surface-1 */
+  --dim: #a3acc6;        /* 7.4:1 on --surface-1 */
+  --surface-1: #161c30;  /* panels */
+  --surface-2: #1f2840;  /* raised controls */
+  --surface-3: #2b3654;  /* pressed / selected */
+  --stroke: #39456a;
+  --stroke-hi: #5b6a98;
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px;
   --ink-amber: var(--amber-ink);
   --focus: var(--amber2);
+  /* accent hues: Garage amber/orange, Race red/magenta, Showroom violet/cyan (each screen sets --acc / --acc2) */
+  --amber-hot: #ff8a3d;
+  --magenta: #ff3d7f;
+  --rose: #ff7aa8;
+  --violet: #9d7bff;
+  --cyan: #4fe0ff;
+  --acc-garage: #ffab4d; --acc-garage-2: #ffd590;
+  --acc-race: #ff4f7e;   --acc-race-2: #ff9ab8;
+  --acc-show: #a98bff;   --acc-show-2: #5fe4ff;
+  --acc: var(--acc-garage); --acc2: var(--acc-garage-2);
+  /* primary surfaces: a sunset gradient with dark ink (ink contrast 5.5:1 or better at every stop) */
+  --grad-sunset: linear-gradient(180deg, #ffd58c 0%, #ffab4d 48%, #ff8a3d 100%);
+  --grad-race: linear-gradient(180deg, #ffb27a 0%, #ff7a62 45%, #ff4f7e 100%);
+  --grad-show: linear-gradient(135deg, #c3a8ff 0%, #a98bff 45%, #6fdcff 100%);
+  --ink-dark: #1e0d06;
+  --glass: linear-gradient(180deg, rgba(38,48,80,.72), rgba(18,23,40,.82));
+  --glow-sm: 0 0 12px color-mix(in srgb, var(--acc) 40%, transparent);
+  --ease-spring: cubic-bezier(.2, 1.4, .35, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 
 /* ---------------------------------------------------------------- icons */

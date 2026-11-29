@@ -1,5 +1,6 @@
 import './ui/style.css';
 import './ui/css/garage.css';
+import './ui/css/parts.css'; // 1.20 part tiles (after garage.css)
 import './ui/css/race-hud.css';
 import './ui/css/art.css';
 import { Game } from './core/game';

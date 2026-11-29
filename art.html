@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=mastery">Mastery</a><a href="?sheet=ceremony">Ceremony</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?sheet=roster">Roster</a><a href="?sheet=closeup&car=junker">Close-up</a><a href="?sheet=clusters">Clusters</a><a href="?lit">Lit</a></nav>
+<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=mastery">Mastery</a><a href="?sheet=ceremony">Ceremony</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=partsgrid">Parts grid (tiles)</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?sheet=roster">Roster</a><a href="?sheet=closeup&car=junker">Close-up</a><a href="?sheet=clusters">Clusters</a><a href="?lit">Lit</a></nav>
 <canvas id="c"></canvas>
 <script type="module">
   // Dev-only art sheet: every car at hero / card / race / thumbnail sizes, plus liveries, wheel sets, materials and race scenery.
@@ -19,7 +19,7 @@
   import { RIVAL_LOOKS, artOf, rivalCarModel } from '/src/data/rivalCars.ts';
   import { drawServiceBay, bayFloorY } from '/src/render/bay.ts';
   import { drawRevealSignature, REVEAL_SIGNATURE_CARS } from '/src/render/revealFx.ts';
-  import { partSvg } from '/src/render/parts.ts';
+  import { partSvg, partTileHtml, partArtUrl } from '/src/render/parts.ts';
   import { CARS, EVENTS, RIVALS, SIGNATURE_FINISHES } from '/src/data/tables.ts';
   import { drawBackdrop, drawRoadDressing, drawForeground, roadColors, THEMES } from '/src/render/scene.ts';
   const q = new URLSearchParams(location.search);
@@ -359,6 +359,28 @@
     }
     html += '</div><div style="display:grid;grid-template-columns:90px repeat(10,36px);gap:6px;padding:12px;background:#151a20">';
     for (const f of fams) html += `<span>${f} 36px</span>` + tiers.map((t) => cell(f, t, 'std', 36)).join('');
+    document.body.insertAdjacentHTML('beforeend', html + '</div>');
+  } else if (sheet === 'partsgrid') {
+    // 1.20 Parts & Polish: the real part tiles (app CSS) for every family × quality × tier at the board's sizes
+    // (32 px rack at 320, 40 px board at 320 / mini slots, 61 px board at 390) and a large size, plus the bare art
+    // ladder per family. ?reduced shows the reduced-motion look; ?size=40 shows one size only.
+    await import('/src/ui/style.css'); await import('/src/ui/css/garage.css'); await import('/src/ui/css/parts.css');
+    c.style.display = 'none';
+    for (const el of [document.documentElement, document.body]) Object.assign(el.style, { height: 'auto', overflow: 'auto', position: 'static', touchAction: 'auto', userSelect: 'auto' });
+    if (q.has('reduced')) document.body.classList.add('reduced');
+    const fams = ['engine', 'tires', 'turbo', 'transmission', 'aero'], qs = ['std', 'polished', 'mint'];
+    const sizes = q.get('size') ? [Number(q.get('size'))] : [32, 40, 61, 88];
+    const cues = (t, qq) => (t === 7 && qq === 'std' ? 'over-cap' : t === 4 && qq !== 'mint' ? 'up' : t === 9 ? 'over-cap up' : '');
+    let html = '<div style="padding:12px;background:#151a20;color:#dfe6ec;font:12px system-ui">';
+    html += '<h3 style="margin:4px 0 8px">Art ladder (std, 120 px)</h3>';
+    for (const f of fams) html += `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="width:90px">${f}</span>` + Array.from({ length: 10 }, (_, i) => `<img src="${partArtUrl(f, i + 1, 'std')}" width="120" height="120" title="${f} T${i + 1}" style="background:#222a33;border-radius:12px">`).join('') + '</div>';
+    for (const px of sizes) {
+      html += `<h3 style="margin:14px 0 8px">Tiles at ${px} px${px < 50 ? ' (cells-sm)' : ''} · cues: T4 ↑, T7 CAP, T9 CAP + ↑</h3><div class="${px < 50 ? 'cells-sm' : ''}"><div class="${px < 36 ? 'tray' : ''}" style="display:grid;grid-template-columns:110px repeat(10,${px}px);gap:${Math.max(4, px / 8)}px;align-items:center">`;
+      for (const f of fams) for (const qq of qs) {
+        html += `<span>${f} · ${qq}</span>` + Array.from({ length: 10 }, (_, i) => `<div class="cell" style="position:relative;width:${px}px;height:${px}px;--cell:${px}px">${partTileHtml(f, i + 1, qq, cues(i + 1, qq))}</div>`).join('');
+      }
+      html += '</div></div>';
+    }
     document.body.insertAdjacentHTML('beforeend', html + '</div>');
   } else if (sheet === 'bay') {
     // the Mechanic Shop backdrop in each area (phone-size panels), with a car on the lift

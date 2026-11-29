@@ -20,11 +20,14 @@ import { ShowroomView } from './showroom';
 import { maybeOfflineClaim } from './offline';
 import { icon, type IconName } from './icons';
 import { onIdle } from './artCache';
+import { installTapFx, rollNumber, staggerIn } from './fx';
 // Skill-First UI: the shared design system (type, spacing, buttons, icons, app shell, overscroll), loaded after every
 // screen's own stylesheet so its tokens and states apply app-wide.
 import './css/skin.css';
 // 1.15 smoothness: screen, sheet, nav and merge motion on the compositor (loaded last so its states win).
 import './css/motion.css';
+// 1.20 Night Garage: colour, light and motion for the hub (loaded last; part tiles stay in parts.css).
+import './css/theme.css';
 
 export type Route = 'garage' | 'race' | 'showroom';
 
@@ -46,6 +49,8 @@ export class App {
   private lvEl!: HTMLElement;
   private repBar!: HTMLElement;
   private navBtns: Record<Route, HTMLButtonElement>;
+  private navEl!: HTMLElement;
+  private ambientEl!: HTMLElement;
   private toastEl: HTMLElement | null = null;
   private toastTimer = 0;
   busy = false; // true during a live race or reveal: no update prompts, no route changes
@@ -68,7 +73,8 @@ export class App {
     document.documentElement.classList.toggle('reduced', s.settings.reducedMotion);
 
     const chip = (key: string, cls: string, ico: IconName, label: string, onTap?: () => void) => {
-      const kids = [icon(ico, 'cico'), h('span', { class: 'num v' }, '0'),
+      // .v holds the true value; .vroll is the count-up drawn over it while a change rolls (1.20)
+      const kids = [icon(ico, 'cico'), h('span', { class: 'vw' }, h('span', { class: 'num v' }, '0'), h('span', { class: 'num vroll', 'aria-hidden': 'true' })),
         key === 'rep' ? h('span', { class: 'num of', 'aria-hidden': 'true' }) : null];
       // Cash and Rep explain themselves on tap: cash is spending money, Rep is earned progress.
       const el = onTap
@@ -105,9 +111,17 @@ export class App {
     const navBtn = (r: Route, ico: IconName, label: string) =>
       h('button', { 'aria-label': label, onclick: () => this.go(r) }, icon(ico, 'ni'), h('span', { class: 'nl' }, label));
     this.navBtns = { garage: navBtn('garage', 'garage', 'Garage'), race: navBtn('race', 'race', 'Race'), showroom: navBtn('showroom', 'showroom', 'Showroom') };
-    const nav = h('nav', { class: 'nav' }, this.navBtns.garage, this.navBtns.race, this.navBtns.showroom);
+    // 1.20: one glowing pill slides under the current tab (its accent follows the screen)
+    const nav = h('nav', { class: 'nav' }, h('span', { class: 'nav-pill', 'aria-hidden': 'true' }), this.navBtns.garage, this.navBtns.race, this.navBtns.showroom);
+    this.navEl = nav;
+    // 1.20: the ambient night behind every screen: coloured light per screen, the garage wall, a light sweep, motes
+    const ambient = h('div', { class: 'ambient', 'aria-hidden': 'true' },
+      h('i', { class: 'amb-glow g-garage' }), h('i', { class: 'amb-glow g-race' }), h('i', { class: 'amb-glow g-show' }),
+      h('i', { class: 'amb-wall' }), h('i', { class: 'amb-sweep' }), ...Array.from({ length: 6 }, () => h('i', { class: 'amb-p' })));
 
-    this.root.append(top, views, nav);
+    this.ambientEl = ambient;
+    this.root.append(ambient, top, views, nav);
+    installTapFx(this.root, () => reducedMotion(this.game.state.settings.reducedMotion));
     this.refreshTop();
 
     game.subscribe((ev) => this.onEvents(ev));
@@ -158,6 +172,7 @@ export class App {
     const s = this.game.state;
     if (this.route === 'garage') music.play('garage');
     this.views[this.route].show();
+    if (!reducedMotion(s.settings.reducedMotion)) staggerIn(this.views[this.route].el);
     this.guide?.update();
     if (this.game.load.problem) this.toast(this.game.load.problem, undefined, 6000);
     if (s.pendingReveal) setTimeout(() => this.openReveal(s.pendingReveal!), 300);
@@ -180,7 +195,13 @@ export class App {
     this.views[prev].hide?.();
     this.route = r;
     for (const [k, v] of Object.entries(this.views)) v.el.classList.toggle('on', k === r);
-    if (prev !== r) this.swap(this.views[prev].el, this.views[r].el, ROUTES.indexOf(r) > ROUTES.indexOf(prev) ? 1 : -1);
+    // the accent follows the screen on the nav and the ambient light only (never on #app: that would restyle everything)
+    this.navEl.dataset.route = r;
+    this.ambientEl.dataset.route = r;
+    if (prev !== r) {
+      this.swap(this.views[prev].el, this.views[r].el, ROUTES.indexOf(r) > ROUTES.indexOf(prev) ? 1 : -1);
+      if (this.started && !reducedMotion(this.game.state.settings.reducedMotion)) staggerIn(this.views[r].el);
+    }
     for (const [k, b] of Object.entries(this.navBtns)) {
       b.classList.toggle('on', k === r);
       if (k === r) b.setAttribute('aria-current', 'page');
@@ -236,33 +257,40 @@ export class App {
     for (const e of ev) {
       if (e.type === 'unlock' && !this.reveal) setTimeout(() => this.promptReveal(), 450);
       // a tab that slept while visible: the gap became one bounded away claim (Game.tick); offer it when safe
-      if (e.type === 'stage') setTimeout(() => this.toast(`${carById(e.car).model} stage: ${e.label} · ${e.reward}`), 900);
+      if (e.type === 'stage') setTimeout(() => this.toast(`${carById(e.car).model} stage: ${e.label} · ${e.reward}`, undefined, 3200, 'trophy'), 900);
       if (e.type === 'kitsUsed') setTimeout(() => this.toast(`Race kit used: ${e.kits.map((k) => kitById(k as KitId)?.name ?? k).join(', ')}`), 600);
       if (e.type === 'offline' && !this.busy) setTimeout(() => maybeOfflineClaim(this), 0);
       // fitting a part by hand is the lesson the 'fit' beat teaches: once done, it never shows again
       if ((e.type === 'install' || e.type === 'move-fit') && !this.game.state.tips.fit) setTimeout(() => this.game.markTip('fit'), 0);
       if (e.type === 'invalid') {
         sfx.invalid();
-        if (e.reason !== 'empty') this.toast(e.reason === 'Different family' || e.reason === 'Different tier' ? 'Match two parts of the same family and tier' : e.reason);
+        if (e.reason !== 'empty') this.toast(e.reason === 'Different family' || e.reason === 'Different tier' ? 'Match two parts of the same family and tier' : e.reason, undefined, 3200, 'close', true);
       }
     }
   }
 
   refreshTop(ev: GameEvent[] = []) {
     const s = this.game.state;
-    const set = (k: string, v: string, bump: boolean) => {
+    const set = (k: string, n: number, bump: boolean) => {
       const el = this.chips[k];
       const span = el.querySelector('.v')!;
+      const v = fmt(n);
+      const was = this.topVals[k];
+      this.topVals[k] = n;
       if (span.textContent !== v) {
         if ((span.textContent ?? '').length !== v.length) this.refit = true;
         span.textContent = v;
         // restart the bump on the next frame instead of forcing a layout here (a merge must paint at once)
-        if (bump) { el.classList.remove('bump'); requestAnimationFrame(() => el.classList.add('bump')); }
+        if (bump) {
+          el.classList.remove('bump'); requestAnimationFrame(() => el.classList.add('bump'));
+          // 1.20: the number counts up (or down) to its new value; the true value is already in .v
+          if (was !== undefined) rollNumber(el, was, n, reducedMotion(s.settings.reducedMotion));
+        }
       }
     };
     const any = ev.length > 0;
-    set('cash', fmt(s.cash), any);
-    set('rep', fmt(s.rep), any);
+    set('cash', s.cash, any);
+    set('rep', s.rep, any);
     const pg = progressInfo(s);
     const of = this.chips.rep.querySelector('.of')!;
     const ofText = pg.repNext ? `/${fmt(pg.repNext)}` : '';
@@ -272,11 +300,15 @@ export class App {
     if (this.lvEl.textContent !== lv) this.lvEl.textContent = lv;
     this.lvEl.hidden = !lv;
     this.chips.rep.setAttribute('aria-label', `${lv ? `Garage Level ${pg.level}. ` : ''}Rep ${s.rep}${pg.repNext ? `, next at ${pg.repNext}: ${pg.nextWhat}` : ''}. Earned progress, never spent. Tap for details`);
-    set('scrap', fmt(s.scrap), any);
+    set('scrap', s.scrap, any);
     if (this.refit) { this.refit = false; this.fitTopSoon(); }
-    this.navBtns.showroom.querySelector('.badge')?.remove();
-    if (s.pendingReveal) this.navBtns.showroom.append(h('span', { class: 'badge' }, '1'));
+    // the "new car" badge is added once and kept (so its pop plays once, not on every refresh)
+    const badge = this.navBtns.showroom.querySelector('.badge');
+    if (!s.pendingReveal) badge?.remove();
+    else if (!badge) this.navBtns.showroom.append(h('span', { class: 'badge' }, '1'));
   }
+  /** The top bar's last shown numbers (the count-ups start from these). */
+  private topVals: Record<string, number> = {};
 
   /** Set when a top-bar value changes length: only then can the bar need re-fitting. */
   private refit = true;
@@ -336,14 +368,15 @@ export class App {
 
   private toastMsg = '';
   private toastCount = 0;
-  toast(msg: string, action?: { label: string; run: () => void }, ms = 3200) {
+  toast(msg: string, action?: { label: string; run: () => void }, ms = 3200, ico: IconName = 'nitro', warn = false) {
     // Repeated notices group into one ("×3") instead of stacking over the bench or the Race button.
     const same = this.toastEl?.isConnected && this.toastMsg === msg && !action;
     this.toastCount = same ? this.toastCount + 1 : 1;
     this.toastMsg = msg;
     this.toastEl?.remove();
     clearTimeout(this.toastTimer);
-    const el = h('div', { class: `toast${action ? ' has-action' : ''}${same ? ' again' : ''}`, role: 'status' }, h('span', {}, msg),
+    const el = h('div', { class: `toast${action ? ' has-action' : ''}${same ? ' again' : ''}${warn ? ' warn' : ''}`, role: 'status', 'data-route': this.route },
+      h('span', { class: 'toast-ico', 'aria-hidden': 'true' }, icon(ico)), h('span', {}, msg),
       this.toastCount > 1 ? h('span', { class: 'toast-count' }, `×${this.toastCount}`) : null,
       action ? h('button', { class: 'btn sm primary', onclick: () => { el.remove(); action.run(); } }, action.label) : null);
     this.toastEl = el;
@@ -382,7 +415,7 @@ export class App {
   }
 
   sheet(build: (close: () => void) => HTMLElement, onClose?: () => void): () => void {
-    const back = h('div', { class: 'sheet-back' });
+    const back = h('div', { class: 'sheet-back', 'data-route': this.route });
     const opener = document.activeElement;
     let closed = false;
     const close = () => {
@@ -412,7 +445,7 @@ export class App {
     if (!this.updateReady || this.busy || this.intro || this.updateOffered) return;
     this.updateOffered = true; // offered once; Settings keeps a Reload button afterwards
     const apply = this.updateReady;
-    this.toast('An update is ready.', { label: 'Reload', run: () => { this.game.saveNow(); apply(); } }, 12000);
+    this.toast('An update is ready.', { label: 'Reload', run: () => { this.game.saveNow(); apply(); } }, 12000, 'play');
   }
 
   get topTier() { return MAX_TIER; }

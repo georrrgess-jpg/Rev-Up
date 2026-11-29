@@ -1,0 +1,82 @@
+/**
+ * 1.20 Night Garage micro-interactions (MAINUI): a ripple on every tap of a button (sparks on the primary ones),
+ * count-ups for the top bar's numbers, and the screen-entry stagger. Transform/opacity only (theme.css draws them);
+ * each is skipped under reduced motion (the setting or the system's).
+ */
+import { fmt } from './dom';
+
+const TAP = '.btn, .iconbtn, .nav > button, .topbar .chip, .rm-sort .chip';
+
+/** One delegated listener: a ripple from the touch point, and sparks from a primary button. Never on the bench, the
+ *  spare rack or a live race (those taps have their own payoff and must stay as light as possible). */
+export function installTapFx(root: HTMLElement, reduced: () => boolean) {
+  root.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || reduced()) return;
+    const t = (e.target as Element | null)?.closest?.<HTMLElement>(TAP);
+    if (!t || (t as HTMLButtonElement).disabled || t.closest('.racescreen, .board, .tray, .reveal')) return;
+    const r = t.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const size = Math.ceil(Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)) * 2);
+    const wrap = document.createElement('span');
+    wrap.className = 'fx-rip';
+    wrap.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('i');
+    dot.style.cssText = `width:${size}px;height:${size}px;left:${x - size / 2}px;top:${y - size / 2}px`;
+    wrap.append(dot);
+    t.append(wrap);
+    let sparks: HTMLElement | null = null;
+    if (t.matches('.btn.primary:not(.off), .nav > button:not(.on)')) {
+      sparks = document.createElement('span');
+      sparks.className = 'fx-sparks';
+      sparks.setAttribute('aria-hidden', 'true');
+      sparks.style.cssText = `left:${x}px;top:${y}px`;
+      const n = t.matches('.btn.primary') ? 6 : 4;
+      for (let k = 0; k < n; k++) {
+        const s = document.createElement('i');
+        s.style.setProperty('--a', `${Math.round((360 / n) * k + Math.random() * 30 - 15)}deg`);
+        s.style.setProperty('--r', `${Math.round(22 + Math.random() * 16)}px`);
+        sparks.append(s);
+      }
+      t.append(sparks);
+    }
+    setTimeout(() => { wrap.remove(); sparks?.remove(); }, 620);
+  }, { passive: true, capture: true });
+}
+
+/** Roll a top-bar number from its old value to its new one (~0.55 s, ease-out). The true value is already in `.v`;
+ *  the rolling copy draws over it, then hands back. */
+const rolls = new WeakMap<HTMLElement, number>();
+export function rollNumber(chip: HTMLElement, from: number, to: number, reduced: boolean) {
+  const roll = chip.querySelector<HTMLElement>('.vroll');
+  const prev = rolls.get(chip);
+  if (prev) cancelAnimationFrame(prev);
+  chip.dataset.dir = to < from ? 'down' : 'up';
+  if (!roll || reduced || from === to || !Number.isFinite(from) || !Number.isFinite(to)) { chip.classList.remove('rolling'); rolls.delete(chip); return; }
+  const t0 = performance.now(), dur = Math.min(700, 380 + Math.log10(Math.abs(to - from) + 1) * 60);
+  let last = '';
+  const step = (now: number) => {
+    const k = Math.min(1, (now - t0) / dur);
+    const e = 1 - (1 - k) ** 3;
+    const txt = fmt(Math.round(from + (to - from) * e));
+    if (txt !== last) { roll.textContent = txt; last = txt; }
+    if (k < 1) rolls.set(chip, requestAnimationFrame(step));
+    else { chip.classList.remove('rolling'); rolls.delete(chip); }
+  };
+  roll.textContent = fmt(from);
+  chip.classList.add('rolling');
+  rolls.set(chip, requestAnimationFrame(step));
+}
+
+/** Screen entry: the screen's first cards arrive in a short stagger. Web Animations on a handful of elements (no
+ *  class on the screen, so no style recalc of its subtree); a quick switch back restarts them. */
+const ENTRY = ':scope .garage-body > *, :scope > .actions, :scope > .racehead, :scope .rm-home > *, :scope .rm-evlist > *, :scope > .scroll > *';
+const entryAnims = new WeakMap<HTMLElement, Animation[]>();
+export function staggerIn(view: HTMLElement) {
+  for (const a of entryAnims.get(view) ?? []) a.cancel();
+  if (typeof view.animate !== 'function') return;
+  const els = Array.from(view.querySelectorAll<HTMLElement>(ENTRY)).slice(0, 9);
+  entryAnims.set(view, els.map((el, i) => el.animate(
+    [{ opacity: 0, transform: 'translate3d(0, 12px, 0)' }, { opacity: 1, transform: 'none' }],
+    { duration: 320, delay: Math.min(i, 6) * 36, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' })));
+}

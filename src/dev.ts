@@ -18,6 +18,7 @@ function fill(s: GameState, list: [Family, number][]) {
 }
 
 export function applyPreset(game: Game, preset: string) {
+  if (preset === 'partsmix') applyPreset(game, 'shelf'); // builds on the 'shelf' save
   game.transact((s) => {
     switch (preset) {
       case 'beater-ready':
@@ -192,6 +193,21 @@ export function applyPreset(game: Game, preset: string) {
         fill(s, [['engine', 8], ['turbo', 6], ['turbo', 6], ['engine', 4], ['tires', 3], ['turbo', 2], ['engine', 1]]); // a T6 Turbo pair: one merge to a T7 (Overbuilt +2)
         s.shelf = ([['tires', 8], ['turbo', 7]] as [Family, number][]).map(([f, t]) => ({ id: s.nextPartId++, f, t, q: 'std' as const }));
         s.installed = { muscle: Object.fromEntries((['engine', 'tires', 'turbo'] as Family[]).map((f) => [f, { id: s.nextPartId++, f, t: 5, q: 'std' as const }])) };
+        break;
+      }
+      // 1.20 Parts & Polish: the 'shelf' save with a mixed board — every family, tiers T1–T10, standard, Polished and
+      // Mint side by side, parts above the car's cap and matching pairs — and mixed qualities in Parts Storage.
+      case 'partsmix': {
+        const fams: Family[] = ['engine', 'tires', 'turbo'];
+        const qs = ['std', 'polished', 'mint'] as const;
+        const n = s.board.length + s.tray.length;
+        s.board = s.board.map(() => null); s.tray = s.tray.map(() => null);
+        for (let i = 0; i < n; i++) {
+          const p: Part = { id: s.nextPartId++, f: fams[i % 3], t: (Math.floor(i / 3) % 10) + 1, q: qs[(i + Math.floor(i / 9)) % 3] };
+          if (i < s.board.length) s.board[i] = p; else s.tray[i - s.board.length] = p;
+        }
+        s.shelf = (s.shelf ?? []).map((p, i) => p && { ...p, q: qs[i % 3] });
+        s.installed = { muscle: { engine: { id: s.nextPartId++, f: 'engine', t: 5, q: 'mint' }, tires: { id: s.nextPartId++, f: 'tires', t: 5, q: 'polished' }, turbo: { id: s.nextPartId++, f: 'turbo', t: 4, q: 'std' } } };
         break;
       }
       case 'offline':

@@ -3,7 +3,7 @@ import { ART_CARS, FACTORY_LOOKS, MID_ENGINE_CARS, PLATFORM_CARS, _geometryForTe
 import { ENGINES } from '../src/audio-voices';
 import { REVEAL_SIGNATURE_CARS } from '../src/render/revealFx';
 import { CARS, ENABLED_CARS } from '../src/data/tables';
-import { bandOf, familyIcon, partArtUrl, partSvg, partTileHtml } from '../src/render/parts';
+import { bandOf, familyIcon, partArtKey, partArtUrl, partSvg, partTileHtml, qualityGlyph } from '../src/render/parts';
 import type { Family, Quality } from '../src/data/tables';
 
 describe('vehicle art', () => {
@@ -193,7 +193,7 @@ describe('part art', () => {
       expect(partArtUrl(f, t, 'mint')).toBe(u); // same string: tiles diff equal and never re-render
       const svg = svgOf(u);
       expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
-      expect(u.length, `${f} T${t}`).toBeLessThan(9000);
+      expect(u.length, `${f} T${t}`).toBeLessThan(16000); // 1.20: richer art, still one small cached string
       expect(u).not.toMatch(/["#<>]/); // safe inside the tile's src="…" attribute
       // every url(#id) resolves inside the same image
       for (const m of svg.matchAll(/url\(#([^)]+)\)/g)) expect(svg).toContain(`id="${m[1]}"`);
@@ -219,6 +219,49 @@ describe('part art', () => {
       expect(svgOf(partArtUrl(f, 9, 'std'))).toContain('#8af6ff'); // the glow
       expect(svgOf(partArtUrl(f, 3, 'std'))).not.toContain('#8af6ff');
     }
+  });
+
+  // 1.20 Parts & Polish
+  it('draws every family × tier × quality without error, inline and cached, with distinct cache keys', () => {
+    const keys = new Set<string>();
+    for (const f of FAMS) for (let t = 1; t <= 10; t++) for (const q of QS) {
+      expect(() => partSvg(f, t, q, { badge: true }), `${f} T${t} ${q}`).not.toThrow();
+      const svg = svgOf(partArtUrl(f, t, q));
+      expect(svg, `${f} T${t} ${q}`).not.toMatch(/NaN|undefined/);
+      keys.add(partArtKey(f, t, q));
+    }
+    expect(keys.size).toBe(FAMS.length * 10 * QS.length);
+    expect(partArtKey('engine', 4.4, 'mint')).toBe(partArtKey('engine', 4, 'mint')); // tiers round like the art
+  });
+
+  it('climbs a ladder: bigger, brighter, richer materials at every tier', () => {
+    const scale = (svg: string) => Number(/scale\(([\d.]+)\)/.exec(svg)![1]);
+    const glow = (svg: string) => Number(/r="31" fill="url\(#aglow\)" opacity="([\d.]+)"/.exec(svg)?.[1] ?? 0);
+    for (const f of FAMS) for (let t = 2; t <= 10; t++) {
+      const a = svgOf(partArtUrl(f, t - 1, 'std')), b = svgOf(partArtUrl(f, t, 'std'));
+      expect(scale(b), `${f} T${t} size`).toBeGreaterThanOrEqual(scale(a));
+      expect(glow(b), `${f} T${t} light`).toBeGreaterThanOrEqual(glow(a));
+    }
+    for (const f of ['engine', 'tires', 'turbo'] as Family[]) {
+      expect(svgOf(partArtUrl(f, 1, 'std')), f).toContain('arust'); // T1 is rusty
+      expect(svgOf(partArtUrl(f, 6, 'std')), f).toContain('achrome');
+      expect(svgOf(partArtUrl(f, 8, 'std')), f).toContain('acarbon');
+      expect(svgOf(partArtUrl(f, 9, 'std')), f).toMatch(/agold|ati/);
+    }
+  });
+
+  it('marks quality by shape and finish, not colour alone', () => {
+    for (const f of FAMS) {
+      const std = svgOf(partArtUrl(f, 5, 'std')), pol = svgOf(partArtUrl(f, 5, 'polished')), mint = svgOf(partArtUrl(f, 5, 'mint'));
+      expect(std).not.toContain('mask=');
+      expect(pol).toContain('mask='); // mirror sweep clipped to the part's own silhouette
+      expect(mint).toContain('mask=');
+    }
+    expect(qualityGlyph('polished', 8, 8, 6)).not.toBe(qualityGlyph('mint', 8, 8, 6));
+    expect((qualityGlyph('mint', 8, 8, 6).match(/L/g) ?? []).length).toBe(9); // a five-point star
+    expect(qualityGlyph('std', 8, 8, 6)).toBe('');
+    for (const q of ['polished', 'mint'] as Quality[]) expect(partTileHtml('engine', 3, q)).toContain('class="qfx"');
+    expect(partTileHtml('engine', 3, 'std')).not.toContain('qfx');
   });
 
   it('keeps inline SVG ids unique per drawing (art sheet, family icons)', () => {

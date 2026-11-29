@@ -61,6 +61,9 @@ export class GarageView implements View {
   private printerBar: HTMLElement;
   private mergeAllBtn: HTMLButtonElement;
   private raceBtn: HTMLButtonElement;
+  /** 1.20: the Race button's streaming chevrons and sheen (decoration; kept across re-renders). */
+  private raceFx = h('span', { class: 'race-fx', 'aria-hidden': 'true' }, h('i'));
+  private raceKey = '';
   private cells: HTMLButtonElement[] = [];
   private trayCells: HTMLButtonElement[] = [];
   private eqSlots: Partial<Record<Family, HTMLButtonElement>> = {};
@@ -518,16 +521,18 @@ export class GarageView implements View {
     this.benchStatus.textContent = open ? `${open} free` : 'Full';
     this.benchStatus.parentElement?.classList.toggle('full', !open);
     const q = s.pendingQuick;
-    if (q) {
-      const left2 = Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000));
-      this.raceBtn.replaceChildren(icon('flag'), h('span', { class: 'stack' }, 'Crew racing', h('small', {}, `${eventById(q.eventId).name} · ${left2} s`)));
-    } else {
-      const ev = P.recommendedEvent(s);
-      this.raceBtn.replaceChildren(icon('flag'), h('span', { class: 'stack' }, 'Race', h('small', {}, ev.name)));
+    const left2 = q ? Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000)) : 0;
+    const raceKey = q ? `q|${q.eventId}|${left2}|${s.nitro}` : `r|${P.recommendedEvent(s).id}|${s.nitro}`;
+    // 1.20: rebuilt only when what it says changes, so its streaming chevrons (.race-fx) never restart mid-loop
+    if (raceKey !== this.raceKey) {
+      this.raceKey = raceKey;
+      if (q) this.raceBtn.replaceChildren(icon('flag'), h('span', { class: 'stack' }, 'Crew racing', h('small', {}, `${eventById(q.eventId).name} · ${left2} s`)));
+      else this.raceBtn.replaceChildren(icon('flag'), h('span', { class: 'stack' }, 'Race', h('small', {}, P.recommendedEvent(s).name)));
+      // banked nitro rides on the Race button: it is spent in races
+      this.raceBtn.prepend(this.raceFx);
+      this.raceBtn.append(h('span', { class: `nitro-badge${s.nitro ? ' on' : ''}`, 'aria-hidden': 'true' }, icon('nitro'), String(s.nitro)));
     }
-    // banked nitro rides on the Race button: it is spent in races
     const cap = nitroCapFor(s.upgrades.nitroTank);
-    this.raceBtn.append(h('span', { class: `nitro-badge${s.nitro ? ' on' : ''}`, 'aria-hidden': 'true' }, icon('nitro'), String(s.nitro)));
     this.raceBtn.setAttribute('aria-label', `${q ? `Crew racing ${eventById(q.eventId).name}` : `Race ${P.recommendedEvent(s).name}`}. Nitro banked ${s.nitro} of ${cap}`);
   }
 

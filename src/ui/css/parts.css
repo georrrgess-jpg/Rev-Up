@@ -1,0 +1,84 @@
+/* 1.20 Parts & Polish: the part tile, wherever a part is shown (bench, rack, Parts Storage, fit slots, Mechanic, orders).
+   Loaded right after garage.css. The art is one cached <img> per family × tier × quality (src/render/parts.ts); this
+   file draws the tile around it: the frame, the tier chip, the quality frame and tag, and the cue chips.
+
+   Quality reads by shape, frame and motion, never by colour alone:
+   - Standard: matte, a thin frame in the tier's colour, no tag.
+   - Polished: a bevelled chrome double frame, a cool steel tile with a static mirror streak, a diamond tag.
+   - Mint: a gold double frame with a warm glow and a shimmer that sweeps across now and then (off with reduced
+     motion), a warm tile, a star tag.
+   Corners never collide: tier chip top-left, quality tag top-right, CAP bottom-left, upgrade arrow / family dot
+   bottom-right, each capped in size so all four fit a 28 px slot. */
+
+/* ---------------------------------------------------------------- tile */
+.part { border: 1.5px solid color-mix(in srgb, var(--metal, #5a6470) 48%, #20262d); background: radial-gradient(120% 90% at 30% 18%, #36404a 0%, #1b2026 72%); }
+.part .part-art { width: 86%; height: 86%; margin-top: 7%; pointer-events: none; -webkit-user-drag: none; user-select: none; }
+.cells-sm .part .part-art { width: 92%; height: 92%; margin-top: 9%; }
+.part.mini { --cell: 40px; width: 40px; height: 40px; border-radius: 8px; }
+.part.mini .part-art { width: 90%; height: 90%; margin-top: 8%; }
+
+/* ---------------------------------------------------------------- tier chip (top left): the band changes its shape */
+.part .tier { z-index: 1; left: 0; top: 0; min-width: calc(var(--cell) * .32); padding: 1px 3px 1.5px; font-size: clamp(10px, calc(var(--cell) * .28), 18px); line-height: 1; text-align: center;
+  color: #fff; background: rgba(8,10,14,.92); border-radius: 8px 0 7px 0; box-shadow: inset 0 -2px 0 var(--metal); text-shadow: none; }
+.part.tb-2 .tier, .part.tb-3 .tier, .part.tb-4 .tier { padding-right: 5px; border-radius: 8px 0 0 0; clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.part.tb-3 .tier { box-shadow: inset 0 0 0 1.5px var(--metal), inset 0 -2.5px 0 var(--metal); }
+.part.tb-4 .tier { color: #061016; background: var(--metal); box-shadow: inset 0 -2px 0 rgba(0,0,0,.35); }
+.part.t10 .tier { background: linear-gradient(120deg, #ff8fd0, #ffe07a 35%, #8dffc2 60%, #8ad8ff 80%, #c9a8ff); }
+.part.mini .tier { font-size: 12px; min-width: 14px; border-radius: 7px 0 6px 0; }
+
+/* ---------------------------------------------------------------- quality: frame, tile and the finish layer (.qfx) */
+.part .qfx { position: absolute; inset: 0; border-radius: 7px; pointer-events: none; overflow: hidden; }
+.part.q-polished { --qc: #e9f0f5; border: 2px solid #b9c6d0;
+  background: linear-gradient(135deg, #46525e 0%, #232a31 44%, #3a4652 52%, #1b2127 100%); }
+.part.q-polished .qfx { box-shadow: inset 0 0 0 1px #f4f8fb, inset 0 0 0 2px rgba(60,72,84,.9);
+  background: linear-gradient(118deg, transparent 22%, rgba(255,255,255,.16) 30%, transparent 38%, transparent 62%, rgba(255,255,255,.08) 68%, transparent 74%); }
+.part.q-mint { --qc: #f0b323; border: 2px solid #ffc933;
+  background: radial-gradient(120% 90% at 30% 18%, #5e4815 0%, #2a1f09 74%); }
+.part.q-mint .qfx { box-shadow: inset 0 0 0 1px #fff1b0, inset 0 0 0 2px rgba(122,78,8,.9), 0 0 9px 1px rgba(255,201,51,.5); }
+/* the shimmer: a warm band that crosses the tile, then rests (transform only: on the compositor) */
+.part.q-mint .qfx::before { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 55%;
+  background: linear-gradient(90deg, transparent, rgba(255,246,205,.55) 40%, rgba(255,255,255,.7) 50%, rgba(255,215,94,.4) 60%, transparent);
+  transform: translateX(-130%) skewX(-18deg); animation: mintShimmer 3.6s ease-in-out 1.2s infinite; } /* starts after the tile lands: the merge frame stays light */
+@keyframes mintShimmer { 0%, 55% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(250%) skewX(-18deg); } }
+/* a mint part pops a little brighter on the board without repainting its neighbours */
+.part.q-mint .part-art { filter: saturate(1.08); }
+
+/* ---------------------------------------------------------------- quality tag (top right): diamond = Polished, star = Mint */
+.part .qtag { z-index: 1; right: 0; top: 0; width: clamp(11px, calc(var(--cell) * .36), 22px); height: clamp(11px, calc(var(--cell) * .36), 22px); padding: 0;
+  border-radius: 0 7px 0 0; font-size: 0; color: inherit; background: linear-gradient(225deg, var(--qc) 0 50%, transparent 51%); }
+.part .qtag svg { position: absolute; right: 0; top: 0; width: 66%; height: 66%; display: block; }
+.part .qtag b { display: none; }
+.part.q-polished .qtag { background: linear-gradient(225deg, #ffffff 0, #c3cfd8 46%, transparent 51%); }
+.part.q-mint .qtag { background: linear-gradient(225deg, #ffe27a 0, #e09a12 46%, transparent 51%); }
+
+/* ---------------------------------------------------------------- cue chips (bottom corners) */
+.part .fam { z-index: 1; width: 8px; height: 8px; right: 3px; bottom: 3px; background: var(--fam); box-shadow: 0 0 0 1.5px rgba(10,12,16,.8); }
+.part.mini .fam { display: none; }
+/* a bench part that would make the car faster */
+.part.up::after { content: '↑'; z-index: 1; position: absolute; right: 2px; bottom: 1px; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font-size: 11px;
+  font-weight: var(--w-heavy); line-height: 1; color: #11240f; background: var(--green); box-shadow: 0 0 0 1.5px rgba(10,12,16,.8); }
+.part.up .fam { display: none; }
+.part.equipped::after { z-index: 1; }
+/* above the car's cap (Overbuilt): a dark chip so it reads over any art */
+.part.over-cap::before { z-index: 1; font-size: 10px; }
+/* small cells (< 50 px): every chip shrinks so none overlaps another or hides the art */
+.cells-sm .part.up::after { width: 12px; height: 12px; right: 1px; bottom: 1px; font-size: 9px; }
+.cells-sm .part .fam { width: 6px; height: 6px; right: 2px; bottom: 2px; }
+.cells-sm .part.over-cap::before { content: 'CAP'; font-size: 7.5px; padding: 0 2px; letter-spacing: -.02em; }
+.cells-sm .tray .part.over-cap::before { font-size: 6.5px; padding: 0 1px; letter-spacing: -.04em; }
+/* the rack at 320 px (32 px cells): the arrow, the two-digit chip and the tag shrink once more */
+.cells-sm .tray .part.up::after { width: 10px; height: 10px; font-size: 8px; box-shadow: 0 0 0 1px rgba(10,12,16,.8); }
+.cells-sm .tray .part.t10 .tier, .part.mini.t10 .tier { font-size: 9.5px; letter-spacing: -.06em; padding-right: 3px; min-width: 0; }
+.cells-sm .tray .part .qtag { width: 11px; height: 11px; }
+.cells-sm .part .tier { font-size: clamp(10px, calc(var(--cell) * .27), 13px); padding: 1px 2px 1px; }
+.cells-sm .part.tb-2 .tier, .cells-sm .part.tb-3 .tier, .cells-sm .part.tb-4 .tier { padding-right: 4px; }
+.cells-sm .part .qtag { width: clamp(11px, calc(var(--cell) * .34), 14px); height: clamp(11px, calc(var(--cell) * .34), 14px); }
+
+/* the partner part flying into a merge keeps its quality frame */
+.mfly-tile.q-polished { border: 2px solid #b9c6d0; } .mfly-tile.q-mint { border: 2px solid #ffc933; box-shadow: 0 0 9px 1px rgba(255,201,51,.5), 0 6px 14px rgba(0,0,0,.45); }
+
+/* ---------------------------------------------------------------- reduced motion: the shimmer rests as a static streak */
+.reduced .part.q-mint .qfx::before { animation: none; transform: translateX(70%) skewX(-18deg); opacity: .45; }
+@media (prefers-reduced-motion: reduce) {
+  .part.q-mint .qfx::before { animation: none; transform: translateX(70%) skewX(-18deg); opacity: .45; }
+}
