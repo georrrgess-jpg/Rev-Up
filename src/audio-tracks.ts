@@ -9,7 +9,7 @@ import type { MusicScene } from './audio-music';
 export type TrackId = 'garage' | 'race' | 'show';
 const IDS: TrackId[] = ['garage', 'race', 'show'];
 /** Level of each track on the music bus (the race track sits under the engines). */
-const LEVEL: Record<TrackId, number> = { garage: 0.62, race: 0.5, show: 0.6 };
+const LEVEL: Record<TrackId, number> = { garage: 1.9, race: 1.6, show: 1.8 };
 /** Seconds of cross-fade at the loop point and between scenes. */
 const LOOP_XF = 4;
 const SCENE_XF = 1.4;

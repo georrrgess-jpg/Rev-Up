@@ -113,10 +113,21 @@ export class RaceView implements View {
       { paint: paint ?? cls.paint, trim: cls.trim, livery: finishStripe(s.activeCar, paint), style });
   }
 
+  /**
+   * Off-screen sections of the list skip layout until they scroll near (content-visibility, 1.15). Before a jump,
+   * lay every section out once, so each one's real height is known and the jump lands where it aims.
+   */
+  private measureAll() {
+    this.list.classList.add('cv-all');
+    void this.list.scrollHeight;
+    this.list.classList.remove('cv-all');
+  }
+
   /** Scroll the list so a section's top sits at the top of the list. */
   private jumpTo(key: string) {
     const el = this.list.querySelector<HTMLElement>(`[data-jump="${key}"]`);
     if (!el) return;
+    this.measureAll();
     const top = el.getBoundingClientRect().top - this.list.getBoundingClientRect().top + this.list.scrollTop - 4;
     this.list.scrollTo({ top, behavior: this.app.game.state.settings.reducedMotion ? 'auto' : 'smooth' });
     if (el instanceof HTMLDetailsElement) el.open = true;
@@ -406,6 +417,7 @@ export class RaceView implements View {
     // (a hidden rebuild keeps the list's scroll position by itself: reading it would lay out the hidden screen)
     const scroll = this.visible ? this.list.scrollTop : -1;
     this.list.replaceChildren(...out);
+    if (scroll > 0) this.measureAll(); // real heights above the fold, so the list stays where it was
     if (scroll >= 0) this.list.scrollTop = scroll;
     this.renderJump(s);
   }
@@ -415,6 +427,7 @@ export class RaceView implements View {
     const btn = this.list.querySelector<HTMLElement>(`[data-pit="${id}"]`);
     const row = btn?.closest<HTMLElement>('.evt-row, .featured, .alt');
     if (!row) return;
+    this.measureAll();
     const sec = row.closest('details');
     if (sec) (sec as HTMLDetailsElement).open = true;
     row.scrollIntoView({ block: 'center', behavior: this.app.game.state.settings.reducedMotion ? 'auto' : 'smooth' });

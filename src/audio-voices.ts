@@ -132,7 +132,7 @@ export const ENGINES: Record<string, EngineSpec> = {
   // Tempest E4: four electric motors — a clean, nearly pure motor tone (no idle burble, no lope, no crackle), a
   // rising motor whine over it and a high inverter whistle that comes in with load; the four motors shimmer in stereo
   tempest: { layout: 'Four electric motors', cyl: 4, tilt: 1.4, odd: 0, sub: 0, subRatio: 0.5, lope: 0, lopeRatio: 0.25,
-    cut: [1400, 6000], q: 0.7, formants: [[1200, 3, 1.2]], drive: 0.6, rasp: 0.05, raspHz: 4800, turbo: 0.35, turboHz: [3800, 4800], whine: 0.95, whineRatio: 6.2, gain: 1.91,
+    cut: [1300, 4600], q: 0.7, formants: [[1200, 3, 1.2]], drive: 0.6, rasp: 0.05, raspHz: 4800, turbo: 0.35, turboHz: [3800, 4800], whine: 0.95, whineRatio: 6.2, gain: 1.91,
     fire: 'electric', banks: 2, pulse: 4, rough: 0, pipe: [3, 0.12], induct: 0 },
 
   // ---- voices for the opponent-only cars (src/data/rivalCars.ts RIVAL_LOOKS → voice); pitch follows the rival's class

@@ -371,7 +371,9 @@ export class App {
     sh.append(build(close));
     back.append(sh);
     this.root.append(back);
-    (sh.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+    // focus moves with the next frame's layout (focusing now would force a layout of the new sheet in this task)
+    const first = sh.querySelector('button') as HTMLButtonElement | null;
+    if (first) requestAnimationFrame(() => { if (first.isConnected && !back.classList.contains('closing')) first.focus({ preventScroll: true }); });
     return close;
   }
 

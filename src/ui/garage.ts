@@ -129,7 +129,8 @@ export class GarageView implements View {
     let lastH = 0;
     new ResizeObserver(() => { const hh = this.el.clientHeight; if (this.visible && hh !== lastH) { lastH = hh; this.layout(); } }).observe(this.el);
     // the board's row is what the other rows leave: re-fit when one of them changes height (a hint line, the goal card)
-    const rows = new ResizeObserver(() => { if (this.visible) this.layout(); });
+    // (not mid-drag: the hint line comes and goes under the finger; the board re-fits once the part is let go)
+    const rows = new ResizeObserver(() => { if (!this.visible) return; if (this.drag) this.refitAfterDrag = true; else this.layout(); });
     for (const k of Array.from(this.el.querySelector('.garage-body')!.children)) if (!k.classList.contains('boardwrap')) rows.observe(k);
   }
 
@@ -161,7 +162,7 @@ export class GarageView implements View {
     const s = this.s;
     const body = this.el.querySelector('.garage-body') as HTMLElement;
     const gap = s.cols >= 6 ? 4 : 5;
-    this.el.style.setProperty('--gap', `${gap}px`);
+    this.setVar('--gap', `${gap}px`);
     const pad = 10; // board padding + border, both sides
     const vw = body.clientWidth - 4;
     const cellW = (Math.min(vw, 560) - pad - gap * (s.cols - 1)) / s.cols;
@@ -173,7 +174,7 @@ export class GarageView implements View {
     // a 7-row bench on a very short phone may go to 36 px so the whole board shows without scrolling (CSS matches)
     const floor = s.rows >= 7 && window.innerHeight <= 660 ? 36 : 40;
     const cell = Math.max(floor, Math.min(88, Math.floor(Math.min(cellW, cellH))));
-    this.el.style.setProperty('--cell', `${cell}px`);
+    this.setVar('--cell', `${cell}px`);
     // The board's own cell: no larger than the board's row allows, in width and height (one row taller than wide,
     // 40 px floor, 36 px for a 7-row bench on a short phone). This used to be a CSS container query on the board's
     // row, which re-styled and re-laid-out the whole board whenever anything in the Garage changed (a hint, a
@@ -193,7 +194,7 @@ export class GarageView implements View {
     const wrapW = (wrap.clientWidth - 10 - gap * (s.cols - 1)) / s.cols;
     const wrapH = Math.max(short ? 36 : 40, (rowH - framePad - gap * s.cols) / (s.cols + 1));
     const boardCell = Math.max(1, Math.min(cell, wrapW, wrapH));
-    this.el.style.setProperty('--cell-board', `${boardCell}px`);
+    this.setVar('--cell-board', `${boardCell}px`);
     this.cellPx = boardCell;
     this.gapPx = gap;
     // small cells: quality tags shrink to a glyph and the art fills more of the tile
@@ -201,6 +202,15 @@ export class GarageView implements View {
     this.goal.draw();
     this.drawCar();
   }
+
+  /** Set a layout variable only when it changes (an unchanged write still costs a style pass). */
+  private vars: Record<string, string> = {};
+  private setVar(k: string, v: string) {
+    if (this.vars[k] === v) return;
+    this.vars[k] = v;
+    this.el.style.setProperty(k, v);
+  }
+  private refitAfterDrag = false;
 
   /** The active car in the strip's tile, redrawn only when it, its paint or the tile size changes. */
   private drawCar() {
@@ -993,6 +1003,7 @@ export class GarageView implements View {
       const d = this.drag;
       if (!d || d.id !== e.pointerId) return;
       this.drag = null;
+      if (this.refitAfterDrag) { this.refitAfterDrag = false; requestAnimationFrame(() => this.visible && this.layout()); }
       if (d.ghost) {
         d.ghost.remove();
         this.moveAt = null;
@@ -1078,6 +1089,7 @@ export class GarageView implements View {
     this.drag.ghost?.remove();
     this.cellFor(this.drag.from)?.firstElementChild?.classList.remove('dragging');
     this.drag = null;
+    if (this.refitAfterDrag) { this.refitAfterDrag = false; requestAnimationFrame(() => this.visible && this.layout()); }
     this.hover = null;
     this.hintEl.classList.remove('bad');
     this.renderHighlights();

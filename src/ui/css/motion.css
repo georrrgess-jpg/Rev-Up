@@ -97,6 +97,13 @@
 @keyframes land2 { 0% { transform: translateY(-10px) scale(.7); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
 .flyer { will-change: transform, opacity; }
 
+/* ---------------------------------------------------------------- Race menu: off-screen sections skip layout */
+/* the districts, Job Board and Rival Runs lay out and paint only near the viewport; `auto` keeps each one's last
+   real height, so the scroll bar and jumps stay true (raceMenu.ts measures every section once before a jump) */
+.racelist > details.district-sec, .racelist > .job-board, .racelist > .rival-runs { content-visibility: auto; contain-intrinsic-block-size: auto 520px; }
+.racelist > details.district-sec.locked { contain-intrinsic-block-size: auto 48px; }
+.racelist.cv-all > * { content-visibility: visible; }
+
 /* ---------------------------------------------------------------- Showroom: the car slides between stages */
 .show-hero canvas.hero-next { position: absolute; pointer-events: none; }
 .show-hero { touch-action: pan-y; }

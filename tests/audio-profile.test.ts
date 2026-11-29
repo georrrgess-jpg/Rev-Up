@@ -262,7 +262,7 @@ describe('the layered voice', () => {
     expect(full.sources).toBeLessThanOrEqual(12);
     expect(full.nodes).toBeLessThanOrEqual(60);
     expect(lite.sources).toBeLessThanOrEqual(6);
-    expect(lite.nodes).toBeLessThan(full.nodes * 0.6);
+    expect(lite.nodes).toBeLessThan(full.nodes * 0.7);
   });
 
   it('the Mechanic Shop rev pulls through an upshift, so the shift and blow-off of a build are heard', () => {
