@@ -16,6 +16,9 @@ import type { TestProbe } from '../core/testDrive';
 import { RunChanges, RunSummary, compareRuns, summarize } from '../core/runReport';
 import { competitionSummary } from '../core/circuit';
 import { Gauge, ShiftCue, gaugeRange } from './raceGauge';
+import { raceDelta } from './clusterModel';
+import { carTier } from '../core/mastery';
+import { TIER_METAL } from '../data/masteryTiers';
 import { RaceCamera } from './raceCamera';
 import type { LastResult } from '../core/state';
 import { CarId, Family, RACE, RIVALS, carById, eventById, finishStripe, trackLength } from '../data/tables';
@@ -180,6 +183,9 @@ export class RaceScreen {
   private gradeEl: HTMLElement;
   private gauge: Gauge;
   private cue: ShiftCue = 'off';
+  /** 1.19: the cluster's live gap (refreshed at 4 Hz). */
+  private delta: { s: number; ahead: boolean } | null = null;
+  private deltaAt = 0;
   private shiftShown: ShiftRecord | null = null;
   private downShown: DownshiftRecord | null = null;
   private gradeTimer = 0;
@@ -276,7 +282,10 @@ export class RaceScreen {
     this.shiftBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.tapShift(); });
     this.shiftBtn.addEventListener('click', (e) => { if ((e as PointerEvent).pointerType === '' || e.detail === 0) this.tapShift(); });
     this.gradeEl = h('div', { class: 'shiftgrade', role: 'status', 'aria-live': 'polite' });
-    this.gauge = new Gauge(setup.player.car, this.reduced, this.sim.band(), gaugeRange(setup.player.car, setup.player.stats, this.sim.perfectMul));
+    // 1.19 Instrument Clusters: the car's own instrument; lighter effects drop its glows; a ranked car's bezel carries its metal
+    const tier = this.test ? null : carTier(app.game.state, setup.player.car);
+    this.gauge = new Gauge(setup.player.car, this.reduced, this.sim.band(), gaugeRange(setup.player.car, setup.player.stats, this.sim.perfectMul),
+      { light: !!app.game.state.settings.lightFx, metal: tier ? TIER_METAL[tier][0] : null });
     const pauseBtn = h('button', { class: 'iconbtn pausebtn', 'aria-label': 'Pause', onclick: () => this.setPaused(true) }, icon('pause'));
     // [raceflow 1.17] the race's label: "Quick Race" for a race started from the Quick Race button (a rematch keeps it),
     // else the named event (label only)
@@ -475,10 +484,16 @@ export class RaceScreen {
     // an automatic downshift is never silent: the new gear flashes ("↓3") while the cue waits for it to settle
     const ld = sim.lastDown;
     if (ld && ld !== this.downShown) { this.downShown = ld; this.showGrade(`↓${ld.into + 1} Braking downshift`, 'down'); }
+    // 1.19: the live gap for the cluster, four times a second (distances and speed the sim already has)
+    if (t - this.deltaAt > 250 || this.countdown > 0 || this.finished) {
+      this.deltaAt = t;
+      this.delta = this.countdown > 0 || this.finished ? null : raceDelta(p.x, p.v, sim.racers.filter((r) => !r.isPlayer).map((r) => r.x));
+    }
     this.gauge.draw({
       f: att.f, gear: p.gear, gears: sim.drivetrain.gears.length, mph: speedMph(p), cue, t: sim.t, dt: this.lastFrameDt, attempt: att,
       topGear: sim.topGear(), launchArmed, staging: this.countdown > 0,
-      nitro: { charges: sim.charges, boosting: p.nitroLeft > 0, perfect: p.nitroLeft > 0 && p.nitroMul > 1 },
+      nitro: { charges: sim.charges, boosting: p.nitroLeft > 0, perfect: p.nitroLeft > 0 && p.nitroMul > 1, burn: p.nitroLeft / RACE.nitroDurationS },
+      braking: p.braking, rev: this.countdown > 0 ? 1 - this.countdown / this.countdown0 : 1, delta: this.delta,
     });
     if (import.meta.env.DEV) {
       // dev-only frame trace for the shift cue (Playwright reads window.__shiftTrace when it exists)

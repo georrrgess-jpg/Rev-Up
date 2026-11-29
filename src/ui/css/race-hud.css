@@ -2,7 +2,7 @@
 
 /* Bottom bar: SHIFT under the left thumb, the gauge cluster in the middle, NITRO under the right thumb. */
 .racescreen .nitrobar.racebar { align-items: flex-end; gap: 8px; }
-.racescreen .racebar .gauge { flex: 1 1 auto; min-width: 0; max-width: 200px; height: 136px; align-self: flex-end; pointer-events: none; margin-bottom: -6px; }
+.racescreen .racebar .gauge { flex: 1 1 0; min-width: 0; max-width: 210px; height: 148px; align-self: flex-end; pointer-events: none; margin-bottom: -6px; }
 .racescreen .shiftwrap { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; }
 
 .shiftbtn {
@@ -41,11 +41,12 @@
 
 @media (max-width: 400px) {
   .shiftbtn { width: 92px; height: 92px; border-radius: 22px; }
-  .racescreen .racebar .gauge { height: 128px; }
+  .racescreen .racebar .gauge { height: 140px; }
   .racescreen .nitrobar.racebar { gap: 6px; padding-left: calc(var(--safe-l) + 12px); padding-right: calc(var(--safe-r) + 12px); }
   .racescreen .nitrobar .nitrobtn { width: 104px; height: 104px; }
 }
 @media (max-width: 340px) {
+  .racescreen .racebar .gauge { height: 128px; }
   .shiftbtn { width: 80px; height: 80px; font-size: var(--fs-sm); }
   .racescreen .nitrobar.racebar { padding-left: calc(var(--safe-l) + 10px); padding-right: calc(var(--safe-r) + 10px); gap: 4px; }
 }

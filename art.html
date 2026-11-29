@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=mastery">Mastery</a><a href="?sheet=ceremony">Ceremony</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?sheet=roster">Roster</a><a href="?sheet=closeup&car=junker">Close-up</a><a href="?lit">Lit</a></nav>
+<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=mastery">Mastery</a><a href="?sheet=ceremony">Ceremony</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?sheet=roster">Roster</a><a href="?sheet=closeup&car=junker">Close-up</a><a href="?sheet=clusters">Clusters</a><a href="?lit">Lit</a></nav>
 <canvas id="c"></canvas>
 <script type="module">
   // Dev-only art sheet: every car at hero / card / race / thumbnail sizes, plus liveries, wheel sets, materials and race scenery.
@@ -33,7 +33,59 @@
   const dpr = Math.min(2, devicePixelRatio || 1);
   const size = (H) => { c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px'; const ctx = c.getContext('2d'); ctx.scale(dpr, dpr); return ctx; };
   const bg = (ctx, y0, h) => { const g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, '#3a4652'); g.addColorStop(0.7, '#1c232a'); g.addColorStop(1, '#12171c'); ctx.fillStyle = g; ctx.fillRect(0, y0, W, h); };
-  if (sheet === 'cars') {
+  if (sheet === 'clusters') {
+    // 1.19 Instrument Clusters: every car's race cluster at phone sizes (390 px, 320 px and a wide phone) in seven states
+    // (cruise, window coming, SHIFT, LATE on the limiter, BRAKING, a Perfect boost, the launch hold / LAUNCH).
+    // ?car=… one car · &size=0,1,2 (which sizes) · &reduced (reduced motion) · &light (lighter effects) · &metal=gold (a mastered bezel)
+    const { Gauge } = await import('/src/ui/raceGauge.ts');
+    const { DRIVETRAINS } = await import('/src/data/drivetrain.ts');
+    const { TIER_METAL } = await import('/src/data/masteryTiers.ts');
+    const fonts = [[400, import('/src/assets/fonts/barlow-latin-400-normal.woff2?url')], [600, import('/src/assets/fonts/barlow-latin-600-normal.woff2?url')], [800, import('/src/assets/fonts/barlow-latin-800-normal.woff2?url')]];
+    for (const [w, mod] of fonts) { const ff = new FontFace('Barlow', `url(${(await mod).default})`, { weight: String(w) }); document.fonts.add(ff); await ff.load(); }
+    c.remove();
+    const root = document.createElement('div'); root.style.cssText = 'padding:8px 12px;display:grid;gap:14px'; document.body.append(root);
+    const SIZES = [[158, 128, '390 px phone'], [110, 128, '320 px phone'], [200, 136, 'wide phone']].filter((_, i) => !q.get('size') || q.get('size').split(',').includes(String(i)));
+    const STATES = ['cruise', 'coming', 'SHIFT', 'LATE', 'BRAKING', 'Perfect boost', 'launch'];
+    const metal = q.get('metal') ? TIER_METAL[q.get('metal')][0] : null;
+    const ids = CARS.filter((x) => x.enabled !== false && DRIVETRAINS[x.id] && (!only || x.id === only)).map((x) => x.id);
+    for (const id of ids) {
+      const car = CARS.find((x) => x.id === id);
+      const d = DRIVETRAINS[id];
+      const sec = document.createElement('section');
+      const probe = new Gauge(id, false);
+      sec.innerHTML = `<div style="font:800 15px system-ui;margin:4px 0">${car.model} <span style="font-weight:400;color:#9fb0c0">· ${probe.style.name} · ${probe.style.layout}</span></div>`;
+      for (const [cw, chh, label] of SIZES) {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:2px 0 6px';
+        row.innerHTML = `<div style="width:84px;color:#9fb0c0">${label}<br>${cw}×${chh}</div>`;
+        STATES.forEach((stName) => {
+          const g = new Gauge(id, q.has('reduced'), [d.band[0] - 0.02, d.band[1]], d.gaugeMph, { light: q.has('light'), metal });
+          const cell = document.createElement('div'); cell.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:8px;background:linear-gradient(#56606b,#2b3138)';
+          g.el.style.cssText = `width:${cw}px;height:${chh}px;display:block`;
+          cell.append(g.el); const cap = document.createElement('small'); cap.textContent = stName; cell.append(cap); row.append(cell);
+          requestAnimationFrame(() => {
+            g.resize();
+            const lo = d.band[0];
+            const lc = id === 'tempest';
+            const fr = (t) => {
+              const base = { gear: 2, gears: d.gears.length, t, dt: 1 / 60, topGear: false, attempt: { cue: 'up', band: [lo - 0.02, d.band[1]], id: 3 }, nitro: { charges: 2, boosting: false, perfect: false }, delta: { s: 0.4, ahead: true } };
+              switch (stName) {
+                case 'cruise': return { ...base, f: 0.55, mph: Math.round(d.gaugeMph * 0.42), cue: 'off' };
+                case 'coming': return { ...base, f: lo - 0.06, mph: Math.round(d.gaugeMph * 0.5), cue: 'soon' };
+                case 'SHIFT': return { ...base, f: lo + 0.03, mph: Math.round(d.gaugeMph * 0.55), cue: 'green' };
+                case 'LATE': return { ...base, f: 1.02, mph: Math.round(d.gaugeMph * 0.6), cue: 'late', t: 0.01 };
+                case 'BRAKING': return { ...base, gear: 1, f: 0.62, mph: Math.round(d.gaugeMph * 0.3), cue: 'off', braking: true, attempt: { cue: 'hold', band: [lo, d.band[1]], id: 4 }, delta: { s: 0.3, ahead: false } };
+                case 'Perfect boost': return { ...base, gear: 3, f: 0.7, mph: Math.round(d.gaugeMph * 0.7), cue: 'off', nitro: { charges: 1, boosting: true, perfect: true, burn: 0.6 } };
+                default: return { ...base, gear: 0, f: 0, mph: 0, cue: lc ? 'green' : 'off', staging: true, rev: 0.8, launchArmed: lc, delta: null, attempt: { cue: 'off', band: [lo, d.band[1]], id: 0 } };
+              }
+            };
+            for (let i = 0; i < 60; i++) g.draw(fr(i / 60 * (stName === 'LATE' ? 0 : 1)));
+          });
+        });
+        sec.append(row);
+      }
+      root.append(sec);
+    }
+  } else if (sheet === 'cars') {
     const RH = 330;
     const ctx = size(cars.length * RH);
     cars.forEach((car, i) => {
