@@ -277,6 +277,17 @@ export function playTracks(scene: MusicScene, opts: { won?: boolean } = {}, onFa
   return true;
 }
 
+/** 1.16.1 The audio context was rebuilt (iOS recovery): drop every node and buffer tied to the old one, so the next
+ *  play() starts clean on the new context. Garage keeps its resume point. */
+export function resetTracks() {
+  for (const t of tracks.values()) {
+    try { killAll(t); } catch { /* old context */ }
+    if (t.stopTimer) { clearTimeout(t.stopTimer); t.stopTimer = null; }
+    t.bus = null; t.tone = null; t.passes = []; t.playing = false; t.failed = false; t.token++;
+  }
+  current = null;
+}
+
 export function stopTracks() {
   current = null;
   for (const t of tracks.values()) fadeOut(t, 0.8);

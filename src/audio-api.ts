@@ -3,10 +3,10 @@
 // elements, so iOS never shows Rev Up in Now Playing). Sound starts only after a user gesture
 // (unlockAudio in app.ts); calls made before that are remembered (the music scene) or ignored (one-shots).
 import type { CarId } from './data/tables';
-import { busVolumes, isMuted, live, newEngine, noise, onAudioReady, setBusVolumes, setMuted, tone, unlockAudio } from './audio';
+import { onContextReplaced, busVolumes, isMuted, live, newEngine, noise, onAudioReady, setBusVolumes, setMuted, tone, unlockAudio } from './audio';
 import { runScript, showcaseRev, type EngineVoice, type PartLike, type PartQuality } from './audio-engine';
 import { MusicPlayer, type MusicScene } from './audio-music';
-import { playTracks, setTrackIntensity, stopTracks, trackStats, tracksActive } from './audio-tracks';
+import { resetTracks, playTracks, setTrackIntensity, stopTracks, trackStats, tracksActive } from './audio-tracks';
 
 export type { MusicScene } from './audio-music';
 
@@ -31,6 +31,14 @@ function ensurePlayer(): MusicPlayer | null {
   }, 50);
   return player;
 }
+
+// 1.16.1 iOS recovery rebuilt the context: restart the current scene on the new one (the old player's nodes are gone)
+onContextReplaced(() => {
+  resetTracks();
+  player = null;
+  const scene = lastScene;
+  if (scene !== 'off') { lastScene = 'off'; music.play(scene); }
+});
 
 onAudioReady(() => {
   if (!pending) return;

@@ -120,11 +120,28 @@ export function clearMediaSession() {
   }
 }
 
-/** Ambient audio session where supported (Safari 16.4+): game sound mixes with other audio, no Now Playing entry. */
-function ambientSession() {
+/** 1.16.1 Playback audio session where supported (Safari 16.4+): the game is heard with the Ring/Silent switch on
+ *  silent, like a media app (an 'ambient' session muted everything on silent, which read as "no sound"). Only Web
+ *  Audio plays (no media element), so iOS has nothing to put in Now Playing; the session is cleared when hidden. */
+function playbackSession() {
   const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-  try { if (s && s.type !== 'ambient') s.type = 'ambient'; } catch { /* read-only on some builds */ }
+  try { if (s && s.type !== 'playback') s.type = 'playback'; } catch { /* read-only on some builds */ }
 }
+
+/** iOS only opens audio after a sound starts inside a tap: a one-sample silent buffer does it. */
+function unlockTone() {
+  if (!ctx) return;
+  try {
+    const b = ctx.createBuffer(1, 1, ctx.sampleRate);
+    const src = ctx.createBufferSource();
+    src.buffer = b; src.connect(ctx.destination); src.start(0);
+  } catch { /* closed */ }
+}
+
+const replacedHooks: (() => void)[] = [];
+/** Run fn whenever the context is rebuilt (music restarts its scene on the new one). */
+export function onContextReplaced(fn: () => void) { replacedHooks.push(fn); }
+let resumeFails = 0;
 
 let pillTimer: ReturnType<typeof setTimeout> | null = null;
 /** Re-check soon whether sound is stuck (suspended / interrupted while expected): show or hide the pill. */
@@ -133,33 +150,70 @@ function checkStuck(delay = 700) {
   pillTimer = setTimeout(() => {
     pillTimer = null;
     const stuck = wantsSound() && ctx!.state !== 'running';
-    soundPill(stuck, () => tryResume());
+    soundPill(stuck, () => tryResume(true));
   }, delay);
 }
 
-/** Resume the context if sound is expected (inside a gesture this also unlocks it on iOS). */
-function tryResume() {
+/**
+ * Resume the context if sound is expected. Called inside taps: it plays the silent unlock tone, asks the context to
+ * resume, and if iOS has left it 'interrupted' (a call, Siri, another app) or a resume from a tap already failed, it
+ * rebuilds the context right here inside the tap, which iOS always allows. `force` (the Tap for sound pill) rebuilds
+ * whenever sound is not running.
+ */
+function tryResume(force = false) {
   if (!ctx) return;
   if (wantsSound() && ctx.state !== 'running') {
-    try { void ctx.resume().then(() => checkStuck(50), () => checkStuck(50)); } catch { /* closed */ }
+    const state = ctx.state as string;
+    if (force || state === 'interrupted' || state === 'closed' || resumeFails >= 1) { replaceContext(); checkStuck(); return; }
+    unlockTone();
+    const c = ctx;
+    try {
+      void c.resume().then(() => { if (c.state === 'running') resumeFails = 0; checkStuck(50); }, () => { resumeFails++; checkStuck(50); });
+    } catch { resumeFails++; }
+    // a resume iOS ignores never settles: count it as failed so the next tap rebuilds
+    setTimeout(() => { if (ctx === c && c.state !== 'running' && wantsSound()) resumeFails++; }, 400);
   }
   checkStuck();
 }
 
-export function unlockAudio() {
-  if (ctx) { tryResume(); return; }
+/** Build a fresh context (inside a tap) and hand it to everything that plays sound. */
+function replaceContext() {
+  const old = ctx;
+  for (const v of voices) { try { v.stop(undefined, 0.01); } catch { /* old context */ } }
+  voices.clear();
+  ctx = null; mix = null; noiseBuf = null;
+  try { void old?.close?.().catch(() => undefined); } catch { /* already closed */ }
+  resumeFails = 0;
+  createContext();
+  for (const fn of replacedHooks) { try { fn(); } catch { /* never blocks sound */ } }
+}
+
+let lifecycleBound = false;
+function createContext(): boolean {
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  if (!AC) return;
-  ambientSession();
+  if (!AC) return false;
+  playbackSession();
   try {
     ctx = new AC({ latencyHint: 'interactive' });
-  } catch { return; }
-  mix = buildMixer(ctx);
-  noiseBuf = makeNoise(ctx);
+  } catch {
+    try { ctx = new AC(); } catch { return false; }
+  }
+  const c = ctx;
+  mix = buildMixer(c);
+  noiseBuf = makeNoise(c);
   applyBusGains();
   clearMediaSession();
-  if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
-  ctx.addEventListener?.('statechange', () => checkStuck(ctx?.state === 'running' ? 0 : 700));
+  unlockTone();
+  if (c.state !== 'running') void c.resume().catch(() => undefined);
+  c.addEventListener?.('statechange', () => { if (ctx === c) checkStuck(c.state === 'running' ? 0 : 700); });
+  return true;
+}
+
+export function unlockAudio() {
+  if (ctx) { tryResume(); return; }
+  if (!createContext()) return;
+  if (lifecycleBound) return;
+  lifecycleBound = true;
   const back = () => { if (ctx && !held && !document.hidden && ctx.state !== 'running') void ctx.resume().catch(() => undefined); checkStuck(); };
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;

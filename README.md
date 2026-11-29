@@ -8,6 +8,7 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 
 ## Update 1.16 · Night Shift
 
+- **iPhone sound fix (1.16.1).** Every tap now plays iOS's one-sample silent unlock tone with the resume, and when iOS leaves the audio context interrupted or ignores a resume (after a call, Siri, another app or a return from the background), the next tap — or the Tap for sound pill — rebuilds the context inside the tap and restarts the current music scene on it (`replaceContext` in `src/audio.ts`, `resetTracks` in `src/audio-tracks.ts`). The audio session is now `playback` where Safari supports it, so the game is heard with the Ring/Silent switch on silent; only Web Audio plays (no media element), and Now Playing is cleared when the page is hidden.
 - Every car got an art pass: studio reflections across the flanks, a highlight that follows each hood and deck line, a cool rim light on the nose and tail, a darker lower body and sky reflections on the roof and hood. Older cars stay softer; the top cars are glassy.
 - Deeper wheels and tyres up close (a shaded sidewall, a dark bead, the lip's shadow inside the rim), tighter arches on the road cars, a soft ground shadow instead of the old slab.
 - Each car's running lights have their own shape (a Y on the Vireo, lime slashes on the Mako, a four-dot stack on the Strata GTR and more); tail lamps glow faintly even off the brakes; glass mirrors the horizon.
