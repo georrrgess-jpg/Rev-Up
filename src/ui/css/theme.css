@@ -7,56 +7,43 @@
    ===================================================================================================================== */
 
 /* ---------------------------------------------------------------- per-screen accent
-   Set on each screen, and (data-route, written by app.ts) on the nav, the ambient layer, toasts and sheets only:
+   Set on each screen, and (data-route, written by app.ts) on the nav pill, the ambient layer, toasts and sheets only:
    never on #app, so a screen change restyles a handful of elements, not the whole app. */
-[data-route=garage], .view.garage { --acc: var(--acc-garage); --acc2: var(--acc-garage-2); }
-[data-route=race], .view.race-view { --acc: var(--acc-race); --acc2: var(--acc-race-2); }
-[data-route=showroom], .view.showroom-view { --acc: var(--acc-show); --acc2: var(--acc-show-2); }
+.nav-pill[data-route=garage], .toast[data-route=garage], .sheet-back[data-route=garage], .view.garage { --acc: var(--acc-garage); --acc2: var(--acc-garage-2); }
+.nav-pill[data-route=race], .toast[data-route=race], .sheet-back[data-route=race], .view.race-view { --acc: var(--acc-race); --acc2: var(--acc-race-2); }
+.nav-pill[data-route=showroom], .toast[data-route=showroom], .sheet-back[data-route=showroom], .view.showroom-view { --acc: var(--acc-show); --acc2: var(--acc-show-2); }
 
 /* ---------------------------------------------------------------- shell: a night sky with coloured light */
 #app { isolation: isolate; background: radial-gradient(130% 55% at 50% -8%, #1d2350 0%, rgba(29,35,80,0) 62%), linear-gradient(180deg, #0d1124 0%, var(--bg) 55%, #080a14 100%); }
 .view.garage, .view.showroom-view, .view.race-view { background: transparent; }
 
-/* the ambient layer: three cross-fading light washes (one per screen), a garage wall that drifts (Garage only) and
-   two fields of drifting motes. Behind everything, painted once; only transform/opacity animate. */
+/* the ambient layer: the screen's coloured light (and, in the Garage, the wall with its two neon tubes) painted once
+   per screen change into one plain layer, plus three tiny glowing motes drifting up. Measured at 4x CPU: full-screen
+   animated layers cost every frame of a tab switch, so the light itself never animates; only the motes move. */
 .ambient { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
-.ambient > i { position: absolute; display: block; }
-.amb-glow { inset: 0; opacity: 0; transition: opacity .36s ease; }
-.amb-glow.g-garage { background:
+.ambient[data-route=garage] { background:
+  linear-gradient(180deg, transparent 0 13.6%, rgba(255,171,77,.3) 13.8%, rgba(255,213,144,.5) 14%, rgba(255,171,77,.3) 14.2%, transparent 14.5%),
+  linear-gradient(90deg, transparent 0 6%, rgba(255,79,126,.26) 6.2% 6.6%, transparent 6.8%) 0 0 / 100% 40% no-repeat,
+  repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 64px) 0 0 / 100% 40% no-repeat,
   radial-gradient(60% 30% at 88% 10%, rgba(255,138,61,.26), transparent 70%),
   radial-gradient(55% 35% at 4% 46%, rgba(255,171,77,.12), transparent 72%),
   radial-gradient(90% 26% at 50% 104%, rgba(255,79,126,.16), transparent 70%); }
-.amb-glow.g-race { background:
+.ambient[data-route=race] { background:
   radial-gradient(70% 32% at 12% 8%, rgba(255,61,127,.26), transparent 70%),
   radial-gradient(60% 40% at 100% 52%, rgba(255,122,98,.14), transparent 72%),
   radial-gradient(90% 26% at 50% 104%, rgba(157,123,255,.16), transparent 70%); }
-.amb-glow.g-show { background:
+.ambient[data-route=showroom] { background:
   radial-gradient(70% 34% at 85% 6%, rgba(157,123,255,.30), transparent 70%),
   radial-gradient(60% 40% at 0% 58%, rgba(79,224,255,.13), transparent 72%),
   radial-gradient(90% 26% at 50% 104%, rgba(255,61,127,.12), transparent 70%); }
-.ambient[data-route=garage] .g-garage, .ambient[data-route=race] .g-race, .ambient[data-route=showroom] .g-show { opacity: 1; }
-/* the garage wall: panel seams and two neon tubes, drifting a few pixels (parallax against the fixed chrome) */
-.amb-wall { left: -24px; right: -24px; top: 0; height: 46%;
-  background:
-    linear-gradient(180deg, transparent 0 18%, rgba(255,171,77,.0) 18%, rgba(255,171,77,.34) 18.4%, rgba(255,213,144,.55) 18.7%, rgba(255,171,77,.34) 19%, transparent 19.4%),
-    linear-gradient(90deg, transparent 0 8%, rgba(255,79,126,.0) 8%, rgba(255,79,126,.28) 8.2% 8.6%, transparent 8.8%),
-    repeating-linear-gradient(90deg, rgba(255,255,255,.028) 0 1px, transparent 1px 64px),
-    repeating-linear-gradient(180deg, rgba(255,255,255,.02) 0 1px, transparent 1px 38px);
-  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent); mask-image: linear-gradient(180deg, #000 30%, transparent);
-  animation: ambWall 18s ease-in-out infinite alternate; will-change: transform; }
-.ambient:not([data-route=garage]) .amb-wall { display: none; }
-@keyframes ambWall { from { transform: translate3d(-10px, -3px, 0); } to { transform: translate3d(10px, 4px, 0); } }
-/* motes: two fields of glowing dots (one element each, drawn with box-shadows, repeated a screen lower so the loop
-   is seamless) rising at two speeds: parallax for the cost of two composited layers */
-.amb-p { left: 0; top: 0; width: 3px; height: 3px; border-radius: 50%; opacity: .55; color: var(--acc2);
-  box-shadow: 8vw 22vh 3px currentColor, 31vw 71vh 3px currentColor, 52vw 38vh 2px currentColor, 76vw 86vh 3px currentColor, 91vw 12vh 3px currentColor,
-    8vw 122vh 3px currentColor, 31vw 171vh 3px currentColor, 52vw 138vh 2px currentColor, 76vw 186vh 3px currentColor, 91vw 112vh 3px currentColor;
-  animation: ambRise 46s linear infinite; will-change: transform; }
-.amb-p + .amb-p { width: 2px; height: 2px; opacity: .4; color: var(--acc);
-  box-shadow: 18vw 58vh 2px currentColor, 43vw 9vh 2px currentColor, 64vw 63vh 2px currentColor, 84vw 41vh 2px currentColor, 4vw 92vh 2px currentColor,
-    18vw 158vh 2px currentColor, 43vw 109vh 2px currentColor, 64vw 163vh 2px currentColor, 84vw 141vh 2px currentColor, 4vw 192vh 2px currentColor;
-  animation-duration: 30s; }
-@keyframes ambRise { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -100vh, 0); } }
+.amb-p { position: absolute; bottom: -10px; display: block; width: 3px; height: 3px; border-radius: 50%; background: var(--acc2); box-shadow: 0 0 6px 1px var(--acc);
+  opacity: 0; animation: ambRise 22s linear infinite; will-change: transform, opacity; }
+.amb-p:nth-child(1) { left: 14%; animation-delay: -4s; }
+.amb-p:nth-child(2) { left: 57%; animation-duration: 28s; animation-delay: -17s; width: 2px; height: 2px; }
+.amb-p:nth-child(3) { left: 86%; animation-duration: 25s; animation-delay: -10s; }
+@keyframes ambRise { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 12% { opacity: .6; } 85% { opacity: .35; } 100% { transform: translate3d(14px, -100vh, 0); opacity: 0; } }
+/* during a screen switch (app.ts sets data-sw for ~0.5 s) the decorative loops hold still */
+#app[data-sw] .amb-p, #app[data-sw] .race-fx > .rfx { animation-play-state: paused; }
 /* nothing ambient runs under a race, the reveal or the title */
 #app:has(> .racescreen) .ambient, #app:has(> .reveal) .ambient, .intro-pending .ambient { display: none; }
 
@@ -107,12 +94,12 @@
 .nav { position: relative; z-index: 2; border-top: 1px solid rgba(255,255,255,.06);
   background: linear-gradient(180deg, rgba(17,21,40,.96), rgba(7,9,18,.99)); }
 .nav::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--acc) 35%, var(--acc2) 50%, var(--acc) 65%, transparent); opacity: .6; }
+  background: linear-gradient(90deg, transparent, #ffab4d 20%, #ff4f7e 50%, #a98bff 80%, transparent); opacity: .5; }
 .nav > button::before, .nav > button.on::before { display: none; }
 .nav .nav-pill { position: absolute; top: 4px; left: calc(var(--safe-l) + 8px); width: calc((100% - var(--safe-l) - var(--safe-r) - 16px) / 3); height: var(--nav-h);
-  pointer-events: none; transform: translate3d(calc(var(--ni, 0) * 100%), 0, 0); transition: transform .34s var(--ease-spring); will-change: transform; }
-.nav[data-route=race] { --ni: 1; }
-.nav[data-route=showroom] { --ni: 2; }
+  pointer-events: none; transform: translate3d(calc(var(--ni, 0) * 100%), 0, 0); transition: transform .28s var(--ease-spring); will-change: transform; }
+.nav-pill[data-route=race] { --ni: 1; }
+.nav-pill[data-route=showroom] { --ni: 2; }
 .nav .nav-pill::before { content: ''; position: absolute; inset: 2px 12% 2px; border-radius: 16px;
   background: radial-gradient(80% 90% at 50% 0%, color-mix(in srgb, var(--acc) 34%, transparent), transparent 75%), color-mix(in srgb, var(--acc) 10%, #11162a);
   border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--acc) 22%, transparent); }
@@ -122,6 +109,10 @@
 .nav button .ni { transition: transform .3s var(--ease-spring); }
 .nav button.on { color: var(--acc2); }
 .nav button.on .ni { color: var(--acc); }
+/* each tab carries its own screen's accent (so a switch restyles two buttons and the pill, not the whole nav) */
+.nav > button[aria-label=Garage] { --acc: var(--acc-garage); --acc2: var(--acc-garage-2); }
+.nav > button[aria-label=Race] { --acc: var(--acc-race); --acc2: var(--acc-race-2); }
+.nav > button[aria-label=Showroom] { --acc: var(--acc-show); --acc2: var(--acc-show-2); }
 .nav button:active { filter: none; }
 .nav button:active .ni { transform: scale(.86); }
 .nav button.on:active .ni { transform: scale(.94); }
@@ -133,7 +124,8 @@
 @keyframes badgeRing { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2); opacity: 0; } }
 
 /* ---------------------------------------------------------------- buttons: depth, press, focus, ripple */
-:where(.btn:not(.primary):not([disabled]):not(.off)) { box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.28); }
+/* depth for every button (lowest specificity: any button's own shadow wins; disabled and primary set theirs) */
+.btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.28); }
 .btn:focus-visible, .iconbtn:focus-visible, .nav button:focus-visible, .chip:focus-visible { outline: 3px solid var(--acc2, var(--amber2)); outline-offset: 2px; }
 .btn.primary { background: var(--grad-sunset); color: var(--ink-dark); border-color: #ffe0a8;
   box-shadow: 0 3px 0 #b35418, 0 6px 18px rgba(255,138,61,.28), inset 0 1px 0 rgba(255,255,255,.6); }
@@ -145,7 +137,8 @@
   background: linear-gradient(100deg, transparent, rgba(255,255,255,.5) 50%, transparent); transform: translate3d(-140%, 0, 0) skewX(-18deg); }
 /* only on the screen in view and in sheets: hidden screens run no decorative animation */
 .view.on .btn.primary:not(.race):not([disabled]):not(.off)::after, .sheet .btn.primary:not([disabled]):not(.off)::after { animation: sheen 4.6s var(--ease-out) 1.2s infinite; }
-@keyframes sheen { 0%, 64% { transform: translate3d(-140%, 0, 0) skewX(-18deg); } 100% { transform: translate3d(360%, 0, 0) skewX(-18deg); } }
+/* it travels only inside the button (a transform past the right edge would count as overflow) and fades at the end */
+@keyframes sheen { 0%, 64% { transform: translate3d(-140%, 0, 0) skewX(-18deg); opacity: 1; } 88% { opacity: 1; } 100% { transform: translate3d(140%, 0, 0) skewX(-18deg); opacity: 0; } }
 /* disabled: a hatched, quiet plate (it still reads as a control, just not now) */
 .btn[disabled], .btn.off { border-style: dashed; border-color: #3b4669; color: var(--dim);
   background: repeating-linear-gradient(135deg, #161b2f 0 7px, #12172a 7px 14px); }
@@ -154,8 +147,8 @@
 /* press ripple and sparks (fx.ts adds and removes these on a tap) */
 .fx-rip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 2; }
 .fx-rip > .fx-dot { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.34) 0, rgba(255,255,255,.14) 45%, transparent 70%);
-  transform: scale(.08); animation: fxRip .5s var(--ease-out) forwards; }
-.btn.primary .fx-dot, .rm-sort .chip.on .fx-dot { background: radial-gradient(circle, rgba(255,255,255,.6) 0, rgba(255,255,255,.22) 45%, transparent 70%); }
+  transform: scale(.08); animation: fxRip .42s var(--ease-out) forwards; }
+.btn.primary .fx-dot, .rm-sort .chip.on .fx-dot { background: radial-gradient(circle, rgba(255,255,255,.42) 0, rgba(255,255,255,.14) 45%, transparent 70%); }
 @keyframes fxRip { 70% { opacity: 1; } to { transform: scale(1); opacity: 0; } }
 .fx-sparks { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 3; }
 .fx-sparks > .fx-spark { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: #fff6c8; box-shadow: 0 0 6px 1px #ffb54d; opacity: 0; }
@@ -192,9 +185,7 @@
 /* ================================================================ Garage: warm amber light on a carbon bench */
 .view.garage .board { border-color: #4f4a6e;
   background:
-    radial-gradient(120% 60% at 50% 0%, rgba(255,171,77,.10), transparent 60%),
-    repeating-linear-gradient(45deg, rgba(255,255,255,.022) 0 2px, transparent 2px 5px),
-    repeating-linear-gradient(-45deg, rgba(0,0,0,.2) 0 2px, transparent 2px 5px),
+    radial-gradient(120% 60% at 50% 0%, rgba(255,171,77,.12), transparent 60%),
     linear-gradient(180deg, #2a3052 0%, #1b2038 55%, #151a2e 100%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 -2px 12px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.45), 0 0 0 1px rgba(255,171,77,.10), 0 0 30px rgba(255,138,61,.08); }
 .view.garage .board .cell:not(:has(.part)), .view.garage .tray .cell:not(:has(.part)) { border-color: #333c62;
@@ -230,7 +221,7 @@
 .view.garage .boardbar .storage-open { background: linear-gradient(180deg, #1f3654, #142338); }
 .view.garage .press { background: linear-gradient(180deg, #2d1a26, #1f121b); border-color: #8a4b5e; color: #ffc1cf; }
 .view.garage .press .pi { color: #ff7aa8; }
-/* the Race button: alive. A sunset-to-magenta plate, chevrons streaming, a breathing glow */
+/* the Race button: alive. A sunset-to-magenta plate, chevrons streaming, a breathing glow (two layers, nothing else) */
 .view.garage .actions .btn.race { isolation: isolate; background: var(--grad-race); border-color: #ffc7a8; color: var(--ink-dark);
   box-shadow: 0 3px 0 #a82a4a, 0 0 20px rgba(255,79,126,.35), inset 0 1px 0 rgba(255,255,255,.55); }
 .view.garage .actions .btn.race small { color: #3a0c16; }
@@ -249,9 +240,6 @@
   will-change: transform; }
 .view.on .race-fx > .rfx { animation: chevrons .8s linear infinite; }
 @keyframes chevrons { to { transform: translate3d(24px, 0, 0); } }
-.race-fx::after { content: ''; position: absolute; top: -2px; bottom: -2px; left: 0; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.55) 50%, transparent);
-  transform: translate3d(-140%, 0, 0) skewX(-18deg); }
-.view.on .race-fx::after { animation: sheen 3.8s var(--ease-out) .6s infinite; }
 .btn.race:is(.off, [disabled]) .race-fx { display: none; }
 .view.garage .actions .btn.race .nitro-badge { z-index: 2; }
 
@@ -267,7 +255,7 @@
 .btn.primary.rm-quick-go, .race-view .rm-lead .btn.primary, .race-view .rm-row .row-btns .btn.primary { background: var(--grad-race); border-color: #ffc7a8;
   box-shadow: 0 3px 0 #a82a4a, 0 6px 18px rgba(255,79,126,.32), inset 0 1px 0 rgba(255,255,255,.55); }
 .btn.primary.rm-quick-go small { color: #3a0c16; }
-.btn.primary.rm-quick-go::before { content: ''; position: absolute; top: 0; bottom: 0; right: -24px; width: 45%; z-index: -1; pointer-events: none;
+.btn.primary.rm-quick-go::before { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 45%; z-index: -1; pointer-events: none;
   background: linear-gradient(to top right, transparent 41%, rgba(255,255,255,.26) 41% 59%, transparent 59%) 0 0 / 24px 50% repeat-x,
     linear-gradient(to bottom right, transparent 41%, rgba(255,255,255,.26) 41% 59%, transparent 59%) 0 100% / 24px 50% repeat-x;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%); mask-image: linear-gradient(90deg, transparent, #000 60%); }
@@ -303,6 +291,9 @@
 .show-hero .hero-acts .btn.primary small, .btn.primary.inspect-race small { color: #24164a; }
 .show-hero .hero-acts .btn:not(.primary), .show-hero .hero-more .btn { background: linear-gradient(180deg, #262a54, #181b36); border-color: #4b4a86; }
 .show-hero .hero-acts .btn:not(.primary) .ico-svg, .show-hero .hero-more .btn .ico-svg { color: var(--acc-show-2); }
+.showroom-view .btn.hero-mastery, .showroom-view .show-hero .hero-details { border-color: #43407a;
+  background: radial-gradient(90% 140% at 0% 0%, rgba(157,123,255,.16), transparent 60%), linear-gradient(180deg, #221f48, #16173a); }
+.showroom-view .show-hero .hero-details { box-shadow: inset 3px 0 0 var(--acc); }
 .show-hero .hero-id h1 { text-shadow: 0 0 22px rgba(157,123,255,.5), 0 2px 0 rgba(0,0,0,.4); }
 .show-hero .hero-stats b { color: #fff; text-shadow: 0 0 12px rgba(79,224,255,.35); }
 .show-hero .hero-nav { color: #e7e1ff; }
@@ -318,7 +309,7 @@
 /* screen entry: the screen's cards arrive in a short stagger (fx.ts staggerIn, Web Animations: no style recalc) */
 
 /* ================================================================ reduced motion: none of it moves */
-.reduced .ambient > i, .reduced .btn.primary::after, .reduced .view.on .btn.primary::after, .reduced .view.on .race-fx > .rfx, .reduced .view.on .race-fx::after, .reduced .view.on .btn.primary.rm-quick-go::before, .reduced .view.garage.on .actions .btn::before, .reduced .race-fx, .reduced .btn.primary.rm-quick-go::before, .reduced .nav .badge, .reduced .nav .badge::after,
+.reduced .amb-p, .reduced .btn.primary::after, .reduced .view.on .btn.primary::after, .reduced .view.on .race-fx > .rfx, .reduced .view.on .btn.primary.rm-quick-go::before, .reduced .view.garage.on .actions .btn::before, .reduced .race-fx, .reduced .btn.primary.rm-quick-go::before, .reduced .nav .badge, .reduced .nav .badge::after,
 .reduced .toast, .reduced .toast .toast-ico, .reduced .topbar .chip::before, .reduced .topbar .chip .cico, .reduced .view.garage .actions .btn.race::before,
 .reduced .view.garage .actions .btn.crates.pulse::before, .reduced .fx-rip, .reduced .fx-sparks { animation: none !important; }
 .reduced .race-fx, .reduced .fx-rip, .reduced .fx-sparks, .reduced .amb-p { display: none; }
@@ -326,7 +317,7 @@
 .reduced .btn:hover, .reduced .carcard:hover, .reduced .carcard:active { transform: none; }
 .reduced .view.garage .actions .btn.race::before, .reduced .view.garage .actions .btn.crates.pulse::before { opacity: .6 !important; }
 @media (prefers-reduced-motion: reduce) {
-  .ambient > i, .btn.primary::after, .view.on .btn.primary::after, .view.on .race-fx > .rfx, .view.on .race-fx::after, .view.on .btn.primary.rm-quick-go::before, .view.garage.on .actions .btn::before, .race-fx, .btn.primary.rm-quick-go::before, .nav .badge, .nav .badge::after, .toast, .toast .toast-ico, .topbar .chip::before,
+  .amb-p, .btn.primary::after, .view.on .btn.primary::after, .view.on .race-fx > .rfx, .view.on .btn.primary.rm-quick-go::before, .view.garage.on .actions .btn::before, .race-fx, .btn.primary.rm-quick-go::before, .nav .badge, .nav .badge::after, .toast, .toast .toast-ico, .topbar .chip::before,
   .topbar .chip .cico, .view.garage .actions .btn.race::before, .view.garage .actions .btn.crates.pulse::before, .fx-rip, .fx-sparks { animation: none !important; }
   .race-fx, .fx-rip, .fx-sparks, .amb-p { display: none; }
   .nav .nav-pill, .btn, .carcard, .topbar .iconbtn, .topbar .iconbtn .ico-svg, .nav button .ni { transition: none; }

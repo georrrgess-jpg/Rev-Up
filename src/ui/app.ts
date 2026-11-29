@@ -49,8 +49,11 @@ export class App {
   private lvEl!: HTMLElement;
   private repBar!: HTMLElement;
   private navBtns: Record<Route, HTMLButtonElement>;
-  private navEl!: HTMLElement;
+  private navPill!: HTMLElement;
   private ambientEl!: HTMLElement;
+  private swTimer = 0;
+  /** Screens whose entry stagger has played this visit. */
+  private staggered = new Set<Route>();
   private toastEl: HTMLElement | null = null;
   private toastTimer = 0;
   busy = false; // true during a live race or reveal: no update prompts, no route changes
@@ -112,12 +115,11 @@ export class App {
       h('button', { 'aria-label': label, onclick: () => this.go(r) }, icon(ico, 'ni'), h('span', { class: 'nl' }, label));
     this.navBtns = { garage: navBtn('garage', 'garage', 'Garage'), race: navBtn('race', 'race', 'Race'), showroom: navBtn('showroom', 'showroom', 'Showroom') };
     // 1.20: one glowing pill slides under the current tab (its accent follows the screen)
-    const nav = h('nav', { class: 'nav' }, h('span', { class: 'nav-pill', 'aria-hidden': 'true' }), this.navBtns.garage, this.navBtns.race, this.navBtns.showroom);
-    this.navEl = nav;
-    // 1.20: the ambient night behind every screen: coloured light per screen, the garage wall, drifting motes
-    const ambient = h('div', { class: 'ambient', 'aria-hidden': 'true' },
-      h('i', { class: 'amb-glow g-garage' }), h('i', { class: 'amb-glow g-race' }), h('i', { class: 'amb-glow g-show' }),
-      h('i', { class: 'amb-wall' }), h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }));
+    this.navPill = h('span', { class: 'nav-pill', 'aria-hidden': 'true' });
+    const nav = h('nav', { class: 'nav' }, this.navPill, this.navBtns.garage, this.navBtns.race, this.navBtns.showroom);
+    // 1.20: the ambient night behind every screen: coloured light per screen (the garage wall in the Garage), and
+    // three tiny motes drifting up
+    const ambient = h('div', { class: 'ambient', 'aria-hidden': 'true' }, h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }));
 
     this.ambientEl = ambient;
     this.root.append(ambient, top, views, nav);
@@ -172,7 +174,7 @@ export class App {
     const s = this.game.state;
     if (this.route === 'garage') music.play('garage');
     this.views[this.route].show();
-    if (!reducedMotion(s.settings.reducedMotion)) staggerIn(this.views[this.route].el);
+    if (!reducedMotion(s.settings.reducedMotion)) { this.staggered.add(this.route); staggerIn(this.views[this.route].el); }
     this.guide?.update();
     if (this.game.load.problem) this.toast(this.game.load.problem, undefined, 6000);
     if (s.pendingReveal) setTimeout(() => this.openReveal(s.pendingReveal!), 300);
@@ -195,12 +197,19 @@ export class App {
     this.views[prev].hide?.();
     this.route = r;
     for (const [k, v] of Object.entries(this.views)) v.el.classList.toggle('on', k === r);
-    // the accent follows the screen on the nav and the ambient light only (never on #app: that would restyle everything)
-    this.navEl.dataset.route = r;
+    // the accent follows the screen on the nav pill and the ambient light only (never on #app: that would restyle everything)
+    this.navPill.dataset.route = r;
     this.ambientEl.dataset.route = r;
     if (prev !== r) {
       this.swap(this.views[prev].el, this.views[r].el, ROUTES.indexOf(r) > ROUTES.indexOf(prev) ? 1 : -1);
-      if (this.started && !reducedMotion(this.game.state.settings.reducedMotion)) staggerIn(this.views[r].el);
+      // the entry stagger plays the first time each screen opens in a visit: measured at 4x CPU, playing it on every
+      // switch repainted the screen for a quarter second each time (the slide alone keeps later switches as smooth as before)
+      if (this.started && !this.staggered.has(r) && !reducedMotion(this.game.state.settings.reducedMotion)) { this.staggered.add(r); staggerIn(this.views[r].el); }
+      // while the screens slide, the ambient motes and button loops hold still (they would add style work to every
+      // frame of the switch); an attribute only selectors with class features read, so this restyles a few elements
+      this.root.setAttribute('data-sw', '');
+      clearTimeout(this.swTimer);
+      this.swTimer = window.setTimeout(() => this.root.removeAttribute('data-sw'), 480);
     }
     for (const [k, b] of Object.entries(this.navBtns)) {
       b.classList.toggle('on', k === r);

@@ -5,7 +5,8 @@
  */
 import { fmt } from './dom';
 
-const TAP = '.btn, .iconbtn, .nav > button, .topbar .chip, .rm-sort .chip';
+// (not the nav: its sliding pill is the tab's feedback)
+const TAP = '.btn, .iconbtn, .topbar .chip, .rm-sort .chip';
 
 /** One delegated listener: a ripple from the touch point, and sparks from a primary button. Never on the bench, the
  *  spare rack or a live race (those taps have their own payoff and must stay as light as possible). */
@@ -73,15 +74,16 @@ export function rollNumber(chip: HTMLElement, from: number, to: number, reduced:
   rolls.set(chip, requestAnimationFrame(step));
 }
 
-/** Screen entry: the screen's first cards arrive in a short stagger. Web Animations on a handful of elements (no
+/** Screen entry (the first time a screen opens in a visit): its first cards arrive in a short stagger. Web Animations on a handful of elements (no
  *  class on the screen, so no style recalc of its subtree); a quick switch back restarts them. */
-const ENTRY = ':scope .garage-body > *, :scope > .actions, :scope > .racehead, :scope .rm-home > *, :scope .rm-evlist > *, :scope > .scroll > *';
+// the cards, not the big surfaces (the bench and the Showroom stage would cost a raster each time)
+const ENTRY = ':scope .garage-body > :is(.goal-row, .carrow, .boardbar, .trayrow), :scope > .actions, :scope > .racehead, :scope .rm-home > *, :scope .rm-evlist > *, :scope > .scroll > :not(.show-hero)';
 const entryAnims = new WeakMap<HTMLElement, Animation[]>();
 export function staggerIn(view: HTMLElement) {
   for (const a of entryAnims.get(view) ?? []) a.cancel();
   if (typeof view.animate !== 'function') return;
-  const els = Array.from(view.querySelectorAll<HTMLElement>(ENTRY)).slice(0, 7);
+  const els = Array.from(view.querySelectorAll<HTMLElement>(ENTRY)).slice(0, 6);
   entryAnims.set(view, els.map((el, i) => el.animate(
-    [{ opacity: 0, transform: 'translate3d(0, 12px, 0)' }, { opacity: 1, transform: 'none' }],
-    { duration: 280, delay: i * 30, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' })));
+    [{ opacity: 0, transform: 'translate3d(0, 10px, 0)' }, { opacity: 1, transform: 'none' }],
+    { duration: 260, delay: i * 30, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' })));
 }
