@@ -497,19 +497,19 @@ export const CARS: CarClass[] = [
     id: 'scamp', name: 'Rally hatch', model: 'Scamp R', district: 'suburbs', cap: 4,
     base: { top: 33, accel: 5.4, grip: 1.12 }, unlock: { rep: 1000, family: 'tires', tier: 4, event: 'hatch-trial', after: 'hothatch' }, side: true, enabled: true,
     paint: '#f2f0e6', trim: '#d6402b', blurb: 'A tiny, stubby rally hatch on mud flaps and spotlights: short gears, a light tail and a buzzing four that begs for quick shifts.',
-    offlineRate: 4, rev: { base: 120, peak: 380 }, handling: 'Six short gears and a light tail: darts through tight bends and loves quick, clean shifts; runs out of top end on highways (~100 mph).',
+    offlineRate: 4, rev: { base: 120, peak: 380 }, handling: 'Six short gears and a light tail: darts through bends and loves quick, clean shifts. Runs out of top end on highways.',
   },
   {
     id: 'vandal', name: 'Street coupe', model: 'Vandal SS', district: 'downtown', cap: 6,
     base: { top: 43, accel: 5.0, grip: 0.82 }, unlock: { rep: 2000, family: 'turbo', tier: 6, event: 'stoplight-drag', after: 'muscle' }, side: true, enabled: true,
     paint: '#1d1d22', trim: '#e8b23a', blurb: 'A broad-shouldered street coupe with a shaker scoop and fat rear tyres. It squats, it shoves, it leaves a cloud.',
-    offlineRate: 7, rev: { base: 65, peak: 260 }, handling: 'A big-torque V8 on four long gears: the hardest launch of its tier and few shifts; heavy and slow through tight bends.',
+    offlineRate: 7, rev: { base: 65, peak: 260 }, handling: 'The hardest launch of its tier, on four long gears. Heavy and slow through tight bends.',
   },
   {
     id: 'stiletto', name: 'Long-tail supercar', model: 'Stiletto LT', district: 'riviera', cap: 9,
     base: { top: 56, accel: 7.0, grip: 1.3 }, unlock: { rep: 24000, family: 'engine', tier: 9, event: 'boulevard-run', after: 'meridian' }, side: true, enabled: true,
     paint: '#e7e9ee', trim: '#7a3cf0', blurb: 'A low, needle-nosed long-tail supercar with a narrow canopy and a tail that runs on forever. Built for precision at speed.',
-    offlineRate: 17, rev: { base: 100, peak: 360 }, handling: 'Five tall, close gears and a narrow green: shifted clean, the fastest T9 car on a long road; a late shift costs it more than any other supercar. Heavy in hairpins.',
+    offlineRate: 17, rev: { base: 100, peak: 360 }, handling: 'Five tall, close gears: shifted clean, the fastest T9 car on a long road. Late shifts cost it dearly.',
   },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];

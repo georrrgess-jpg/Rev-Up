@@ -160,11 +160,11 @@ describe('mastery progress from race outcomes', () => {
     const s = fresh('junker');
     live(s, 'junker', 'yard-sprint', outcome({ place: 1, shifts: 3, clean: 3 }));
     expect(view(s, 'junker', 'tape-holds')).toMatchObject({ locked: true, done: false });
-    // the long count takes varied racing: at most 5 podiums at one event
-    for (let k = 0; k < 8; k++) live(s, 'junker', 'yard-sprint', outcome({ place: 2, shifts: 3, clean: 3 }));
-    expect(view(s, 'junker', 'hanging-on').p).toBe(5);
+    // the long count takes varied racing: at most 8 podiums at one event (1.17: paced over several sessions)
+    for (let k = 0; k < 10; k++) live(s, 'junker', 'yard-sprint', outcome({ place: 2, shifts: 3, clean: 3 }));
+    expect(view(s, 'junker', 'hanging-on').p).toBe(8);
     expect(MA.eventAdvances(s, 'junker', MASTERY.junker!.steps[2], EVENTS.find((e) => e.id === 'yard-sprint')!)).toBe(false);
-    for (const ev of ['crusher-run', 'tapeback-trophy', 'rusty-ray']) for (let k = 0; k < 5; k++) live(s, 'junker', ev, outcome({ place: 3, shifts: 3, clean: 3 }));
+    for (const ev of ['crusher-run', 'tapeback-trophy', 'rusty-ray']) for (let k = 0; k < 8; k++) live(s, 'junker', ev, outcome({ place: 3, shifts: 3, clean: 3 }));
     expect(MA.stepViews(s, 'junker').slice(0, 3).every((v) => v.done)).toBe(true);
     expect(MA.signatureEarned(s, 'junker')).toBe(false);
     const ev = live(s, 'junker', 'yard-sprint', outcome({ place: 1, shifts: 3, clean: 3 }));

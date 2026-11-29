@@ -77,7 +77,7 @@ export interface MasteryPath {
 const S = (id: string, title: string, text: string, metric: Metric, target: number, reward: MasteryReward, course?: Course, perEvent?: number): MasteryStep =>
   ({ id, title, text, metric, target, reward, ...(course ? { course } : {}), ...(perEvent ? { perEvent } : {}) });
 /** The long count of a path: podiums (Quick Races count) on a kind of course, at most 5 at any one event. */
-const VARIED = 5;
+const VARIED = 8; // 1.17 lead: signature paced over several sessions (long counts ×1.6, per-event cap 5 → 8)
 
 // Reward patterns: a goodie first, a signature piece in the middle, the signature paint (and the rest) last.
 const G1: MasteryReward = { cash: 1, crates: 1 };
@@ -93,7 +93,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('patience', 'Patience', 'Make 8 clean shifts in the Tapeback', { k: 'cleanShifts' }, 8, G1),
       S('no-bog', 'No Bog', 'A race with every shift clean', { k: 'allClean' }, 1, PIECE),
-      S('hanging-on', 'Old Faithful', 'Podium 20 times (Quick Races count)', { k: 'podiums' }, 20, { scrap: 10, cash: 1 }, undefined, VARIED),
+      S('hanging-on', 'Old Faithful', 'Podium 32 times (Quick Races count)', { k: 'podiums' }, 32, { scrap: 10, cash: 1 }, undefined, VARIED),
       S('tape-holds', 'The Tape Holds', 'Win a race with every shift clean', { k: 'allClean', win: true }, 1, FINAL),
     ],
   },
@@ -103,7 +103,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('rhythm', 'Rhythm', 'Make 12 clean shifts in the Corsa', { k: 'cleanShifts' }, 12, G1),
       S('tidy', 'Tidy Driver', 'Podium with every shift clean and a Perfect boost', { k: 'allClean', podium: true, perfects: 1 }, 1, PIECE),
-      S('on-the-mark', 'Corsa Miles', 'Make 80 clean shifts in the Corsa', { k: 'cleanShifts' }, 80, G2),
+      S('on-the-mark', 'Corsa Miles', 'Make 140 clean shifts in the Corsa', { k: 'cleanShifts' }, 140, G2),
       S('rojo-tour', 'Rojo Tour', 'Podiums at 4 different events (Quick Races count)', { k: 'eventsPodium' }, 4, FINAL),
     ],
   },
@@ -113,7 +113,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('quick-hands', 'Quick Hands', 'Make 12 clean shifts in the Vexa', { k: 'cleanShifts' }, 12, G1),
       S('four-up', 'Four Up', 'All 4 shifts clean in one sprint', { k: 'cleanInRace' }, 4, PIECE, 'sprint'),
-      S('hot-corners', 'Hot Corners', 'Podium 20 times on tight-bend courses (Quick Races count)', { k: 'podiums' }, 20, G2, 'twisty', VARIED),
+      S('hot-corners', 'Hot Corners', 'Podium 32 times on tight-bend courses (Quick Races count)', { k: 'podiums' }, 32, G2, 'twisty', VARIED),
       S('gti-spirit', 'GTi Spirit', 'Win on a tight-bend course with every shift clean', { k: 'allClean', win: true }, 1, FINAL, 'twisty'),
     ],
   },
@@ -123,7 +123,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('three-count', 'Each One Counts', 'Make 9 clean shifts in the Ironhorse', { k: 'cleanShifts' }, 9, G1),
       S('hole-shot', 'Hole Shot', 'A perfect launch: clean first shift, first out of the launch', { k: 'perfectLaunches' }, 1, PIECE),
-      S('open-road', 'Open Road', 'Podium 15 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 15, G2, 'fast', VARIED),
+      S('open-road', 'Open Road', 'Podium 24 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 24, G2, 'fast', VARIED),
       S('v8-clean', 'Clean V8', 'Win with every shift clean', { k: 'allClean', win: true }, 1, FINAL),
     ],
   },
@@ -133,7 +133,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('grand-boost', 'Grand Boost', 'Land 4 Perfect boosts', { k: 'perfects' }, 4, G1),
       S('cruising', 'Cruising Speed', 'Reach 130 mph in one race', { k: 'topSpeed', mph: 130 }, 130, PIECE, 'fast'),
-      S('coast-run', 'Coast Run', 'Podium 20 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 20, G2, 'fast', VARIED),
+      S('coast-run', 'Coast Run', 'Podium 32 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 32, G2, 'fast', VARIED),
       S('carried', 'Carried Speed', 'Start a Perfect boost above 100 mph, then win', { k: 'boostAtSpeed', mph: 100 }, 1, FINAL, 'fast'),
     ],
   },
@@ -153,7 +153,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('surge', 'Surge', 'Land 4 Perfect boosts', { k: 'perfects' }, 4, G1),
       S('double-surge', 'Double Surge', '2 Perfect boosts in one race', { k: 'perfectsInRace' }, 2, PIECE),
-      S('highway', 'Highway Star', 'Podium 20 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 20, G2, 'fast', VARIED),
+      S('highway', 'Highway Star', 'Podium 32 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 32, G2, 'fast', VARIED),
       S('light-speed', 'Light Speed', 'Reach 170 mph in one race', { k: 'topSpeed', mph: 170 }, 170, { scrap: 30, crates: 1 }, 'fast'),
       S('full-surge', 'Full Surge', 'Win with 2 Perfect boosts in the race', { k: 'perfectsInRace', win: true }, 2, FINAL_SUPER),
     ],
@@ -164,7 +164,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('traction', 'Traction', '2 perfect launches', { k: 'perfectLaunches' }, 2, G1),
       S('gravel', 'Gravel King', 'Win on a tight-bend course', { k: 'win' }, 1, PIECE, 'twisty'),
-      S('stages', 'Stage Hunter', 'Podium 20 times on tight-bend courses (Quick Races count)', { k: 'podiums' }, 20, G2, 'twisty', VARIED),
+      S('stages', 'Stage Hunter', 'Podium 32 times on tight-bend courses (Quick Races count)', { k: 'podiums' }, 32, G2, 'twisty', VARIED),
       S('flat-out', 'Flat Out', 'A perfect launch, then the win', { k: 'launchWin' }, 1, FINAL),
     ],
   },
@@ -174,7 +174,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('stint', 'First Stint', 'Make 15 clean shifts in the Strata', { k: 'cleanShifts' }, 15, G1),
       S('downforce', 'Downforce', 'Reach 160 mph in one race', { k: 'topSpeed', mph: 160 }, 160, PIECE, 'fast'),
-      S('sweepers', 'Sweepers', 'Podium 20 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 20, G2, 'fast', VARIED),
+      S('sweepers', 'Sweepers', 'Podium 32 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 32, G2, 'fast', VARIED),
       S('distance', 'Full Distance', 'Win a course over 1 km with every shift clean', { k: 'allClean', win: true }, 1, FINAL, 'long'),
     ],
   },
@@ -215,7 +215,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('shove', 'Shove', '2 perfect launches', { k: 'perfectLaunches' }, 2, G1),
       S('spooled', 'Spooled', 'Start a Perfect boost above 120 mph, then win', { k: 'boostAtSpeed', mph: 120 }, 1, PIECE),
-      S('pack', 'Pack Hunter', 'Podium 25 times (Quick Races count)', { k: 'podiums' }, 25, G2, undefined, VARIED),
+      S('pack', 'Pack Hunter', 'Podium 40 times (Quick Races count)', { k: 'podiums' }, 40, G2, undefined, VARIED),
       S('twin-turbo', 'Twin Turbo', 'A perfect launch, then the win', { k: 'launchWin' }, 1, FINAL_SUPER),
     ],
   },
@@ -223,7 +223,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     lesson: 'Built for the longest road you can find: keep it flat and let it run.',
     sig: { name: 'Horizon', paint: '#d98c3a', glow: '#ffd08a', caliper: '#2b2b2b', leds: '#ffd08a' },
     steps: [
-      S('long-road', 'Long Road', 'Podium 3 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 3, G1, 'fast'),
+      S('long-road', 'Long Road', 'Podium 5 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 5, G1, 'fast'),
       S('top-end', 'Top End', 'Reach 205 mph in one race', { k: 'topSpeed', mph: 205 }, 205, PIECE, 'fast'),
       S('slipstream', 'Slipstream', 'Land 30 Perfect boosts', { k: 'perfects' }, 30, G2),
       S('horizon', 'Over the Horizon', 'Win a long-straight course by 0.5 s', { k: 'winBy', s: 0.5 }, 1, FINAL_SUPER, 'fast'),
@@ -263,9 +263,9 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     lesson: 'Almost nothing slows it in a bend: pick the tight courses and stay off long straights.',
     sig: { name: 'Firefly', paint: '#ffe14d', glow: '#9dff5a', caliper: '#3d3d3d' },
     steps: [
-      S('flit', 'Flit', 'Podium 3 times on tight-bend courses (Quick Races count)', { k: 'podiums' }, 3, G1, 'twisty'),
+      S('flit', 'Flit', 'Podium 5 times on tight-bend courses (Quick Races count)', { k: 'podiums' }, 5, G1, 'twisty'),
       S('bubble', 'Bubble', 'Win on a tight-bend course with every shift clean', { k: 'allClean', win: true }, 1, PIECE, 'twisty'),
-      S('weightless', 'Weightless', 'Make 100 clean shifts in the Wisp', { k: 'cleanShifts' }, 100, G2),
+      S('weightless', 'Weightless', 'Make 175 clean shifts in the Wisp', { k: 'cleanShifts' }, 175, G2),
       S('gone', 'Gone', 'Win by 0.5 s on a tight-bend course', { k: 'winBy', s: 0.5 }, 1, FINAL, 'twisty'),
     ],
   },
@@ -275,7 +275,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('boost-pressure', 'Boost Pressure', 'Land 3 Perfect boosts', { k: 'perfects' }, 3, G1),
       S('carry', 'Carry It In', 'Start a Perfect boost above 110 mph, then win', { k: 'boostAtSpeed', mph: 110 }, 1, PIECE),
-      S('straights', 'Straight Line', 'Podium 20 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 20, G2, 'fast', VARIED),
+      S('straights', 'Straight Line', 'Podium 32 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 32, G2, 'fast', VARIED),
       S('typhoon', 'Typhoon', 'Reach 175 mph in one race', { k: 'topSpeed', mph: 175 }, 175, FINAL, 'fast'),
     ],
   },
@@ -285,7 +285,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('buzz', 'Buzz', 'Make 12 clean shifts in the Scamp', { k: 'cleanShifts' }, 12, G1),
       S('clean-sweep', 'Clean Sweep', '3 clean shifts in one sprint', { k: 'cleanInRace' }, 3, PIECE, 'sprint'),
-      S('dart', 'Dart', 'Podium 20 times on sprints (Quick Races count)', { k: 'podiums' }, 20, G2, 'sprint', VARIED),
+      S('dart', 'Dart', 'Podium 32 times on sprints (Quick Races count)', { k: 'podiums' }, 32, G2, 'sprint', VARIED),
       S('mudlark', 'Mudlark', 'Win with every shift clean', { k: 'allClean', win: true }, 1, FINAL),
     ],
   },
@@ -295,7 +295,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('burnout', 'Burnout', '2 perfect launches', { k: 'perfectLaunches' }, 2, G1),
       S('smoke', 'Smoke Show', 'A perfect launch, then the win', { k: 'launchWin' }, 1, PIECE),
-      S('street', 'Street Boss', 'Podium 20 times on sprints (Quick Races count)', { k: 'podiums' }, 20, G2, 'sprint', VARIED),
+      S('street', 'Street Boss', 'Podium 32 times on sprints (Quick Races count)', { k: 'podiums' }, 32, G2, 'sprint', VARIED),
       S('vandalised', 'Vandalised', 'Win by 0.5 s', { k: 'winBy', s: 0.5 }, 1, FINAL),
     ],
   },
@@ -305,7 +305,7 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     steps: [
       S('precision', 'Precision', 'Make 12 clean shifts in the Stiletto', { k: 'cleanShifts' }, 12, G1),
       S('high-wire', 'High Wire', '2 clean shifts into 5th–7th above 150 mph in one race', { k: 'highShifts', gear: 5, mph: 150 }, 2, PIECE, 'fast'),
-      S('long-tail', 'Long Tail', 'Podium 20 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 20, G2, 'fast', VARIED),
+      S('long-tail', 'Long Tail', 'Podium 32 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 32, G2, 'fast', VARIED),
       S('point', 'The Point', 'Win with every shift clean', { k: 'allClean', win: true }, 1, FINAL),
     ],
   },
