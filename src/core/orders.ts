@@ -5,9 +5,9 @@
 //
 //   - Spares are parts on the shelf, the spare rack or the bench. Fitted parts are never offered (they are not there);
 //     starred parts are never offered (they are counted and named as protected).
-//   - The tier asked is ORDER_TIER_GAP under your car's cap, or the highest tier under that where you hold enough.
-//     The part given back is at most one under the cap: never a keystone, never above what your car runs, so an order
-//     never skips a car's unlock (the keystone is still merged by you) and never beats the parts ladder.
+//   - The tier asked is the highest tier under your car's cap where you hold enough spares (shown at ORDER_TIER_GAP
+//     under the cap while you hold none). The part given back is at most your car's cap and never the next car's
+//     keystone (a keystone is always merged by you), so an order never skips an unlock or beats the parts ladder.
 //   - No loop pays: ORDER_NEED parts of tier t carry 1.5× the merge value of what comes back and at least its recycle
 //     value (tests/orders.test.ts: recycle and merge values never grow).
 //   - fillOrder re-reads the order from the state and accepts only the exact parts it shows and one of its rewards;
@@ -72,16 +72,17 @@ export function orderViews(s: GameState): OrderView[] {
   for (const family of ACTIVE_FAMILIES) {
     if (family === keyFam) continue;
     const mine = pool.filter((x) => x.part.f === family && !isFavorite(s, x.part.id));
-    // the highest tier at or under `top` where you hold enough; else `top` (shown with how many you have)
+    // the highest tier under the cap where you hold enough (so what comes back can reach the cap); else `top`, shown
+    // with how many you have
     let tier = top;
-    for (let t = top; t >= 1; t--) if (mine.filter((x) => x.part.t === t).length >= ORDER_NEED) { tier = t; break; }
+    for (let t = cap - 1; t >= 1; t--) if (mine.filter((x) => x.part.t === t).length >= ORDER_NEED) { tier = t; break; }
     const at = mine.filter((x) => x.part.t === tier).sort((a, b) => qRank(a.part) - qRank(b.part) || whereRank[a.where] - whereRank[b.where] || a.part.id - b.part.id);
     const starred = pool.filter((x) => x.part.f === family && x.part.t === tier && isFavorite(s, x.part.id)).length;
     const picks = at.length >= ORDER_NEED ? at.slice(0, ORDER_NEED) : [];
     const give = tier + 1;
     const rewards: OrderReward[] = [];
     // parts for the car you drive first: the slots it would upgrade, then the other family as an ingredient
-    const others = ORDER_FAMILIES.filter((f) => f !== family).sort((a, b) => (fit[a]?.t ?? 0) - (fit[b]?.t ?? 0));
+    const others = ORDER_FAMILIES.filter((f) => f !== family && !(f === keyFam && give >= (g?.tier ?? Infinity))).sort((a, b) => (fit[a]?.t ?? 0) - (fit[b]?.t ?? 0));
     for (const f of others) {
       const have = fit[f]?.t ?? 0;
       const why = have < give ? `Upgrades your ${car.model}'s ${FAMILIES[f].name} (T${have} → T${give})` : `An ingredient: merge two into a ${name(f, give + 1)}`;

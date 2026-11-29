@@ -129,6 +129,10 @@ describe('Workshop Orders', () => {
       const list = OR.orderViews(t);
       expect(list.length, car).toBeGreaterThanOrEqual(2);
       for (const o of list) for (const r of o.rewards) if (r.kind === 'part') expect(r.tier!, car).toBe(cap - 1);
+      // with three spares a tier under the cap, the order brings a part at the car's cap: a real upgrade, never above it
+      for (let k = 0; k < 3; k++) t.board[k] = { id: t.nextPartId++, f: 'engine', t: cap - 1, q: 'std' };
+      const eng = OR.orderViews(t).find((o) => o.family === 'engine');
+      if (eng) { expect(eng.ready, car).toBe(true); for (const r of eng.rewards) if (r.kind === 'part') expect(r.tier!, car).toBe(cap); }
     }
   });
 });
