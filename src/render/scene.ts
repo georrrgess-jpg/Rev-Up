@@ -200,6 +200,16 @@ function skyLight(c: C2, v: SceneView, pal: Pal, sx: number, sy: number, sr: num
 }
 const disc = (c: C2, x: number, y: number, r: number, fill: string) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
 
+/** The route's light on everything a layer painted (baked once, free per frame): a low sun warms the tops of
+ *  things, a daytime sun a little; at night the street lights the lower storeys from below. */
+function grade(c: C2, pal: Pal, w: number, top: number, bottom: number) {
+  const mood = moodOf(pal);
+  const g = c.createLinearGradient(0, top, 0, bottom);
+  if (mood === 'night') { g.addColorStop(0, 'rgba(255,170,90,0)'); g.addColorStop(0.6, 'rgba(255,170,90,0)'); g.addColorStop(1, 'rgba(255,170,90,0.12)'); }
+  else { const a = mood === 'low' ? 0.16 : 0.05; g.addColorStop(0, `rgba(255,170,80,${a})`); g.addColorStop(1, 'rgba(255,170,80,0)'); }
+  c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(0, top, w, bottom - top); c.restore();
+}
+
 /** Run the track's recipe: paint each parallax layer once into a seamlessly repeating tile. */
 function buildLayers(v: SceneView, pal: Pal, recipe: Recipe) {
   const { W, H, horizon: hz, roadTop: rt, roadBot: rb, dpr: u } = v;
@@ -229,6 +239,7 @@ function buildLayers(v: SceneView, pal: Pal, recipe: Recipe) {
       emit: (e) => { if (e.x >= 0 && e.x < w) emit.push(e); },
       text: (t, x, y, bw, bh, col, maxPx, weight = 900) => signText(c, t, x, y, bw, bh, Math.min(3 * u, bh * 0.18), col, maxPx, weight, 'Barlow, system-ui, sans-serif'),
     });
+    grade(c, pal, w, top, bottom);
     if (top < 170 * u) hudScrim(c, v, w, true);
     return { cv, par, top, w, emit };
   };
@@ -327,17 +338,16 @@ export function drawBackdrop(v: SceneView) {
   const b = ensure(v);
   const { ctx } = v;
   const scroll = sceneScroll(v);
-  const OFF2 = (globalThis as any).__off || '';
-  if (!OFF2.includes('sky')) ctx.drawImage(b.sky, 0, 0);
+  ctx.drawImage(b.sky, 0, 0);
   // the ground band under every layer (the canvas is not cleared between frames)
   ctx.fillStyle = b.pal.ground;
   ctx.fillRect(0, v.horizon, v.W, v.roadTop - v.horizon + 1);
-  if (!v.reduced && !OFF2.includes('cloud')) clouds(v, b, scroll);
+  if (!v.reduced) clouds(v, b, scroll);
   const L = liveCtx(v, b, scroll);
   for (const m of b.live) if (m.after < 0 && !v.reduced) m.draw(L);
   for (let i = 0; i < b.layers.length; i++) {
-    if (!OFF2.includes('layer')) blitLayer(ctx, b.layers[i], scroll);
-    if (!OFF2.includes('emit')) emitters(L, b.layers[i]);
+    blitLayer(ctx, b.layers[i], scroll);
+    emitters(L, b.layers[i]);
     if (!v.reduced) for (const m of b.live) if (m.after === i) m.draw(L);
   }
 }
@@ -385,26 +395,26 @@ type PoleKind = 'flood' | 'utility' | 'telegraph' | 'lamp' | 'neon' | 'lantern' 
 
 /** The trackside furniture and how it is lit, per route (falling back on the area look). */
 const SIDE: Record<string, { pole: PoleKind; every: number; post: string; lit?: string; wires?: boolean }> = {
-  scrapyard: { pole: 'flood', every: 34, post: 'hazard', lit: '#ffcf7a' },
-  maple: { pole: 'utility', every: 30, post: '#f2efe6', wires: true },
-  foundry: { pole: 'flood', every: 30, post: 'hazard', lit: '#ff9a4a' },
-  harbor: { pole: 'lantern', every: 28, post: '#2c3a48' },
-  cliffs: { pole: 'utility', every: 32, post: '#f2efe6', wires: true },
-  coast: { pole: 'lantern', every: 30, post: '#f2efe6' },
-  downtown: { pole: 'lamp', every: 24, post: '#cfd2da', lit: '#ffd59a' },
-  bridge: { pole: 'lamp', every: 22, post: '#cfd2da', lit: '#ffb35a' },
-  skyline: { pole: 'neon', every: 24, post: '#38e1ff', lit: '#38e1ff' },
-  dunes: { pole: 'telegraph', every: 36, post: '#f4f1ea', wires: true },
-  canyon: { pole: 'telegraph', every: 34, post: '#f4f1ea', wires: true },
-  mesa: { pole: 'telegraph', every: 38, post: '#f4f1ea', wires: true },
-  airstrip: { pole: 'flood', every: 40, post: 'hazard' },
-  pass: { pole: 'snow', every: 18, post: '#ff6a2a' },
-  summit: { pole: 'snow', every: 20, post: '#ff6a2a' },
-  corniche: { pole: 'lantern', every: 26, post: '#efe6d2' },
-  port: { pole: 'lantern', every: 26, post: '#efe6d2' },
-  grand: { pole: 'lantern', every: 24, post: '#efe6d2', lit: '#ffd59a' },
-  esplanade: { pole: 'lantern', every: 26, post: '#efe6d2' },
-  causeway: { pole: 'lantern', every: 30, post: '#efe6d2', lit: '#ffcfa8' },
+  scrapyard: { pole: 'flood', every: 20, post: 'hazard', lit: '#ffcf7a' },
+  maple: { pole: 'utility', every: 18, post: '#f2efe6', wires: true },
+  foundry: { pole: 'flood', every: 18, post: 'hazard', lit: '#ff9a4a' },
+  harbor: { pole: 'lantern', every: 17, post: '#2c3a48' },
+  cliffs: { pole: 'utility', every: 19, post: '#f2efe6', wires: true },
+  coast: { pole: 'lantern', every: 18, post: '#f2efe6' },
+  downtown: { pole: 'lamp', every: 18, post: '#cfd2da', lit: '#ffd59a' },
+  bridge: { pole: 'lamp', every: 18, post: '#cfd2da', lit: '#ffb35a' },
+  skyline: { pole: 'neon', every: 18, post: '#38e1ff', lit: '#38e1ff' },
+  dunes: { pole: 'telegraph', every: 22, post: '#f4f1ea', wires: true },
+  canyon: { pole: 'telegraph', every: 20, post: '#f4f1ea', wires: true },
+  mesa: { pole: 'telegraph', every: 23, post: '#f4f1ea', wires: true },
+  airstrip: { pole: 'flood', every: 24, post: 'hazard' },
+  pass: { pole: 'snow', every: 14, post: '#ff6a2a' },
+  summit: { pole: 'snow', every: 14, post: '#ff6a2a' },
+  corniche: { pole: 'lantern', every: 16, post: '#efe6d2' },
+  port: { pole: 'lantern', every: 16, post: '#efe6d2' },
+  grand: { pole: 'lantern', every: 14, post: '#efe6d2', lit: '#ffd59a' },
+  esplanade: { pole: 'lantern', every: 16, post: '#efe6d2' },
+  causeway: { pole: 'lantern', every: 18, post: '#efe6d2', lit: '#ffcfa8' },
 };
 const SIDE_LOOK: Record<string, string> = { scrap: 'scrapyard', suburb: 'maple', foundry: 'foundry', coast: 'coast', night: 'downtown', desert: 'canyon', summit: 'summit', riviera: 'corniche', neon: 'skyline' };
 export const sideOf = (trackId: string, look: string) => SIDE[trackId] ?? SIDE[SIDE_LOOK[look] ?? 'maple'] ?? SIDE.maple;
@@ -413,9 +423,11 @@ export const sideOf = (trackId: string, look: string) => SIDE[trackId] ?? SIDE[S
 export function moodOf(pal: Pal): Mood { return pal.moon || pal.stars ? 'night' : pal.sunY >= 0.6 ? 'low' : 'day'; }
 
 interface Side {
-  pole: HTMLCanvasElement; ax: number; ay: number; top: number; every: number;
+  pole: HTMLCanvasElement; foot: HTMLCanvasElement | null; ax: number; ay: number; top: number; every: number;
+  /** The plain shaft between head and foot (sprite rows y0..y1, x relative to the foot), drawn as a fill. */
+  shaft: { x: number; w: number; col: string; hi?: string; y0: number; y1: number; rails?: boolean } | null;
   post: HTMLCanvasElement; postEvery: number;
-  pool: HTMLCanvasElement | null; glare: string | null; sheen: string[]; sheenH: number;
+  pool: string | null; glare: string | null; sheen: string[]; sheenH: number;
   shadowDx: number; shadowA: number; wires: string | null; length: number;
 }
 const sides = new WeakMap<Built, Side>();
@@ -425,27 +437,16 @@ const hexA = (hex: string, a: number) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
-/** A soft radial glow sprite (w × h) of one colour. */
-function glowSprite(w: number, h: number, col: string, a: number) {
-  const cv = canvas(w, h);
-  const c = cv.getContext('2d')!;
-  c.translate(w / 2, h / 2); c.scale(1, h / w);
-  const g = c.createRadialGradient(0, 0, 0, 0, 0, w / 2);
-  g.addColorStop(0, hexA(col, a)); g.addColorStop(0.45, hexA(col, a * 0.45)); g.addColorStop(1, hexA(col, 0));
-  c.fillStyle = g; c.fillRect(-w / 2, -w / 2, w, w);
-  return cv;
-}
-
 function buildSide(v: SceneView, b: Built): Side {
-  const { W, dpr: u, roadTop: rt, roadBot: rb, horizon: hz } = v;
+  const { dpr: u, roadTop: rt, roadBot: rb, horizon: hz } = v;
   const pal = b.pal;
   const mood = moodOf(pal);
   const cfg = sideOf(String(v.trackId), String(v.theme));
   const lit = cfg.lit && mood !== 'day' ? cfg.lit : null;
   // pole height: up past the horizon (scale against the far layers), clear of the HUD at the top
-  const ph = Math.min(150 * u, Math.max(70 * u, rt - 175 * u), (rt - hz) * 1.7);
+  const ph = Math.min(150 * u, Math.max(36 * u, rt - 150 * u), (rt - hz) * 1.7); // tops stay under the progress bar on short phones
   // sprite bounds per kind (a tight sprite keeps each blit small)
-  const reach = { flood: [28, 28], utility: [16, 16], telegraph: [16, 16], lamp: [6, 46], neon: [16, 46], lantern: [20, 20], snow: [4, 16] }[cfg.pole];
+  const reach = { flood: [28, 28], utility: [16, 16], telegraph: [16, 16], lamp: [6, 46], neon: [6, 46], lantern: [20, 20], snow: [4, 16] }[cfg.pole];
   const pw = (reach[0] + reach[1]) * u, padTop = 26 * u;
   const pole = canvas(pw, ph + padTop + 2 * u);
   const c = pole.getContext('2d')!;
@@ -457,6 +458,8 @@ function buildSide(v: SceneView, b: Built): Side {
     g.addColorStop(0, hexA(col, a)); g.addColorStop(1, hexA(col, 0));
     c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
   };
+  // the shaft between the head and the foot is drawn as one flat fill each frame; only the head and foot are blitted
+  let shaft: Side['shaft'] = null;
   switch (cfg.pole) {
     case 'flood': {
       // a slim lattice mast with a bank of floodlights
@@ -469,6 +472,7 @@ function buildSide(v: SceneView, b: Built): Side {
       rect(ax - 13 * u, top, 26 * u, 10 * u, '#2b2f38');
       for (let k = 0; k < 3; k++) rect(ax - 11 * u + k * 8 * u, top + 2 * u, 6 * u, 5 * u, lit ?? '#c9ccd2');
       if (lit) glowAt(ax, top + 5 * u, 26 * u, lit, 0.45);
+      shaft = { x: -1.5 * u, w: 3 * u, col: mc, y0: top + 32 * u, y1: base - 3 * u, rails: true };
       break;
     }
     case 'utility':
@@ -480,6 +484,7 @@ function buildSide(v: SceneView, b: Built): Side {
       if (cfg.pole === 'utility') rect(ax - 10 * u, top + 16 * u, 20 * u, 2.4 * u, wood);
       for (const dx of [-12, -5, 5, 12]) rect(ax + dx * u - 1 * u, top + 3 * u, 2 * u, 3.4 * u, '#d9e2ea');
       if (cfg.pole === 'utility') { rect(ax + 3 * u, top + 24 * u, 7 * u, 10 * u, '#8f969e'); rect(ax + 3 * u, top + 24 * u, 7 * u, 1.4 * u, '#b8bec5'); }
+      shaft = { x: -2.2 * u, w: 4.4 * u, col: wood, hi: mix2(wood, '#ffffff', 0.18), y0: top + 36 * u, y1: base - 2 * u };
       break;
     }
     case 'lamp':
@@ -490,9 +495,10 @@ function buildSide(v: SceneView, b: Built): Side {
       c.strokeStyle = pc; c.lineWidth = 2.4 * u;
       c.beginPath(); c.moveTo(ax, top + 8 * u); c.quadraticCurveTo(ax, top, ax + 12 * u, top); c.lineTo(ax + 22 * u, top); c.stroke();
       const lc = lit ?? '#ffe6a8';
-      if (cfg.pole === 'neon') { rect(ax + 10 * u, top - 1 * u, 16 * u, 3 * u, lc); rect(ax - 1 * u, top + 20 * u, 2 * u, 26 * u, '#ff2fb4'); glowAt(ax, top + 33 * u, 14 * u, '#ff2fb4', 0.35); }
+      if (cfg.pole === 'neon') rect(ax + 10 * u, top - 1 * u, 16 * u, 3 * u, lc);
       else { rect(ax + 12 * u, top + 1 * u, 12 * u, 3.2 * u, lc); }
       glowAt(ax + 18 * u, top + 3 * u, 24 * u, lc, 0.55);
+      shaft = { x: -1.8 * u, w: 3.6 * u, col: pc, hi: cfg.pole === 'neon' ? '#ff2fb4' : undefined, y0: top + 28 * u, y1: base - 11 * u }; // neon: a magenta tube up the pole
       break;
     }
     case 'lantern': {
@@ -506,6 +512,7 @@ function buildSide(v: SceneView, b: Built): Side {
       rect(ax - 2.6 * u, t2 + 1.4 * u, 5.2 * u, 6 * u, lit ?? '#f4ecd0');
       c.fillStyle = pc; c.beginPath(); c.moveTo(ax - 5 * u, t2); c.lineTo(ax + 5 * u, t2); c.lineTo(ax, t2 - 5 * u); c.fill();
       if (lit) glowAt(ax, t2 + 4 * u, 18 * u, lit, 0.5);
+      shaft = { x: -1.6 * u, w: 3.2 * u, col: pc, y0: t2 + 23 * u, y1: base - 13 * u };
       break;
     }
     case 'snow': {
@@ -515,6 +522,16 @@ function buildSide(v: SceneView, b: Built): Side {
       c.fillStyle = '#ff6a2a'; c.beginPath(); c.moveTo(ax + 1.6 * u, t2); c.lineTo(ax + 13 * u, t2 + 4 * u); c.lineTo(ax + 1.6 * u, t2 + 8 * u); c.fill();
       break;
     }
+  }
+  // split the tall sprite: head (down to the shaft) and foot (from the shaft's end); a snow pole stays whole
+  let head = pole, foot: HTMLCanvasElement | null = null;
+  if (shaft) {
+    const sh = shaft as NonNullable<Side['shaft']>;
+    sh.y0 = Math.ceil(sh.y0); sh.y1 = Math.floor(sh.y1);
+    head = canvas(pole.width, sh.y0);
+    head.getContext('2d')!.drawImage(pole, 0, 0);
+    foot = canvas(pole.width, pole.height - sh.y1);
+    foot.getContext('2d')!.drawImage(pole, 0, -sh.y1);
   }
   // the kerb post: a short delineator (hazard stripes, a reflector that glows at night)
   const post = canvas(8 * u, 16 * u);
@@ -526,17 +543,17 @@ function buildSide(v: SceneView, b: Built): Side {
   // the light on the road: far-lane sheen toward the sky's horizon colour, a darker near edge
   const roadH = Math.max(4, rb - rt);
   const sheenA = mood === 'night' ? 0.1 : mood === 'low' ? 0.16 : 0.12;
-  const sheen = [1, 0.55, 0.22].map((f) => hexA(pal.haze ?? pal.sky[2], +(sheenA * f).toFixed(3)));
+  const sheen = [1, 0.45].map((f) => hexA(pal.haze ?? pal.sky[2], +(sheenA * f).toFixed(3)));
   const sheenH = Math.ceil(roadH * 0.075);
   // a low sun glares off the far lanes under it; lamps leave pools of light
-  const glare = mood === 'low' ? hexA(mix2(pal.sun, pal.sky[2], 0.3), 0.09) : null;
-  const pool = lit ? glowSprite(110 * u, roadH * 0.36, lit, mood === 'night' ? 0.2 : 0.12) : null;
+  const glare = mood === 'low' ? hexA(mix2(pal.sun, '#ffd08a', 0.4), 0.16) : null;
+  const pool = lit && mood === 'night' ? hexA(lit, 0.09) : null; // pools only read at night
   // shadows fall away from the sun, longer when it is low
   const sunX = pal.sunX ?? 0.76;
   const shadowDx = mood === 'night' ? 0 : -(sunX - 0.5) * 2 * roadH * (mood === 'low' ? 0.7 : 0.3);
   const T = (TRACKS as Record<string, Track | undefined>)[String(v.trackId)];
   return {
-    pole, ax, ay: base, top: padTop, every: cfg.every, post, postEvery: 9, pool, glare, sheen, sheenH,
+    pole: head, foot, shaft, ax, ay: base, top: padTop, every: cfg.every, post, postEvery: 9, pool, glare, sheen, sheenH,
     shadowDx, shadowA: mood === 'low' ? 0.13 : 0.09, wires: cfg.wires ? (mood === 'night' ? 'rgba(20,20,30,0.7)' : 'rgba(30,26,24,0.55)') : null,
     length: T ? T.segments.reduce((a, s) => a + s.length, 0) : Infinity,
   };
@@ -555,14 +572,14 @@ function drawRoadside(v: SceneView) {
   const { ctx, W, roadTop: rt, roadBot: rb, camX, ppm, dpr: u } = v;
   const roadH = rb - rt;
   const rich = !v.light; // lighter effects (the setting, or the race's own quality drop on a slow phone): poles only
-  // the far-lane sheen in three flat steps (solid fills raster far cheaper than a blended image on slow phones)
+  // the far-lane sheen in two flat steps (solid fills raster far cheaper than a blended image on slow phones)
   if (rich) for (let k = 0; k < s.sheen.length; k++) { ctx.fillStyle = s.sheen[k]; ctx.fillRect(0, rt + k * s.sheenH, W, s.sheenH); }
   if (s.glare && rich) {
-    // a low sun's glare on the far lanes under it: two flat ellipses (cheap to fill, unlike a blended sprite)
+    // a low sun's glare streak on the far lane under it: two thin flat ellipses (cheap to fill, unlike a blended sprite)
     const gx = W * (b.pal.sunX ?? 0.76);
     ctx.fillStyle = s.glare;
-    ctx.beginPath(); ctx.ellipse(gx, rt + roadH * 0.06, W * 0.26, roadH * 0.11, 0, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(gx, rt + roadH * 0.04, W * 0.13, roadH * 0.06, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(gx, rt + roadH * 0.035, W * 0.34, roadH * 0.03, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(gx, rt + roadH * 0.03, W * 0.16, roadH * 0.016, 0, 0, 7); ctx.fill();
   }
   const metres = W / ppm;
   // the surface: resurfaced patches and joints in world metres, so the tarmac itself streams past at speed
@@ -586,14 +603,14 @@ function drawRoadside(v: SceneView) {
   }
   // poles: shadow and light pool on the road, then the pole (they stand on the far kerb)
   const E = s.every;
-  const pad = s.pole.width / ppm + 2;
+  const pad = s.pole.width / ppm + 2; // (the head is as wide as the whole sprite)
   let prevTop: [number, number] | null = null;
   const wireY = s.top + 5 * u - s.ay; // the crossarm, relative to the foot
-  const shade = new Path2D(), wires = new Path2D();
+  const shade = new Path2D(), wires = new Path2D(), pools = new Path2D();
   for (let m = Math.floor((camX - pad) / E) * E; m < camX + metres + pad; m += E) {
     if (Math.abs(m) < 14 || Math.abs(m - s.length) < 16 || m < -40) { prevTop = null; continue; }
     const x = Math.round((m - camX) * ppm);
-    if (s.pool && rich) ctx.drawImage(s.pool, Math.round(x + 18 * u - s.pool.width / 2), Math.round(rt));
+    if (s.pool && rich) { pools.ellipse(x + 16 * u, rt + roadH * 0.07, 46 * u, roadH * 0.1, 0, 0, 7); pools.closePath(); }
     if (s.shadowDx && rich) {
       // a short shadow across the far lanes (the pole stands on the far kerb)
       shade.moveTo(x - 2.5 * u, rt); shade.lineTo(x + 2.5 * u, rt); shade.lineTo(x + 4 * u + s.shadowDx, rt + roadH * 0.38); shade.lineTo(x - 4 * u + s.shadowDx, rt + roadH * 0.38); shade.closePath();
@@ -606,12 +623,21 @@ function drawRoadside(v: SceneView) {
       prevTop = [x, rt + wireY];
     }
   }
+  if (s.pool && rich) { ctx.fillStyle = s.pool; ctx.fill(pools); }
   if (s.shadowDx && rich) { ctx.fillStyle = `rgba(0,0,10,${s.shadowA})`; ctx.fill(shade); }
   if (s.wires) { ctx.strokeStyle = s.wires; ctx.lineWidth = Math.max(1, 0.9 * u); ctx.stroke(wires); }
   for (let m = Math.floor((camX - pad) / E) * E; m < camX + metres + pad; m += E) {
     if (Math.abs(m) < 14 || Math.abs(m - s.length) < 16 || m < -40) continue;
     const x = Math.round((m - camX) * ppm);
-    ctx.drawImage(s.pole, x - s.ax, Math.round(rt - s.ay + 1 * u));
+    const y = Math.round(rt - s.ay + 1 * u);
+    ctx.drawImage(s.pole, x - s.ax, y);
+    const sh = s.shaft;
+    if (sh && s.foot) {
+      ctx.fillStyle = sh.col; ctx.fillRect(x + sh.x, y + sh.y0, sh.w, sh.y1 - sh.y0);
+      if (sh.rails) { ctx.fillRect(x - 4 * u, y + sh.y0, 1 * u, sh.y1 - sh.y0); ctx.fillRect(x + 3 * u, y + sh.y0, 1 * u, sh.y1 - sh.y0); }
+      if (sh.hi) { ctx.fillStyle = sh.hi; ctx.fillRect(x + sh.x, y + sh.y0, 1.2 * u, sh.y1 - sh.y0); }
+      ctx.drawImage(s.foot, x - s.ax, y + sh.y1);
+    }
   }
 }
 
