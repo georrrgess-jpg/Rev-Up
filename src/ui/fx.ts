@@ -22,23 +22,28 @@ export function installTapFx(root: HTMLElement, reduced: () => boolean) {
     wrap.className = 'fx-rip';
     wrap.setAttribute('aria-hidden', 'true');
     const dot = document.createElement('i');
+    dot.className = 'fx-dot';
     dot.style.cssText = `width:${size}px;height:${size}px;left:${x - size / 2}px;top:${y - size / 2}px`;
     wrap.append(dot);
     t.append(wrap);
     let sparks: HTMLElement | null = null;
-    if (t.matches('.btn.primary:not(.off), .nav > button:not(.on)')) {
+    if (t.matches('.btn.primary:not(.off)')) {
       sparks = document.createElement('span');
       sparks.className = 'fx-sparks';
       sparks.setAttribute('aria-hidden', 'true');
       sparks.style.cssText = `left:${x}px;top:${y}px`;
-      const n = t.matches('.btn.primary') ? 6 : 4;
+      const n = 6;
+      const dots: [HTMLElement, number, number][] = [];
       for (let k = 0; k < n; k++) {
         const s = document.createElement('i');
-        s.style.setProperty('--a', `${Math.round((360 / n) * k + Math.random() * 30 - 15)}deg`);
-        s.style.setProperty('--r', `${Math.round(22 + Math.random() * 16)}px`);
+        s.className = 'fx-spark';
+        dots.push([s, Math.round((360 / n) * k + Math.random() * 30 - 15), Math.round(22 + Math.random() * 16)]);
         sparks.append(s);
       }
       t.append(sparks);
+      // explicit transforms (no custom properties in keyframes), so each spark runs on the compositor
+      for (const [s, a, r] of dots) s.animate([{ transform: `rotate(${a}deg) translate3d(0, 0, 0) scale(1)`, opacity: 1 }, { transform: `rotate(${a}deg) translate3d(${r}px, 0, 0) scale(.3)`, opacity: 0 }],
+        { duration: 460, easing: 'cubic-bezier(.15, .7, .3, 1)', fill: 'forwards' });
     }
     setTimeout(() => { wrap.remove(); sparks?.remove(); }, 620);
   }, { passive: true, capture: true });
@@ -75,8 +80,8 @@ const entryAnims = new WeakMap<HTMLElement, Animation[]>();
 export function staggerIn(view: HTMLElement) {
   for (const a of entryAnims.get(view) ?? []) a.cancel();
   if (typeof view.animate !== 'function') return;
-  const els = Array.from(view.querySelectorAll<HTMLElement>(ENTRY)).slice(0, 9);
+  const els = Array.from(view.querySelectorAll<HTMLElement>(ENTRY)).slice(0, 7);
   entryAnims.set(view, els.map((el, i) => el.animate(
     [{ opacity: 0, transform: 'translate3d(0, 12px, 0)' }, { opacity: 1, transform: 'none' }],
-    { duration: 320, delay: Math.min(i, 6) * 36, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' })));
+    { duration: 280, delay: i * 30, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' })));
 }

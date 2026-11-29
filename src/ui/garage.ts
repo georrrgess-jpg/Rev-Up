@@ -62,7 +62,7 @@ export class GarageView implements View {
   private mergeAllBtn: HTMLButtonElement;
   private raceBtn: HTMLButtonElement;
   /** 1.20: the Race button's streaming chevrons and sheen (decoration; kept across re-renders). */
-  private raceFx = h('span', { class: 'race-fx', 'aria-hidden': 'true' }, h('i'));
+  private raceFx = h('span', { class: 'race-fx', 'aria-hidden': 'true' }, h('i', { class: 'rfx' }));
   private raceKey = '';
   private cells: HTMLButtonElement[] = [];
   private trayCells: HTMLButtonElement[] = [];

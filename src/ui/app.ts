@@ -114,10 +114,10 @@ export class App {
     // 1.20: one glowing pill slides under the current tab (its accent follows the screen)
     const nav = h('nav', { class: 'nav' }, h('span', { class: 'nav-pill', 'aria-hidden': 'true' }), this.navBtns.garage, this.navBtns.race, this.navBtns.showroom);
     this.navEl = nav;
-    // 1.20: the ambient night behind every screen: coloured light per screen, the garage wall, a light sweep, motes
+    // 1.20: the ambient night behind every screen: coloured light per screen, the garage wall, drifting motes
     const ambient = h('div', { class: 'ambient', 'aria-hidden': 'true' },
       h('i', { class: 'amb-glow g-garage' }), h('i', { class: 'amb-glow g-race' }), h('i', { class: 'amb-glow g-show' }),
-      h('i', { class: 'amb-wall' }), h('i', { class: 'amb-sweep' }), ...Array.from({ length: 6 }, () => h('i', { class: 'amb-p' })));
+      h('i', { class: 'amb-wall' }), h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }));
 
     this.ambientEl = ambient;
     this.root.append(ambient, top, views, nav);

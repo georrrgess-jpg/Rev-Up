@@ -61,9 +61,51 @@ const stops = (s: Stop[]) => s.map(([o, c, a]) => `<stop offset="${o}" stop-colo
 const lin = (id: string, s: Stop[], x2 = 0.35, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops(s)}</linearGradient>`;
 const rad = (id: string, s: Stop[]) => `<radialGradient id="${id}">${stops(s)}</radialGradient>`;
 
+const toHsl = (c: string) => {
+  const [r, g, b] = hex(c).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+};
+const fromHsl = (h: number, s: number, l: number) => {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map((v) => Math.round(Math.min(1, Math.max(0, v + m)) * 255).toString(16).padStart(2, '0')).join('');
+};
+/** "Colour" blend: the hue and saturation of `tint` with the lightness of `a` (shading kept, colour replaced). */
+function colorize(a: string, tint: string, maxL = 1): string {
+  const [h, s] = toHsl(tint), [, , l] = toHsl(a);
+  return fromHsl(h, Math.min(1, s * 0.85 + 0.1), Math.min(maxL, l));
+}
+/**
+ * Tier identity on the big surfaces: from T2 to T9 the body materials take the tier's colour by a colour blend (the
+ * material's light and shade are kept, so chrome stays chrome and alloy stays alloy, just in copper, blue, yellow,
+ * teal, violet, red or cyan), strongly enough that the tier's hue covers most of the part at 40 px. T1 stays rusty
+ * grey and T5 white chrome; T10 is prism and gold.
+ */
+const TINTED = new Set<Mat>(['iron', 'steel', 'blk', 'alu', 'pal', 'chrome', 'ti']);
+const TINT = [0, 0, 0.82, 0.85, 0.82, 0, 0.85, 0.88, 0.88, 0.82, 0];
+/** The hue the art is shaded in: the tier colour, with T3's blue deepened and T9's cyan cooled so they never meet T6's teal or each other. */
+const artHue = (t: number) => (t === 3 ? '#5e8fe0' : t === 9 ? '#7ae6ff' : METAL[t]);
+const tintOf = (t: number) => TINT[t];
+/** A colour toned toward the tier's hue the same way (flat pipes, spokes, blades). */
+export function tierTone(color: string, t: number): string {
+  const k = tierIdx(t), f = tintOf(k);
+  return f ? mix(color, colorize(color, artHue(k), 0.7), f) : color; // flat parts read as solid colour, not pastel
+}
+
 /** One gradient (or pattern) per material; `t` picks the tier's paint and glow colour. */
 function matDef(m: Mat, id: string, t: number): string {
-  const c = METAL[t], d = METAL_DARK[t];
+  const def = baseDef(m, id, t);
+  const f = tintOf(t);
+  if (!f || !TINTED.has(m)) return def;
+  const c = artHue(t);
+  return def.replace(/stop-color="(#[0-9a-f]{6})"/g, (_, col: string) => `stop-color="${mix(col, colorize(col, c), f)}"`);
+}
+
+function baseDef(m: Mat, id: string, t: number): string {
+  const c = artHue(t), d = METAL_DARK[t];
   switch (m) {
     case 'rust': return lin(id, [[0, '#a7643c'], [0.45, '#7b4227'], [1, '#3d2014']]);
     case 'iron': return lin(id, [[0, '#868c93'], [0.5, '#585e65'], [1, '#2d3135']]);
@@ -73,7 +115,11 @@ function matDef(m: Mat, id: string, t: number): string {
     case 'alu': return lin(id, [[0, '#f1f4f6'], [0.5, '#b9c1c9'], [1, '#7c8590']]);
     case 'pal': return lin(id, [[0, '#ffffff'], [0.34, '#d7dfe6'], [0.6, '#8d99a5'], [0.8, '#e2e8ee'], [1, '#a5b0bb']]);
     case 'chrome': return lin(id, [[0, '#ffffff'], [0.28, '#d9e3eb'], [0.47, '#6a7885'], [0.53, '#252e37'], [0.68, '#a2b3c3'], [1, '#f3f7fa']], 0, 1);
-    case 'carbon': return `<pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#15181c"/><path d="M0 4L4 0M-1 1L1 -1M3 5L5 3" stroke="#353b45" stroke-width="1.3"/></pattern>`;
+    case 'carbon': { // a coloured weave under clearcoat (T2–T9 take the tier's colour, T10 a violet-black)
+      const base = t >= 10 ? '#1a1524' : tintOf(t) ? mix('#15181c', d, 0.55) : '#15181c';
+      const weave = t >= 10 ? '#4a3a66' : tintOf(t) ? mix('#353b45', c, 0.7) : '#353b45';
+      return `<pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="${base}"/><path d="M0 4L4 0M-1 1L1 -1M3 5L5 3" stroke="${weave}" stroke-width="1.3"/></pattern>`;
+    }
     case 'sheen': return lin(id, [[0, '#ffffff', 0.42], [0.45, '#ffffff', 0], [1, '#ffffff', 0.1]], 0, 1);
     case 'ti': return lin(id, [[0, '#ece2b4'], [0.22, '#d3a65c'], [0.46, '#9168c6'], [0.7, '#4d86d9'], [1, '#b2cadb']], 1, 0.45);
     case 'gold': return lin(id, [[0, '#fff6cf'], [0.3, GOLD], [0.66, '#d69e22'], [1, '#7d520a']]);
@@ -95,7 +141,7 @@ class Ink {
   readonly band: number; readonly c: string; readonly d: string; readonly hi: string;
   private used = new Map<string, string>();
   constructor(readonly uid: string, readonly t: number, readonly acc: string, readonly flat: boolean) {
-    this.band = bandOf(t); this.c = METAL[t]; this.d = METAL_DARK[t]; this.hi = mix(this.c, '#ffffff', 0.55);
+    this.band = bandOf(t); this.c = artHue(t); this.d = METAL_DARK[t]; this.hi = mix(this.c, '#ffffff', 0.55);
   }
   u(m: Mat): string {
     if (this.flat) return m === 'paint' ? this.c : FLAT[m];
@@ -103,6 +149,8 @@ class Ink {
     if (!this.used.has(id)) this.used.set(id, matDef(m, id, this.t));
     return `url(#${id})`;
   }
+  /** A flat colour toned toward the tier's hue (pipes, spokes, blades). */
+  tone(color: string): string { return this.flat ? color : tierTone(color, this.t); }
   raw(id: string, def: string) { if (!this.used.has(this.uid + id)) this.used.set(this.uid + id, def); return `url(#${this.uid}${id})`; }
   defs() { return this.used.size ? `<defs>${[...this.used.values()].join('')}</defs>` : ''; }
 }
@@ -194,21 +242,21 @@ function engine(k: Ink): string {
   const o: string[] = [];
   switch (t) {
     case 1: { // a rusty single-cylinder lump: finned barrel on a crankcase, one plug, a crude carb
-      o.push(R(17, 39, 30, 16, 6, u('rust'), 2.2)); // crankcase
+      o.push(R(17, 39, 30, 16, 6, u('iron'), 2.2)); // crankcase
       o.push(C(47.5, 47, 4.2, u('iron'), 1.6), C(47.5, 47, 1.4, '#2a140b', 0));
-      o.push(R(24, 19, 16, 22, 2, u('rust'), 2));
-      for (let i = 0; i < 6; i++) o.push(R(20.5, 20 + i * 3.4, 23, 2, 1, u('rust'), 1.1));
-      o.push(R(26, 14.5, 12, 5, 1.5, u('iron'), 1.6), R(30.8, 9, 2.4, 5.5, 0.8, '#d9d3c6', 1.1), R(30.3, 7.5, 3.4, 2.4, 1, '#5a3a2a', 1));
+      o.push(R(24, 19, 16, 22, 2, u('iron'), 2));
+      for (let i = 0; i < 6; i++) o.push(R(20.5, 20 + i * 3.4, 23, 2, 1, u('iron'), 1.1));
+      o.push(R(26, 14.5, 12, 5, 1.5, u('rust'), 1.6), R(30.8, 9, 2.4, 5.5, 0.8, '#d9d3c6', 1.1), R(30.3, 7.5, 3.4, 2.4, 1, '#5a3a2a', 1));
       o.push(pipe('M24 30H16', 2.4, '#5c4a3c'), C(13.5, 30, 3.6, u('iron'), 1.5));
       o.push(rustSpots([[21, 47, 2.4], [38, 44, 1.8], [29, 51, 1.6], [35, 25, 1.4]]));
       o.push(L('M42 52l2 3', '#2a140b', 1.2, 0.8)); // a crack
       break;
     }
-    case 2: { // cast-iron inline-4: plain painted rocker cover, one carb under a pancake filter
+    case 2: { // copper-painted inline-4: a plain iron rocker cover, one carb under a pancake filter
       o.push(R(7, 32, 8, 8, 2, u('iron'), 1.6)); // log exhaust stub
-      o.push(inline(14, 50, u('iron'), u('steel'), 0.18));
+      o.push(inline(14, 50, u('paint'), u('iron'), 0.22));
       o.push(C(53, 42, 4.6, u('iron'), 1.6), C(53, 42, 1.6, k.hi, 0));
-      o.push(R(17, 19, 30, 7, 3, u('paint'), 1.8), bolts([[20, 22.5], [44, 22.5]]));
+      o.push(R(17, 19, 30, 7, 3, u('iron'), 1.8), bolts([[20, 22.5], [44, 22.5]]));
       o.push(R(29.5, 11.5, 5, 8, 1, u('iron'), 1.4), E(32, 11, 10.5, 3.8, u('iron'), 1.8), E(32, 9.8, 8, 2.3, u('paint'), 1.2));
       break;
     }
@@ -230,13 +278,13 @@ function engine(k: Ink): string {
       o.push(C(56, 41, 5.4, u('alu'), 1.6), C(56, 41, 2, '#20252b', 0));
       o.push(P('M14 26V21.5Q14 17 19 17H29Q32 17 32 20Q32 17 35 17H45Q50 17 50 21.5V26Z', u('paint'), 2));
       o.push(bolts([[18, 22], [28, 22], [36, 22], [46, 22]], '#fff6cf'));
-      for (const x of [19, 27, 35, 43]) o.push(tube(`M${x} 13V18`, 3, '#c9d1d8', '#fff', 0.5));
+      for (const x of [19, 27, 35, 43]) o.push(tube(`M${x} 13V18`, 3, k.tone('#c9d1d8'), '#fff', 0.5));
       o.push(R(13, 6, 35, 8.5, 4.2, u('alu'), 2), L('M16 8.5h27', '#fff', 1.3, 0.6));
-      o.push(pipe('M48 10H52', 3.6, '#b9c1c9'), C(55, 10, 5, u('paint'), 1.8), C(55, 10, 2.4, OL, 0));
+      o.push(pipe('M48 10H52', 3.6, k.tone('#b9c1c9')), C(55, 10, 5, u('paint'), 1.8), C(55, 10, 2.4, OL, 0));
       break;
     }
     case 5: { // polished-alloy twin-cam with chrome cam covers, chrome velocity stacks and chrome headers
-      o.push(headers(11, -1, 32, '#e4ebf1', 2));
+      o.push(headers(11, -1, 32, k.tone('#e4ebf1'), 2));
       o.push(inline(11, 53, u('pal'), u('alu'), 0.6));
       o.push(C(56, 41, 5.6, u('chrome'), 1.6), C(56, 41, 2, '#20252b', 0));
       for (const x of [13, 33]) o.push(R(x, 17.5, 18, 9, 4, u('chrome'), 2), bolts([[x + 3, 22], [x + 15, 22]], '#2b333b'));
@@ -244,7 +292,7 @@ function engine(k: Ink): string {
       break;
     }
     case 6: { // V8: chrome rocker covers, a chrome air cleaner on a four-barrel carb, teal plug leads, chrome headers
-      o.push(headers(9, -1, 38, '#e4ebf1', 1.9), headers(55, 1, 38, '#e4ebf1', 1.9));
+      o.push(headers(9, -1, 38, k.tone('#e4ebf1'), 1.9), headers(55, 1, 38, k.tone('#e4ebf1'), 1.9));
       o.push(vblock(k, 8, 56, u('alu')));
       o.push(vCovers(8, 56, u('chrome'), ''));
       o.push(L('M14 27q-3 4-2 9M21 27q-2 4-2 7M50 27q3 4 2 9M43 27q2 4 2 7', k.c, 1.5));
@@ -254,10 +302,10 @@ function engine(k: Ink): string {
       break;
     }
     case 7: { // carbon-plenum V8: violet anodised covers, chrome runners, braided feeds, chrome headers
-      o.push(headers(8, -1, 38, '#e4ebf1', 2), headers(56, 1, 38, '#e4ebf1', 2));
+      o.push(headers(8, -1, 38, k.tone('#e4ebf1'), 2), headers(56, 1, 38, k.tone('#e4ebf1'), 2));
       o.push(vblock(k, 7, 57, u('pal')));
       o.push(vCovers(7, 57, u('paint'), k.d));
-      for (const x of [27.5, 32, 36.5]) o.push(tube(`M${x} 14V25`, 2.6, '#dfe6ec', '#fff', 0.6));
+      for (const x of [27.5, 32, 36.5]) o.push(tube(`M${x} 14V25`, 2.6, k.tone('#dfe6ec'), '#fff', 0.6));
       o.push(braid('M14 11C6 12 5 16 9 19', k.c), braid('M50 11C58 12 59 16 55 19', k.c));
       o.push(carbonRect(k, 13, 4, 38, 12, 6));
       o.push(L('M16 13.2h32', k.c, 2), L('M18 6.8h22', '#fff', 1.2, 0.45));
@@ -268,7 +316,7 @@ function engine(k: Ink): string {
       o.push(headers(7, -1, 38, k.u('ti'), 2.2), headers(57, 1, 38, k.u('ti'), 2.2));
       o.push(vblock(k, 6, 58, u('pal')));
       o.push(vCovers(6, 58, u('paint'), k.d));
-      for (const x of [26.5, 30.2, 33.8, 37.5]) o.push(tube(`M${x} 15V25`, 2.4, '#b9c1c9', '#fff', 0.5));
+      for (const x of [26.5, 30.2, 33.8, 37.5]) o.push(tube(`M${x} 15V25`, 2.4, k.tone('#b9c1c9'), '#fff', 0.5));
       o.push(carbonRect(k, 11, 6, 42, 11, 5.5));
       o.push(P('M25 7L28 1H36L39 7Z', k.u('carbon'), 1.7), P('M25 7L28 1H36L39 7Z', k.u('sheen'), 0), R(28.5, 1.8, 7, 2, 1, '#0b0d10', 0));
       o.push(L('M14 14.2h36', k.c, 2.2), L('M14.5 8.6h9M40.5 8.6h9', '#fff', 1.2, 0.45));
@@ -278,7 +326,7 @@ function engine(k: Ink): string {
     case 9: { // V12: gold cam covers, a carbon plenum with a lit intake slot and gold trumpets, titanium headers
       o.push(headers(6, -1, 38, k.u('ti'), 2.3), headers(58, 1, 38, k.u('ti'), 2.3));
       o.push(vblock(k, 5, 59, u('pal')));
-      o.push(vCovers(5, 59, u('gold'), '#8a5a0c'));
+      o.push(vCovers(5, 59, u('paint'), k.d));
       for (const x of [26, 29.3, 32.6, 36, 39.3].map((v) => v - 0.6)) o.push(tube(`M${x} 15V25`, 2.2, GOLD, '#fff', 0.55));
       o.push(carbonRect(k, 9, 3.5, 46, 13, 6.5));
       o.push(R(14, 7.5, 36, 5, 2.5, '#06161c', 1.2), R(13, 6, 38, 8, 4, CYAN, 0).replace('/>', ' opacity=".3"/>'), R(16, 8.8, 32, 2.4, 1.2, CYAN, 0));
@@ -289,7 +337,7 @@ function engine(k: Ink): string {
     }
     default: { // T10: hybrid V12 in carbon and gold — a prism core in the plenum, an e-motor with an HV lead, a crown
       o.push(headers(6, -1, 38, k.u('ti'), 2.3), headers(58, 1, 38, k.u('ti'), 2.3));
-      o.push(vblock(k, 5, 59, u('pal')), L('M9 46.5h46', GOLD, 1.8));
+      o.push(vblock(k, 5, 59, k.u('prism')), P('M5 37L10 31H54L59 37V50H5Z', k.u('sheen'), 0), L('M9 46.5h46', GOLD, 1.8));
       o.push(vCovers(5, 59, u('gold'), '#8a5a0c'));
       for (const x of [26, 29.3, 32.6, 36, 39.3].map((v) => v - 0.6)) o.push(tube(`M${x} 17V25`, 2.2, GOLD, '#fff', 0.55));
       o.push(carbonRect(k, 9, 6.5, 46, 12, 6));
@@ -336,10 +384,12 @@ function tires(k: Ink): string {
   else if (t <= 6) o.push(ring(cx, cy, RR - 2.2, '#35312d', 2.4, ' stroke-dasharray="2 1.5"'));
   // sidewall highlight from the top-left light (a gloss on slicks)
   o.push(`<path d="M${f1(cx - RR + 4)} ${cy - 9}A${RR - 3} ${RR - 3} 0 0 1 ${f1(cx - 6)} ${cy - RR + 4}" stroke="${t >= 7 ? '#8d8780' : '#6a635b'}" stroke-width="${t >= 7 ? 2.6 : 2.2}" fill="none" stroke-linecap="round"/>`);
+  // a sidewall stripe in the tier's colour (T2–T9; prism at T10): tiers read by colour even on the rubber
+  if (t >= 2) o.push(ring(cx, cy, RR - 1.7, t >= 10 ? k.u('prism') : k.tone('#f0f0f0'), t <= 4 ? 2.8 : 2.2));
   if (t >= 5) o.push(lettering(cx, cy, (RR + rim) / 2 + 0.6, t <= 6 ? '#ece6dc' : t === 7 ? k.c : t === 8 ? k.c : t === 9 ? CYAN : k.u('prism'), Math.min(2.6, (RR - rim) * 0.36)));
   // big brakes behind the spokes from T6: a disc and a calliper in the tier's colour
   if (t >= 6) {
-    o.push(C(cx, cy, rim - 1.2, t >= 8 ? '#5d5852' : '#8a9199', 1));
+    o.push(C(cx, cy, rim - 1.2, k.tone(t >= 8 ? '#5d5852' : '#8a9199'), 1));
     if (t >= 7) o.push(ring(cx, cy, rim - 4, '#2a2d31', 1.4, ' stroke-dasharray="1.3 2"'));
     if (t >= 8) o.push(ring(cx, cy, rim - 2.2, '#b49a5e', 0.9));
     const a0 = -1, a1 = -0.12, rr = rim - 3;
@@ -348,39 +398,39 @@ function tires(k: Ink): string {
   const hub = (r: number, fill: string) => C(cx, cy, r, fill, 1.6);
   switch (t) {
     case 1: // a rusty, dented steel wheel with four slots
-      o.push(C(cx, cy, rim, u('rust'), 2), ring(cx, cy, rim - 2.6, '#3d2014', 1.4));
+      o.push(C(cx, cy, rim, u('iron'), 2), ring(cx, cy, rim - 2.6, u('rust'), 1.8));
       for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; o.push(C(cx + Math.cos(a) * 6.2, cy + Math.sin(a) * 6.2, 1.8, OL, 0)); }
       o.push(hub(3.2, u('iron')), rustSpots([[cx - 5, cy - 6, 1.6], [cx + 6, cy + 3, 1.3], [cx - 2, cy + 7, 1.1]]));
       break;
-    case 2: // painted steel wheel, a small alloy hubcap and five lugs
-      o.push(C(cx, cy, rim, u('iron'), 2), ring(cx, cy, rim - 3, '#2d3135', 1.5));
+    case 2: // painted steel wheel (copper), a small alloy hubcap and five lugs
+      o.push(C(cx, cy, rim, u('paint'), 2), ring(cx, cy, rim - 3, k.d, 1.5));
       o.push(hub(6.4, u('alu')));
       for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2; o.push(C(cx + Math.cos(a) * 3.9, cy + Math.sin(a) * 3.9, 1.1, OL, 0)); }
       o.push(L(`M${f1(cx - 4)} ${cy - 2.5}a5 5 0 0 1 3.5-2.8`, '#fff', 1.3, 0.75));
       break;
     case 3: // painted five-spoke
-      o.push(C(cx, cy, rim, '#1a1d22', 2), ring(cx, cy, rim - 1.4, u('paint'), 2.6));
+      o.push(C(cx, cy, rim, mix(k.c, '#000000', 0.35), 2), ring(cx, cy, rim - 1.4, u('paint'), 2.6));
       o.push(spokes(5, cx, cy, 3, rim - 1.5, 3.6, k.c, -Math.PI / 2));
       o.push(hub(3.8, u('alu')));
       break;
     case 4: // brushed-alloy ten-spoke with a gold centre cap
-      o.push(C(cx, cy, rim, '#1a1d22', 2), ring(cx, cy, rim - 1.4, u('alu'), 2.6));
-      o.push(spokes(10, cx, cy, 3, rim - 1.5, 1.9, '#c3cad1'));
+      o.push(C(cx, cy, rim, mix(k.c, '#000000', 0.55), 2), ring(cx, cy, rim - 1.4, u('alu'), 2.6));
+      o.push(spokes(10, cx, cy, 3, rim - 1.5, 1.9, k.tone('#c3cad1')));
       o.push(hub(4.2, u('paint')), C(cx - 1, cy - 1, 1.2, '#fff6cf', 0));
       break;
     case 5: // polished deep dish: a thick chrome lip, six polished spokes
-      o.push(C(cx, cy, rim, '#15181c', 2), ring(cx, cy, rim - 2.2, OL, 5.6), ring(cx, cy, rim - 2.2, u('chrome'), 4));
-      o.push(spokes(6, cx, cy, 3, rim - 5, 2.8, '#dfe6ec', Math.PI / 6));
+      o.push(C(cx, cy, rim, '#3a3f45', 2), ring(cx, cy, rim - 2.2, OL, 5.6), ring(cx, cy, rim - 2.2, u('chrome'), 4));
+      o.push(spokes(6, cx, cy, 3, rim - 5, 2.8, k.tone('#dfe6ec'), Math.PI / 6));
       o.push(hub(4.4, u('chrome')));
       break;
     case 6: // chrome cross-laced mesh over a teal big brake
       o.push(ring(cx, cy, rim, OL, 4.6), ring(cx, cy, rim, u('chrome'), 2.8));
-      o.push(spokes(10, cx, cy, 4, rim - 1.2, 1.2, '#e6edf3', 0, 0.42), spokes(10, cx, cy, 4, rim - 1.2, 1.2, '#e6edf3', 0, -0.42));
+      o.push(spokes(10, cx, cy, 4, rim - 1.2, 1.2, k.tone('#e6edf3'), 0, 0.42), spokes(10, cx, cy, 4, rim - 1.2, 1.2, k.tone('#e6edf3'), 0, -0.42));
       o.push(hub(4.6, u('chrome')), C(cx, cy, 1.8, k.c, 0));
       break;
     case 7: // forged gunmetal Y-spokes, violet pinstripe, drilled disc, centre-lock nut
-      o.push(ring(cx, cy, rim, OL, 4.6), ring(cx, cy, rim, '#4b535d', 2.8), ring(cx, cy, rim + 0.2, k.c, 0.9));
-      o.push(spokes(6, cx, cy, 4, rim - 1, 2.2, '#7d8792', 0, 0.16), spokes(6, cx, cy, 4, rim - 1, 2.2, '#7d8792', 0, -0.16));
+      o.push(ring(cx, cy, rim, OL, 4.6), ring(cx, cy, rim, k.tone('#4b535d'), 2.8), ring(cx, cy, rim + 0.2, k.c, 0.9));
+      o.push(spokes(6, cx, cy, 4, rim - 1, 2.2, k.tone('#7d8792'), 0, 0.16), spokes(6, cx, cy, 4, rim - 1, 2.2, k.tone('#7d8792'), 0, -0.16));
       o.push(hub(5.2, u('paint')), `<path d="M${f1(cx)} ${f1(cy - 2.8)}l2.4 1.4v2.8l-2.4 1.4l-2.4-1.4v-2.8z" fill="#20252b"/>`);
       break;
     case 8: // a carbon barrel with heat-tinted titanium spokes over carbon-ceramic brakes
@@ -388,13 +438,13 @@ function tires(k: Ink): string {
       o.push(spokes(10, cx, cy, 4, rim - 1, 1.6, u('ti'), 0, 0.25));
       o.push(hub(5, u('carbon')), C(cx, cy, 2.2, k.c, 0));
       break;
-    case 9: // forged gold centre-lock: twin spokes in gold, a titanium nut with a lit core
-      o.push(ring(cx, cy, rim, OL, 5), ring(cx, cy, rim, u('gold'), 3.2));
-      o.push(spokes(7, cx, cy, 4.5, rim - 1, 1.7, u('gold'), 0, 0.14), spokes(7, cx, cy, 4.5, rim - 1, 1.7, u('gold'), 0, -0.14));
-      o.push(hub(5.4, u('ti')), glowDot(cx, cy, 2, CYAN));
+    case 9: // forged centre-lock in cyan-anodised chrome with gold lips, a gold nut with a lit core
+      o.push(C(cx, cy, rim, mix(k.c, '#000000', 0.6), 0), ring(cx, cy, rim, OL, 5), ring(cx, cy, rim, u('chrome'), 3.2), ring(cx, cy, rim + 1.4, GOLD, 0.9));
+      o.push(spokes(7, cx, cy, 4.5, rim - 1, 1.9, u('paint'), 0, 0.14), spokes(7, cx, cy, 4.5, rim - 1, 1.9, u('paint'), 0, -0.14));
+      o.push(hub(5.4, u('gold')), glowDot(cx, cy, 2, CYAN));
       break;
     default: { // T10: a carbon aero disc with gold turbine blades, a prism ring, a gold centre-lock and a crown
-      o.push(C(cx, cy, rim + 0.5, u('carbon'), 2), C(cx, cy, rim + 0.5, u('sheen'), 0), ring(cx, cy, rim - 0.8, u('prism'), 1.8));
+      o.push(C(cx, cy, rim + 0.5, u('prism'), 2), C(cx, cy, rim + 0.5, u('carbon'), 0).replace('/>', ' opacity=".45"/>'), C(cx, cy, rim + 0.5, u('sheen'), 0), ring(cx, cy, rim - 0.8, u('prism'), 1.8));
       let p = '';
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI * 2 / 8;
@@ -455,55 +505,55 @@ function turbo(k: Ink): string {
   const dark = '#1d2126';
   switch (t) {
     case 1: // a small rusty snail, no visible blades
-      o.push(R(23, 46, 13, 9, 2, u('rust'), 1.6));
-      o.push(scroll(30, 37, 11, { house: u('rust'), cover: u('rust'), inlet: '#140c08', blades: 0, blade: '', turbine: u('iron') }));
+      o.push(R(23, 46, 13, 9, 2, u('iron'), 1.6));
+      o.push(scroll(30, 37, 11, { house: u('iron'), cover: u('rust'), inlet: '#140c08', blades: 0, blade: '', turbine: u('iron') }));
       o.push(rustSpots([[24, 31, 1.6], [37, 43, 1.3], [33, 28, 1]]));
       break;
     case 2: // cast iron, a copper oil feed
       o.push(R(21, 48, 15, 9, 2, u('iron'), 1.6));
       o.push(pipe('M29 22C29 14 42 12 44 20', 2, k.c));
-      o.push(scroll(29, 36, 13, { house: u('iron'), cover: u('iron'), inlet: dark, blades: 0, blade: '', turbine: u('iron') }));
+      o.push(scroll(29, 36, 13, { house: u('paint'), cover: u('iron'), inlet: dark, blades: 0, blade: '', turbine: u('iron') }));
       break;
     case 3: // a blue painted compressor cover with visible blades
       o.push(R(20, 49, 16, 8, 2, u('steel'), 1.6));
       o.push(pipe('M28 20C28 12 42 11 44 19', 2, '#c0763e'));
-      o.push(scroll(28, 36, 14.5, { house: u('steel'), cover: u('paint'), inlet: dark, blades: 6, blade: '#c9d1d8', turbine: u('iron') }));
+      o.push(scroll(28, 36, 14.5, { house: u('steel'), cover: u('paint'), inlet: dark, blades: 6, blade: k.tone('#c9d1d8'), turbine: u('iron') }));
       break;
     case 4: // brushed alloy with a gold inlet ring and a charge pipe out over the top
-      o.push(tube('M47 22H53V34', 4, '#c3cad1'), R(49.5, 33, 7, 5, 1.5, u('paint'), 1.4));
-      o.push(scroll(27, 37, 15.5, { house: u('alu'), cover: u('alu'), inlet: dark, blades: 7, blade: '#d7dee4', turbine: u('iron'), ring: u('paint') }));
+      o.push(tube('M47 22H53V34', 4, k.tone('#c3cad1')), R(49.5, 33, 7, 5, 1.5, u('paint'), 1.4));
+      o.push(scroll(27, 37, 15.5, { house: u('alu'), cover: u('alu'), inlet: dark, blades: 7, blade: k.tone('#d7dee4'), turbine: u('iron'), ring: u('paint') }));
       break;
     case 5: // polished housing, chrome bell-mouth, blow-off valve and wastegate can
-      o.push(C(10, 53, 6.5, u('pal'), 1.8), pipe('M14 48L19 43', 2, '#8d99a5'));
-      o.push(scroll(29, 35, 16.5, { house: u('pal'), cover: u('chrome'), inlet: dark, blades: 8, blade: '#e3e9ee', turbine: u('steel'), ring: u('chrome') }));
+      o.push(C(10, 53, 6.5, u('pal'), 1.8), pipe('M14 48L19 43', 2, k.tone('#8d99a5')));
+      o.push(scroll(29, 35, 16.5, { house: u('pal'), cover: u('chrome'), inlet: dark, blades: 8, blade: k.tone('#e3e9ee'), turbine: u('steel'), ring: u('chrome') }));
       o.push(R(38, 5, 9, 8, 2.5, u('chrome'), 1.6), R(40, 2.5, 5, 3, 1, u('pal'), 1.2));
       break;
     case 6: // chrome compressor on a heat-tinted titanium turbine housing, teal couplers
-      o.push(scroll(29, 34, 17.5, { house: u('chrome'), cover: u('chrome'), inlet: dark, blades: 9, blade: '#e3e9ee', turbine: u('ti'), ring: u('paint') }));
+      o.push(scroll(29, 34, 17.5, { house: u('chrome'), cover: u('chrome'), inlet: dark, blades: 9, blade: k.tone('#e3e9ee'), turbine: u('ti'), ring: u('paint') }));
       o.push(R(52, 10, 5, 9, 2, u('paint'), 1.4));
       o.push(balls(29, 34, 4.5));
       break;
     case 7: { // twin chrome turbos in carbon heat shields, violet couplers
-      const s: Scroll = { house: u('chrome'), cover: u('pal'), inlet: dark, blades: 7, blade: '#e3e9ee', turbine: u('ti'), ring: u('paint') };
+      const s: Scroll = { house: u('chrome'), cover: u('pal'), inlet: dark, blades: 7, blade: k.tone('#e3e9ee'), turbine: u('ti'), ring: u('paint') };
       o.push(scroll(19, 44, 12.5, s), shield(19, 44, 12.4, u('carbon'), 3.4), scroll(37, 23, 12.5, s), shield(37, 23, 12.4, u('carbon'), 3.4));
       break;
     }
     case 8: { // twin titanium turbos, a carbon intercooler with crimson end tanks, braided lines
       o.push(carbonRect(k, 46, 33, 16, 26, 2.5, 2), L('M49 38h10M49 43h10M49 48h10M49 53h10', k.c, 1.2));
       o.push(braid('M50 18C58 18 58 26 55 33', k.c), braid('M32 38C40 40 42 44 46 46', k.c));
-      const s: Scroll = { house: u('ti'), cover: u('pal'), inlet: dark, blades: 8, blade: '#e3e9ee', turbine: u('steel'), ring: u('paint') };
+      const s: Scroll = { house: u('ti'), cover: u('pal'), inlet: dark, blades: 8, blade: k.tone('#e3e9ee'), turbine: u('steel'), ring: u('paint') };
       o.push(scroll(19, 44, 12.5, s), scroll(37, 23, 12.5, s));
       break;
     }
     case 9: { // twin ceramic-ball turbos with titanium heat shields on gold foil, lit inlets
-      const s: Scroll = { house: u('pal'), cover: u('chrome'), inlet: '#06161c', blades: 8, blade: CYAN, turbine: u('gold'), ring: u('gold') };
+      const s: Scroll = { house: u('paint'), cover: u('chrome'), inlet: '#06161c', blades: 8, blade: CYAN, turbine: u('gold'), ring: u('gold') };
       o.push(scroll(19, 45, 13, s), shield(19, 45, 13, u('ti'), 3.8), scroll(38, 23, 13, s), shield(38, 23, 13, u('ti'), 3.8));
       o.push(balls(19, 45, 3.6), balls(38, 23, 3.6), glowDot(19, 45, 1.2, CYAN), glowDot(38, 23, 1.2, CYAN));
       break;
     }
     default: { // T10: twin electric-assist turbos in gold with prism inlets, titanium shields, an HV lead and a crown
       o.push(R(1, 26, 12, 24, 4.5, '#1c2128', 1.8), L('M7 30v16', u('prism'), 2.4), pipe('M7 26C7 15 15 11 22 13', 2.3, HV));
-      const s: Scroll = { house: u('gold'), cover: u('carbon'), inlet: u('prism'), blades: 8, blade: OL, turbine: u('ti'), ring: u('gold') };
+      const s: Scroll = { house: u('prism'), cover: u('gold'), inlet: u('prism'), blades: 8, blade: OL, turbine: u('ti'), ring: u('gold') };
       o.push(scroll(21, 46, 13, s), shield(21, 46, 13, u('ti'), 3.8), scroll(39, 27, 13, s), shield(39, 27, 13, u('ti'), 3.8));
       o.push(balls(21, 46, 3.6), balls(39, 27, 3.6));
       o.push(crown(k, 32, 0));
@@ -515,7 +565,7 @@ function turbo(k: Ink): string {
 // ---------------------------------------------------------------- expansion families (not in drops yet)
 
 /** Body material per tier for the simpler expansion families. */
-const LADDER: Mat[] = ['iron', 'rust', 'iron', 'paint', 'alu', 'pal', 'chrome', 'carbon', 'ti', 'gold', 'gold'];
+const LADDER: Mat[] = ['iron', 'iron', 'paint', 'paint', 'alu', 'pal', 'chrome', 'pal', 'ti', 'chrome', 'prism'];
 
 function gear(cx: number, cy: number, r: number, teeth: number, fill: string, hub: string) {
   let p = '';

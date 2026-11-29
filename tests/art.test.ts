@@ -250,6 +250,19 @@ describe('part art', () => {
     }
   });
 
+  it('keeps each tier\'s colour on the big surfaces (T2–T9 except white T5)', () => {
+    const hue = (c: string) => { const n = parseInt(c.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d < 0.08) return -1;
+      const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return h * 60; };
+    const target: Record<number, number> = { 2: 25, 3: 218, 4: 43, 6: 163, 7: 272, 8: 352, 9: 193 };
+    for (const f of ['engine', 'tires', 'turbo'] as Family[]) for (const [t, th] of Object.entries(target)) {
+      const svg = svgOf(partArtUrl(f, Number(t), 'std'));
+      const stops = [...svg.matchAll(/stop-color="(#[0-9a-f]{6})"/g)].map((m) => hue(m[1])).filter((h) => h >= 0);
+      const near = stops.filter((h) => Math.min(Math.abs(h - th), 360 - Math.abs(h - th)) < 30).length;
+      expect(near / stops.length, `${f} T${t}`).toBeGreaterThan(0.5);
+    }
+  });
+
   it('marks quality by shape and finish, not colour alone', () => {
     for (const f of FAMS) {
       const std = svgOf(partArtUrl(f, 5, 'std')), pol = svgOf(partArtUrl(f, 5, 'polished')), mint = svgOf(partArtUrl(f, 5, 'mint'));
