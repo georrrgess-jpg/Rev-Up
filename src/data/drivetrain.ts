@@ -96,6 +96,10 @@ export const DRIVETRAINS: Record<CarId, Drivetrain> = {
   // (bogs if you short-shift), a quick sequential box. Top speed is deliberately the lowest of the late cars.
   kestrelr: { gears: [0.33, 0.47, 0.6, 0.73, 0.87, 1.28], idle: 1200, redline: 10500, band: [0.86, 0.975], windowS: 0.45, shiftS: 0.016, autoS: 0.32, lowPull: 0.7, gaugeMph: 220, topScale: 1.1, accelScale: 0.95, pullExp: 2.3 },
   // ---- end 1.10 Redline
+  // 1.17 placeholders (the new-cars pass tunes them)
+  scamp: { gears: [0.38, 0.55, 0.71, 0.86, 1.3], idle: 1100, redline: 8200, band: [0.82, 0.96], shiftS: 0.03, gaugeMph: 130, topScale: 0.85, accelScale: 1.15 },
+  vandal: { gears: [0.33, 0.52, 0.72, 0.9, 1.3], idle: 800, redline: 6600, band: [0.62, 0.92], shiftS: 0.04, lowPull: 0.95, gaugeMph: 180, topScale: 1.05, accelScale: 1.1, pullExp: 2.0 },
+  stiletto: { gears: [0.36, 0.5, 0.62, 0.73, 0.84, 0.94, 1.3], idle: 1100, redline: 9400, band: [0.86, 0.97], windowS: 0.42, shiftS: 0.02, gaugeMph: 260, topScale: 1.45, accelScale: 0.9, pullExp: 2.4 },
   // ---- 1.16 Night Shift (content): the Wisp S, a featherweight with a screaming little four: six short, close gears,
   // a 9,800 rpm redline and a high, narrow band; light enough that grip, not power, decides its corners (~130 mph flat
   // out). The Monsoon GT-T, a wide turbo six: a low redline, the widest band of its tier and strong pull below it

@@ -16,6 +16,8 @@ export type CarId =
   | 'kestrelr'
   // 1.16 Night Shift: a featherweight technical racer and a wide turbo coupe for fast routes (content owns the details)
   | 'wisp' | 'monsoon'
+  // 1.17 Car Mastery: a lightweight rally hatch (early), a muscular street coupe (mid), a long-tailed supercar (late)
+  | 'scamp' | 'vandal' | 'stiletto'
   // Legacy placeholder id (never enabled; kept so old data still type-checks):
   | 'hyper';
 
@@ -472,6 +474,25 @@ export const CARS: CarClass[] = [
     base: { top: 50, accel: 7.0, grip: 1.12 }, unlock: { rep: 7200, family: 'turbo', tier: 8, event: 'wk-desert', after: 'rally' }, earnedBy: 'weekend', enabled: true,
     paint: '#2a3b5c', trim: '#f2b134', blurb: 'A wide, long-hooded turbo coupe with box flares, a big intercooler grin and a fat single exit.',
     offlineRate: 14, rev: { base: 75, peak: 300 }, handling: 'A wide turbo coupe: huge pull from mid-revs and the fastest car of its tier down a long straight (the Harbor Bridge, the Causeway); heavy and slow through hairpins.',
+  },
+  // ---- 1.17 Car Mastery placeholders (enabled:false until the new-cars pass places them: stats, unlock, district, prices are theirs)
+  {
+    id: 'scamp', name: 'Rally hatch', model: 'Scamp R', district: 'suburbs', cap: 4,
+    base: { top: 34, accel: 5.0, grip: 1.05 }, unlock: null, enabled: false,
+    paint: '#f2f0e6', trim: '#d6402b', blurb: 'A tiny, stubby rally hatch on mud flaps and spotlights: short gears, a light tail and a buzzing four that begs for quick shifts.',
+    offlineRate: 6, rev: { base: 120, peak: 380 }, handling: 'A light rally hatch with short gears: rewards quick, clean shifts and darts through bends.',
+  },
+  {
+    id: 'vandal', name: 'Street coupe', model: 'Vandal SS', district: 'downtown', cap: 6,
+    base: { top: 42, accel: 6.4, grip: 1.0 }, unlock: null, enabled: false,
+    paint: '#1d1d22', trim: '#e8b23a', blurb: 'A broad-shouldered street coupe with a shaker scoop and fat rear tyres. It squats, it shoves, it leaves a cloud.',
+    offlineRate: 10, rev: { base: 65, peak: 260 }, handling: 'A big-torque street coupe: the most forceful launch of its tier; heavy in tight bends.',
+  },
+  {
+    id: 'stiletto', name: 'Long-tail supercar', model: 'Stiletto LT', district: 'riviera', cap: 9,
+    base: { top: 55, accel: 7.4, grip: 1.45 }, unlock: null, enabled: false,
+    paint: '#e7e9ee', trim: '#7a3cf0', blurb: 'A low, needle-nosed long-tail supercar with a narrow canopy and a tail that runs on forever. Built for precision at speed.',
+    offlineRate: 17, rev: { base: 100, peak: 360 }, handling: 'A long-tailed supercar with tall, close-ratio gears: rewards precise shifts at high speed.',
   },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];
