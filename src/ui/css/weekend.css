@@ -41,3 +41,6 @@
 .wk-list-row small { color: var(--muted); overflow-wrap: anywhere; }
 .wk-list-row.locked { opacity: 0.7; }
 .wk-list-reward { font-size: var(--fs-xs); color: var(--gold); overflow-wrap: anywhere; }
+
+/* integration: the Race tab keeps one amber primary (the pick); the weekend action is an outlined amber button */
+.wk-card .wk-go { border-color: var(--amber); color: var(--amber2); font-weight: var(--w-heavy); }

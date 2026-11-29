@@ -130,11 +130,12 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
   // a second use of the reward, when there is one the primary button does not already cover
   const second = s.pendingReveal ? null : uses.find((u) => u.label !== next?.label) ?? null;
   const lead = uses.find((u) => u.label === next?.label) ?? uses[0];
-  const useBlock = !s.pendingReveal && (uses.length || wk) ? h('div', { class: 'use-now', 'aria-label': 'Use your reward' },
+  // a Weekend line shows even when a car reveal is waiting (the weekend that earned it should say it was won)
+  const useBlock = wk || (!s.pendingReveal && uses.length) ? h('div', { class: 'use-now', 'aria-label': 'Use your reward' },
     wk ? h('p', { class: 'wk-line' }, h('b', {}, 'Race Weekend · '), wk.text) : null,
-    lead ? h('p', { class: 'use-line' }, lead.line) : null,
+    lead && !s.pendingReveal ? h('p', { class: 'use-line' }, lead.line) : null,
     // (the first-run card hides the main next step: there the reward's own button shows here instead)
-    lead && next?.label === lead.label ? h('button', { class: 'btn sm use-alt use-lead', onclick: () => { close(); lead.run(); } }, h('span', { class: 'stack' }, lead.label, lead.sub ? h('small', {}, lead.sub) : null)) : null,
+    lead && !s.pendingReveal && next?.label === lead.label ? h('button', { class: 'btn sm use-alt use-lead', onclick: () => { close(); lead.run(); } }, h('span', { class: 'stack' }, lead.label, lead.sub ? h('small', {}, lead.sub) : null)) : null,
     second ? h('button', { class: 'btn sm use-alt', onclick: () => { close(); second.run(); } }, h('span', { class: 'stack' }, second.label, second.sub ? h('small', {}, second.sub) : null)) : null) : null;
   // the race screen's own coach line already says what to try: no second copy of it
   // (1.10: the race's own "why" row — splits, exit speeds and one suggestion — counts too: notices never stack)

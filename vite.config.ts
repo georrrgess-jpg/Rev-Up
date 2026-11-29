@@ -77,5 +77,6 @@ export default defineConfig(({ command }) => ({
   },
   server: { host: true },
   preview: { host: true },
-  test: { include: ['tests/**/*.test.ts'] },
+  // a few sim sweeps loop every car × event (~6 s): a 15 s budget keeps them from timing out on a busy machine
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 15000 },
 }));

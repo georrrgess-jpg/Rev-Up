@@ -1,3 +1,5 @@
+// Probe (PROBE=1): grid search over the Race Weekend setups (Downforce / Low drag trade-offs) on corner and speed courses
+// with the car a player brings there; this is how WEEKEND_SETUPS in src/data/weekend.ts was chosen.
 import { describe, it } from 'vitest';
 import { RaceSim } from '../src/core/race';
 import { CarId, carById, eventById } from '../src/data/tables';

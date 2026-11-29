@@ -94,7 +94,7 @@ export const roadColors = (theme: string) => { const p = palOf(theme); return { 
 // ---------------------------------------------------------------- tiles
 
 export interface Layer { cv: HTMLCanvasElement; par: number; top: number; w: number; emit: Emit[] }
-interface Built { key: string; pal: Pal; sky: HTMLCanvasElement; cloud: HTMLCanvasElement; layers: Layer[]; fore: Layer | null; recipe: Recipe; live: { after: number; draw: (L: LiveCtx) => void }[] }
+interface Built { key: string; pal: Pal; sky: HTMLCanvasElement; cloud: HTMLCanvasElement; clouds: HTMLCanvasElement[]; layers: Layer[]; fore: Layer | null; recipe: Recipe; live: { after: number; draw: (L: LiveCtx) => void }[] }
 let built: Built | null = null;
 
 function canvas(w: number, h: number) {
@@ -252,7 +252,7 @@ function ensure(v: SceneView): Built {
   const pal: Pal = { ...palOf(v.theme), ...(recipe.pal ?? {}) };
   const sky = buildSky(v, pal);
   const { layers, fore, live } = buildLayers(v, pal, recipe);
-  built = { key, pal, sky, cloud: cloudSprite(pal, v.dpr), layers, fore, recipe, live };
+  built = { key, pal, sky, cloud: cloudSprite(pal, v.dpr), clouds: [], layers, fore, recipe, live };
   return built;
 }
 
@@ -290,8 +290,15 @@ function clouds(v: SceneView, b: Built, scroll: number) {
     const span = W * 1.6;
     const x = drift(k * span / n - scroll * 0.02 - t * 8 * u, span) - W * 0.3;
     const y = hz * (0.2 + 0.13 * (k % 3));
-    const f = (0.8 + hash(k) * 0.6) / CLOUD_S;
-    ctx.drawImage(sp, x - sp.width * f / 2, y - sp.height * f * (20 / 30), sp.width * f, sp.height * f);
+    // each cloud is pre-scaled once and blitted at whole pixels (a scaled blit every frame cost ~0.6 ms per cloud
+    // on a 4× slowed phone)
+    let cv = b.clouds[k];
+    if (!cv) {
+      const f = (0.8 + hash(k) * 0.6) / CLOUD_S;
+      cv = b.clouds[k] = canvas(sp.width * f, sp.height * f);
+      cv.getContext('2d')!.drawImage(sp, 0, 0, cv.width, cv.height);
+    }
+    ctx.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y - cv.height * (20 / 30)));
   }
 }
 
@@ -320,16 +327,17 @@ export function drawBackdrop(v: SceneView) {
   const b = ensure(v);
   const { ctx } = v;
   const scroll = sceneScroll(v);
-  ctx.drawImage(b.sky, 0, 0);
+  const OFF2 = (globalThis as any).__off || '';
+  if (!OFF2.includes('sky')) ctx.drawImage(b.sky, 0, 0);
   // the ground band under every layer (the canvas is not cleared between frames)
   ctx.fillStyle = b.pal.ground;
   ctx.fillRect(0, v.horizon, v.W, v.roadTop - v.horizon + 1);
-  if (!v.reduced) clouds(v, b, scroll);
+  if (!v.reduced && !OFF2.includes('cloud')) clouds(v, b, scroll);
   const L = liveCtx(v, b, scroll);
   for (const m of b.live) if (m.after < 0 && !v.reduced) m.draw(L);
   for (let i = 0; i < b.layers.length; i++) {
-    blitLayer(ctx, b.layers[i], scroll);
-    emitters(L, b.layers[i]);
+    if (!OFF2.includes('layer')) blitLayer(ctx, b.layers[i], scroll);
+    if (!OFF2.includes('emit')) emitters(L, b.layers[i]);
     if (!v.reduced) for (const m of b.live) if (m.after === i) m.draw(L);
   }
 }
@@ -407,7 +415,7 @@ export function moodOf(pal: Pal): Mood { return pal.moon || pal.stars ? 'night' 
 interface Side {
   pole: HTMLCanvasElement; ax: number; ay: number; top: number; every: number;
   post: HTMLCanvasElement; postEvery: number;
-  pool: HTMLCanvasElement | null; glare: HTMLCanvasElement | null; bands: HTMLCanvasElement;
+  pool: HTMLCanvasElement | null; glare: string | null; sheen: string[]; sheenH: number;
   shadowDx: number; shadowA: number; wires: string | null; length: number;
 }
 const sides = new WeakMap<Built, Side>();
@@ -517,22 +525,18 @@ function buildSide(v: SceneView, b: Built): Side {
   if (mood === 'night') { pc2.fillStyle = 'rgba(255,179,71,0.35)'; pc2.fillRect(0, 2 * u, 8 * u, 6 * u); }
   // the light on the road: far-lane sheen toward the sky's horizon colour, a darker near edge
   const roadH = Math.max(4, rb - rt);
-  const bandH = Math.ceil(roadH * 0.3);
-  const bands = canvas(W, bandH);
-  const bc = bands.getContext('2d')!;
-  const sheen = mood === 'night' ? 0.12 : mood === 'low' ? 0.2 : 0.14;
-  const g = bc.createLinearGradient(0, 0, 0, bandH);
-  g.addColorStop(0, hexA(pal.haze ?? pal.sky[2], sheen)); g.addColorStop(1, hexA(pal.haze ?? pal.sky[2], 0));
-  bc.fillStyle = g; bc.fillRect(0, 0, W, bandH);
+  const sheenA = mood === 'night' ? 0.1 : mood === 'low' ? 0.16 : 0.12;
+  const sheen = [1, 0.55, 0.22].map((f) => hexA(pal.haze ?? pal.sky[2], +(sheenA * f).toFixed(3)));
+  const sheenH = Math.ceil(roadH * 0.075);
   // a low sun glares off the far lanes under it; lamps leave pools of light
-  const glare = mood === 'low' ? glowSprite(W * 0.5, roadH * 0.36, mix2(pal.sun, pal.sky[2], 0.3), 0.22) : null;
+  const glare = mood === 'low' ? hexA(mix2(pal.sun, pal.sky[2], 0.3), 0.09) : null;
   const pool = lit ? glowSprite(110 * u, roadH * 0.36, lit, mood === 'night' ? 0.2 : 0.12) : null;
   // shadows fall away from the sun, longer when it is low
   const sunX = pal.sunX ?? 0.76;
   const shadowDx = mood === 'night' ? 0 : -(sunX - 0.5) * 2 * roadH * (mood === 'low' ? 0.7 : 0.3);
   const T = (TRACKS as Record<string, Track | undefined>)[String(v.trackId)];
   return {
-    pole, ax, ay: base, top: padTop, every: cfg.every, post, postEvery: 9, pool, glare, bands,
+    pole, ax, ay: base, top: padTop, every: cfg.every, post, postEvery: 9, pool, glare, sheen, sheenH,
     shadowDx, shadowA: mood === 'low' ? 0.13 : 0.09, wires: cfg.wires ? (mood === 'night' ? 'rgba(20,20,30,0.7)' : 'rgba(30,26,24,0.55)') : null,
     length: T ? T.segments.reduce((a, s) => a + s.length, 0) : Infinity,
   };
@@ -550,17 +554,25 @@ function drawRoadside(v: SceneView) {
   if (!s) { s = buildSide(v, b); sides.set(b, s); }
   const { ctx, W, roadTop: rt, roadBot: rb, camX, ppm, dpr: u } = v;
   const roadH = rb - rt;
-  const OFF = (globalThis as any).__off || '';
-  if (!OFF.includes('bands')) ctx.drawImage(s.bands, 0, rt);
-  if (s.glare && !v.light && !OFF.includes('glare')) ctx.drawImage(s.glare, Math.round(W * (b.pal.sunX ?? 0.76) - s.glare.width / 2), Math.round(rt - s.glare.height * 0.25));
+  const rich = !v.light; // lighter effects (the setting, or the race's own quality drop on a slow phone): poles only
+  // the far-lane sheen in three flat steps (solid fills raster far cheaper than a blended image on slow phones)
+  if (rich) for (let k = 0; k < s.sheen.length; k++) { ctx.fillStyle = s.sheen[k]; ctx.fillRect(0, rt + k * s.sheenH, W, s.sheenH); }
+  if (s.glare && rich) {
+    // a low sun's glare on the far lanes under it: two flat ellipses (cheap to fill, unlike a blended sprite)
+    const gx = W * (b.pal.sunX ?? 0.76);
+    ctx.fillStyle = s.glare;
+    ctx.beginPath(); ctx.ellipse(gx, rt + roadH * 0.06, W * 0.26, roadH * 0.11, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(gx, rt + roadH * 0.04, W * 0.13, roadH * 0.06, 0, 0, 7); ctx.fill();
+  }
   const metres = W / ppm;
   // the surface: resurfaced patches and joints in world metres, so the tarmac itself streams past at speed
   const SE = 5, laneH = roadH / 4;
   for (let m = Math.floor(camX / SE) * SE; m < camX + metres + SE; m += SE) {
     const r = hash(m * 0.37 + 11);
-    if (r < 0.55 || OFF.includes('surf')) continue;
+    if (r < 0.55) continue;
     const x0 = (m - camX) * ppm;
     if (r > 0.86) { ctx.fillStyle = 'rgba(0,0,0,0.13)'; ctx.fillRect(x0, rt, Math.max(1, 1.3 * u), roadH); continue; }
+    if (!rich) continue;
     const lane = Math.floor(hash(m * 1.7 + 3) * 4), len = (1 + hash(m * 2.9) * 2.2) * ppm;
     ctx.fillStyle = r > 0.62 ? 'rgba(0,0,0,0.075)' : 'rgba(255,255,255,0.035)';
     ctx.fillRect(x0, rt + lane * laneH + laneH * (0.2 + hash(m * 4.1) * 0.3), len, laneH * 0.32);
@@ -577,29 +589,29 @@ function drawRoadside(v: SceneView) {
   const pad = s.pole.width / ppm + 2;
   let prevTop: [number, number] | null = null;
   const wireY = s.top + 5 * u - s.ay; // the crossarm, relative to the foot
-  if (s.wires) { ctx.strokeStyle = s.wires; ctx.lineWidth = Math.max(1, 0.9 * u); ctx.beginPath(); }
+  const shade = new Path2D(), wires = new Path2D();
   for (let m = Math.floor((camX - pad) / E) * E; m < camX + metres + pad; m += E) {
     if (Math.abs(m) < 14 || Math.abs(m - s.length) < 16 || m < -40) { prevTop = null; continue; }
     const x = Math.round((m - camX) * ppm);
-    if (s.pool && !v.light && !OFF.includes('pool')) ctx.drawImage(s.pool, Math.round(x + 18 * u - s.pool.width / 2), Math.round(rt));
-    if (s.shadowDx) {
-      // a short, soft shadow across the far lanes (the pole stands on the far kerb)
-      ctx.fillStyle = `rgba(0,0,10,${s.shadowA})`;
-      ctx.beginPath(); ctx.moveTo(x - 2.5 * u, rt); ctx.lineTo(x + 2.5 * u, rt); ctx.lineTo(x + 4 * u + s.shadowDx, rt + roadH * 0.38); ctx.lineTo(x - 4 * u + s.shadowDx, rt + roadH * 0.38); ctx.fill();
+    if (s.pool && rich) ctx.drawImage(s.pool, Math.round(x + 18 * u - s.pool.width / 2), Math.round(rt));
+    if (s.shadowDx && rich) {
+      // a short shadow across the far lanes (the pole stands on the far kerb)
+      shade.moveTo(x - 2.5 * u, rt); shade.lineTo(x + 2.5 * u, rt); shade.lineTo(x + 4 * u + s.shadowDx, rt + roadH * 0.38); shade.lineTo(x - 4 * u + s.shadowDx, rt + roadH * 0.38); shade.closePath();
     }
     if (s.wires) {
       for (const dx of [-12, 12]) {
         const x2 = x + dx * u, y2 = rt + wireY;
-        if (prevTop) { const x1 = prevTop[0] + dx * u; ctx.moveTo(x1, prevTop[1]); ctx.quadraticCurveTo((x1 + x2) / 2, y2 + 14 * u, x2, y2); }
+        if (prevTop) { const x1 = prevTop[0] + dx * u; wires.moveTo(x1, prevTop[1]); wires.quadraticCurveTo((x1 + x2) / 2, y2 + 14 * u, x2, y2); }
       }
       prevTop = [x, rt + wireY];
     }
   }
-  if (s.wires) ctx.stroke();
+  if (s.shadowDx && rich) { ctx.fillStyle = `rgba(0,0,10,${s.shadowA})`; ctx.fill(shade); }
+  if (s.wires) { ctx.strokeStyle = s.wires; ctx.lineWidth = Math.max(1, 0.9 * u); ctx.stroke(wires); }
   for (let m = Math.floor((camX - pad) / E) * E; m < camX + metres + pad; m += E) {
     if (Math.abs(m) < 14 || Math.abs(m - s.length) < 16 || m < -40) continue;
     const x = Math.round((m - camX) * ppm);
-    if (!OFF.includes('pole')) ctx.drawImage(s.pole, x - s.ax, Math.round(rt - s.ay + 1 * u));
+    ctx.drawImage(s.pole, x - s.ax, Math.round(rt - s.ay + 1 * u));
   }
 }
 

@@ -64,10 +64,13 @@ function table(app: App, w: WeekendDef, full = false): HTMLElement {
 
 /** Seconds on the next round for the active car with each setup (clean shifts, Perfect boosts: the same yardstick
  *  for all three), measured with the race sim itself. */
+let timesCache: { key: string; out: Record<SetupId, number> } | null = null;
 function setupTimes(app: App, roundId: string): Record<SetupId, number> {
   const s = app.game.state;
   const car = s.activeCar;
   const lo = computeLoadout(s, car).stats;
+  const key = JSON.stringify([roundId, car, lo]);
+  if (timesCache?.key === key) return timesCache.out; // three short sims; picking a setup redraws without re-running them
   const out = {} as Record<SetupId, number>;
   for (const id of SETUP_ORDER) {
     const g = WEEKEND_SETUPS[id];
@@ -79,6 +82,7 @@ function setupTimes(app: App, roundId: string): Record<SetupId, number> {
     }
     out[id] = sim.player.finishTime ?? 99;
   }
+  timesCache = { key, out };
   return out;
 }
 
@@ -103,8 +107,8 @@ export function weekendCard(app: App): HTMLElement | null {
       h('b', {}, rd.name), h('small', {}, ` · ${TRACKS[rd.track].course}`),
       h('div', { class: 'wk-setup-line' }, `Setup: `, h('b', {}, setup.label), setup.id === rd.setup ? ' (suits this round)' : ` · ${WEEKEND_SETUPS[rd.setup].label} suits this round`)) : null,
     h('div', { class: 'wk-btns' },
-      next ? h('button', { class: 'btn primary wk-go', onclick: () => race(app, w.id) }, icon('flag'), n < w.rounds.length ? (n === 0 ? 'Start round 1' : `Race round ${n + 1}`) : 'Retry last round')
-        : h('button', { class: 'btn primary wk-go', onclick: () => { app.game.restartWeekend(w.id); openWeekend(app, w.id); } }, 'Run it again'),
+      next ? h('button', { class: 'btn wk-go', onclick: () => race(app, w.id) }, icon('flag'), n < w.rounds.length ? (n === 0 ? 'Start round 1' : `Race round ${n + 1}`) : 'Retry last round')
+        : h('button', { class: 'btn wk-go', onclick: () => { app.game.restartWeekend(w.id); openWeekend(app, w.id); } }, 'Run it again'),
       h('button', { class: 'btn wk-more', onclick: () => openWeekend(app, w.id) }, 'Setup & standings')),
     others ? h('button', { class: 'linkish wk-others', onclick: () => openWeekendList(app) }, `${others} more weekend${others > 1 ? 's' : ''} open`) : null);
 }
