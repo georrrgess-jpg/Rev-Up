@@ -300,11 +300,11 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
     ],
   },
   stiletto: {
-    lesson: 'Seven close gears up top: the race is won by clean shifts at high speed.',
+    lesson: 'Five tall, close gears: the race is won by clean shifts at high speed.',
     sig: { name: 'Needle', paint: '#b8c4cf', glow: '#7c5cff', caliper: '#7c5cff' },
     steps: [
       S('precision', 'Precision', 'Make 12 clean shifts in the Stiletto', { k: 'cleanShifts' }, 12, G1),
-      S('high-wire', 'High Wire', '2 clean shifts into 5th–7th above 150 mph in one race', { k: 'highShifts', gear: 5, mph: 150 }, 2, PIECE, 'fast'),
+      S('high-wire', 'High Wire', '2 clean shifts into 4th and 5th above 150 mph in one race', { k: 'highShifts', gear: 4, mph: 150 }, 2, PIECE, 'fast'),
       S('long-tail', 'Long Tail', 'Podium 32 times on long-straight courses (Quick Races count)', { k: 'podiums' }, 32, G2, 'fast', VARIED),
       S('point', 'The Point', 'Win with every shift clean', { k: 'allClean', win: true }, 1, FINAL),
     ],

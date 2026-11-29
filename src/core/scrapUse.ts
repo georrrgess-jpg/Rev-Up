@@ -8,7 +8,7 @@
 //   2. else, the best polish for the car you drive (a fitted standard part: +15% on its stat, the same as a lucky merge);
 //   3. else what the scrap is saving toward (the next order's cost and how much more it needs).
 // Pure: reads the same price rules the actions charge (scrapOrderCost, polishCost).
-import { ACTIVE_FAMILIES, FAMILIES, Family, carById, polishCost, scrapOrderCost } from '../data/tables';
+import { ACTIVE_FAMILIES, FAMILIES, Family, polishCost, scrapOrderCost } from '../data/tables';
 import { computeLoadout, loadoutWith } from './loadout';
 import { allParts, craftedTier, orderMaxTier } from './board';
 import { goalStatus } from './progression';
@@ -31,15 +31,14 @@ export function scrapUse(s: GameState): ScrapUse {
       const name = `T${t} ${FAMILIES[g.family].name}`;
       const use: ScrapUse = {
         kind: 'order', family: g.family, tier: t, cost, afford: s.scrap >= cost, short: Math.max(0, cost - s.scrap),
-        text: `Order a ${name} toward the ${g.car.model}`,
-        why: `Two ${name}s merge into the T${t + 1}${t + 1 === g.tier ? ` the ${g.car.model} needs` : ''}. ${cost.toLocaleString('en-US')} scrap.`,
+        text: `Order a ${name}`,
+        why: `Toward the ${g.car.model}: two ${name}s merge into the T${t + 1}${t + 1 === g.tier ? ' it needs' : ''}. ${cost.toLocaleString('en-US')} scrap.`,
       };
       if (use.afford) return use;
       save = use;
     }
   }
   // the best polish for the car you drive: the fitted standard part whose polish adds the most to its stat
-  const car = carById(s.activeCar);
   let best: { id: number; f: Family; t: number; gain: number } | null = null;
   const before = computeLoadout(s, s.activeCar).stats;
   for (const f of ACTIVE_FAMILIES) {
@@ -54,7 +53,7 @@ export function scrapUse(s: GameState): ScrapUse {
     const cost = polishCost(best.t);
     return {
       kind: 'polish', partId: best.id, family: best.f, tier: best.t, cost, afford: true, short: 0,
-      text: `Polish the ${car.model}'s T${best.t} ${FAMILIES[best.f].name}`,
+      text: `Polish your T${best.t} ${FAMILIES[best.f].name}`,
       why: `+${Math.max(1, Math.round(best.gain * 100))}% ${FAMILIES[best.f].statLabel.toLowerCase()} on the car you drive. ${cost.toLocaleString('en-US')} scrap.`,
     };
   }
