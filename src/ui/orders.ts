@@ -20,7 +20,7 @@ export function ordersBody(app: App, rebuild: () => void): HTMLElement[] {
       const f = FAMILIES[o.family];
       const used = o.picks.length
         ? h('ul', { class: 'wo-uses', 'aria-label': 'Parts this order uses' }, ...o.picks.map((x) => h('li', {}, `T${x.part.t} ${f.name}${q(x.part)}`, h('small', {}, ` · ${WHERE[x.where]}`))))
-        : h('p', { class: 'wo-need' }, `You have ${o.have} of ${o.need} spare T${o.tier} ${f.plural}. Merge or collect more, or store spares in Parts Storage.`);
+        : h('p', { class: 'wo-need' }, `You have ${o.have} of ${o.need} spare T${o.tier} ${f.plural}. Spares on the bench, the rack and in Parts Storage all count.`);
       return h('div', { class: `wo-order${o.ready ? ' ready' : ''}`, 'data-order': o.id, style: `--fam:${f.color}` },
         h('div', { class: 'wo-head' }, h('b', {}, o.title), h('span', { class: 'wo-have num' }, `${Math.min(o.have, o.need)}/${o.need}`)),
         h('small', { class: 'wo-label' }, o.ready ? 'Uses exactly these:' : 'Needs:'),

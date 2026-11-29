@@ -462,7 +462,7 @@ export const CARS: CarClass[] = [
     id: 'wisp', name: 'Featherweight', model: 'Wisp S', district: 'downtown', cap: 7,
     base: { top: 39, accel: 6.2, grip: 1.5 }, unlock: { rep: 4200, family: 'tires', tier: 7, event: 'wk-night', after: 'super' }, earnedBy: 'weekend', enabled: true,
     paint: '#e8e4d8', trim: '#1f8a5b', blurb: 'A tiny open-wheel-arched featherweight: a bubble canopy, a short tail and almost nothing to slow it down in a bend.',
-    offlineRate: 12, rev: { base: 120, peak: 400 }, handling: 'The lightest car in the game: carries speed through technical courses; short of power on long straights.',
+    offlineRate: 12, rev: { base: 120, peak: 400 }, handling: 'A featherweight: far quicker than a Lumen RS or a Kestrel through tight corners; the lowest top speed of its tier (~130 mph), so long straights are not its place.',
   },
   // The Monsoon GT-T: a side car beside the Strata GTR (opens with the Corvo Rally). Earned by winning the Desert Weekend
   // (with 7,200 Rep and a crafted T8 Turbo). At T8 it is the fastest car of its tier on the Harbor Bridge and the Causeway
@@ -471,7 +471,7 @@ export const CARS: CarClass[] = [
     id: 'monsoon', name: 'Turbo coupe', model: 'Monsoon GT-T', district: 'desert', cap: 8,
     base: { top: 50, accel: 7.0, grip: 1.12 }, unlock: { rep: 7200, family: 'turbo', tier: 8, event: 'wk-desert', after: 'rally' }, earnedBy: 'weekend', enabled: true,
     paint: '#2a3b5c', trim: '#f2b134', blurb: 'A wide, long-hooded turbo coupe with box flares, a big intercooler grin and a fat single exit.',
-    offlineRate: 14, rev: { base: 75, peak: 300 }, handling: 'A wide turbo coupe: huge pull from mid-revs and the best top end of its tier on fast routes; heavy in the tight stuff.',
+    offlineRate: 14, rev: { base: 75, peak: 300 }, handling: 'A wide turbo coupe: huge pull from mid-revs and the fastest car of its tier down a long straight (the Harbor Bridge, the Causeway); heavy and slow through hairpins.',
   },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];

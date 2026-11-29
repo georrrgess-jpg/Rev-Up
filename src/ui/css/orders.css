@@ -16,7 +16,7 @@
 .wo-starred { color: var(--gold); }
 .wo-rewards { display: grid; gap: 6px; margin-top: 4px; }
 .btn.wo-reward { justify-content: flex-start; text-align: left; min-height: 48px; width: 100%; }
-.wo-reward .stack { display: flex; flex-direction: column; min-width: 0; }
+.btn.wo-reward .stack { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; }
 .wo-reward small { font-weight: var(--w-body); color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .wo-swatch { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.4); }
 .wo-link { width: 100%; min-height: 44px; margin-top: 6px; justify-content: center; }

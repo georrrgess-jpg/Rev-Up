@@ -184,6 +184,8 @@ export class RevealOverlay {
     // a variant (e.g. the Kestrel 1600 R) is compared with the car it is built from, not the car listed before it
     const prev = c.variantOf ? carById(c.variantOf) : i > 0 ? ENABLED_CARS[i - 1] : null;
     if (this.replay || !prev) return `${c.name} · equips parts up to T${c.cap}`;
+    // 1.16 a Race Weekend side car: what it is for, not a top-speed race with the car listed before it
+    if (c.earnedBy === 'weekend') return `Fits T${c.cap} parts · ${c.handling ?? c.blurb}`;
     const s = this.app.game.state;
     const fittedN = Object.keys(s.installed[this.car] ?? {}).length;
     const room = mph(fullTop(this.car)) - mph(fullTop(prev.id));
