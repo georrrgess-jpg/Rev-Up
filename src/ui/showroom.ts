@@ -8,13 +8,17 @@ import { computeLoadout } from '../core/loadout';
 import * as P from '../core/progression';
 import { STYLE_ITEMS, StyleItem, BLUEPRINT_FINISHES, CarId, DISTRICTS, ENABLED_CARS, EVENTS, SIGNATURE_FINISHES, carById, finishStripe } from '../data/tables';
 import * as RR from '../core/rivalRuns'; // 1.10 Redline Series: the earned car's card
-import { FACTORY_LOOKS, LIVERIES, PLATFORM_CARS, drawCar, fitCanvas } from '../render/car';
+import { FACTORY_LOOKS, LIVERIES, PLATFORM_CARS, drawCar, drawCarGlow, fitCanvas } from '../render/car';
+import { kitColour } from '../data/kit'; // 1.15 Sound & Style
+import { openCustomize } from './customize'; // 1.15 Sound & Style
 import { mph } from '../core/units';
 import { openFitParts } from './fit';
 import type { App, View } from './app';
 import { h } from './dom';
 import { icon } from './icons';
 import { drivetrainFor } from '../data/drivetrain';
+import { reducedMotion } from './app';
+import { ArtCache, blit, onIdle, sizeCanvas, watchBox } from './artCache'; // 1.15 smoothness
 
 /** How hard the car punishes a poor shift (the bog after a late or missed one), in one word. */
 function gearboxChip(id: CarId): HTMLElement {
@@ -40,6 +44,10 @@ const STAGES: Record<string, { wall: [string, string, string, string]; light: st
   sovereign: { wall: ['#0a0805', '#2e2416', '#17120b', '#060503'], light: '#ffeccb58', floor: 'rgba(201,162,74,0.2)' },
   // 1.10 Redline: a pit-lane night with a red redline glow under the Kestrel 1600 R
   kestrelr: { wall: ['#0d0707', '#3a1214', '#1c090a', '#070303'], light: '#ffd6d650', floor: 'rgba(224,32,46,0.2)' },
+  // 1.15 Sound & Style: the three Circuit supercars get their own rooms too
+  ardent: { wall: ['#0e0703', '#3c1d0c', '#1f0f06', '#080402'], light: '#ffd9b850', floor: 'rgba(242,106,27,0.2)' },
+  meridian: { wall: ['#040814', '#132a52', '#0a162c', '#03060d'], light: '#dbe8ff55', floor: 'rgba(47,111,224,0.2)' },
+  tempest: { wall: ['#02070a', '#0d2c36', '#06161c', '#010406'], light: '#bff8ff55', floor: 'rgba(94,242,255,0.2)' },
 };
 /** Factory look; the new cars use their art palette until the tables give them their own. */
 /** 1.10: how each rival / series paint is earned (shown on its locked swatch; tap previews it on the car). */
@@ -59,8 +67,9 @@ const carBitmaps = new WeakMap<HTMLCanvasElement, { key: string; cv: HTMLCanvasE
  * Draw a car in its stage. `turn` (0..1) is the platform turn for the supercars: 0 = angled away, 1 = hero side
  * view. The supercars stand on a round platform under a spotlight; the rest on a low plinth.
  */
-function studio(canvas: HTMLCanvasElement, id: CarId, paint: string | undefined, lit = 0, covered = false, locked = false, style?: CarStyle, turn = 1) {
-  const { w, h: height } = fitCanvas(canvas, 1.5);
+function studio(canvas: HTMLCanvasElement, id: CarId, paint: string | undefined, lit = 0, covered = false, locked = false, style?: CarStyle, turn = 1, t = -1, size?: { w: number; h: number }) {
+  // (an offscreen canvas for the art cache passes its CSS size; a canvas on screen reads its own)
+  const { w, h: height } = size ? sizeCanvas(canvas, size, 1.5) : fitCanvas(canvas, 1.5);
   if (w < 2 || height < 2) return;
   const ctx = canvas.getContext('2d')!;
   const car = lookOf(id);
@@ -112,6 +121,17 @@ function studio(canvas: HTMLCanvasElement, id: CarId, paint: string | undefined,
   const px = w / 2, py = gy - length * 0.02;
   const rx = Math.min(w * 0.49, length * 0.64), ry = rx * 0.16, th = Math.max(3, ry * 0.38);
   const spot = (st.floor ?? 'rgba(255,240,220,0.2)').replace(/[\d.]+\)$/, '');
+  // 1.15: the supercar's light signature in the room: two light blades behind the car and an LED ring round the disc
+  // that breathe slowly (t < 0: a still frame)
+  const led = kitColour('leds', style?.kit?.leds) ?? car.trim;
+  const breathe = t < 0 ? 0.8 : 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(t / 650));
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const fx of [0.08, 0.92]) {
+    const blade = ctx.createLinearGradient(0, height * 0.05, 0, py);
+    blade.addColorStop(0, `${led}00`); blade.addColorStop(0.55, `${led}${Math.round(0x50 * breathe).toString(16).padStart(2, '0')}`); blade.addColorStop(1, `${led}00`);
+    ctx.fillStyle = blade; ctx.fillRect(w * fx - 2, height * 0.05, 4, py - height * 0.05);
+  }
+  ctx.restore();
   const cone = ctx.createLinearGradient(0, 0, 0, py);
   cone.addColorStop(0, `${spot}0.42)`); cone.addColorStop(1, `${spot}0.06)`);
   ctx.fillStyle = cone;
@@ -136,6 +156,10 @@ function studio(canvas: HTMLCanvasElement, id: CarId, paint: string | undefined,
     ctx.fillRect(px + Math.cos(a) * rx - 2, py + sn * ry + th * 0.45 - 1.5, 4, 3);
   }
   ctx.globalAlpha = 1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = led; ctx.lineWidth = Math.max(1.5, th * 0.22);
+  ctx.globalAlpha = 0.2 + 0.55 * breathe;
+  ctx.beginPath(); ctx.ellipse(px, py + th * 0.5, rx * 1.01, ry * 1.02, 0, 0.05, Math.PI - 0.05); ctx.stroke();
+  ctx.restore();
   // the car itself is rendered once per size and look, then scaled through the turn
   const bw = Math.round(length);
   const key = `${bw}|${id}|${JSON.stringify(opts)}`;
@@ -163,6 +187,7 @@ function studio(canvas: HTMLCanvasElement, id: CarId, paint: string | undefined,
   blit(0.14);
   ctx.restore();
   blit(1);
+  if (turn >= 1) drawCarGlow(ctx, id, x0, gy, length, opts.paint, car.trim, style, breathe); // 1.15 the LED blades breathe
   if (turn < 1) {
     // a highlight runs along the paint as the car comes round
     const hx = px + length * sx * (0.6 - 1.2 * turn);
@@ -211,6 +236,18 @@ export class ShowroomView implements View {
   private heroCanvas: HTMLCanvasElement;
   private heroInfo: HTMLElement;
   private heroId: CarId | null = null;
+  // 1.15 smoothness: the stage's second canvas (the next car slides in on it, then the two swap roles), the stage's
+  // watched size, stills already drawn (car, look, size: flipping between cars copies one image) and card canvases by
+  // car with the look they show (a rebuilt grid keeps a card's canvas when its look is unchanged)
+  private heroBack: HTMLCanvasElement;
+  private heroBox: { w: number; h: number };
+  private heroArt = new ArtCache(9_000_000);
+  private heroAnims: Animation[] = [];
+  private cardArt = new Map<CarId, { key: string; canvas: HTMLCanvasElement; drawn: boolean }>();
+  private dirty = true;
+  private renderedAt = 0;
+  private swipeFrom = 0;
+  private stepHero: ((d: number) => void) | null = null;
 
   constructor(private app: App) {
     this.grid = h('div', { class: 'showgrid' });
@@ -218,7 +255,10 @@ export class ShowroomView implements View {
     this.count = h('span', { class: 'collection-count num' });
     this.heroCanvas = h('canvas', { 'aria-hidden': 'true' });
     this.heroInfo = h('div', { class: 'hero-info' });
-    this.hero = h('section', { class: 'show-hero', 'aria-label': 'Your car' }, this.heroCanvas, this.heroInfo);
+    this.heroBack = h('canvas', { 'aria-hidden': 'true', style: 'opacity:0' });
+    this.hero = h('section', { class: 'show-hero', 'aria-label': 'Your car' }, this.heroBack, this.heroCanvas, this.heroInfo);
+    this.heroBox = watchBox(this.hero, () => this.drawHero());
+    this.bindSwipe();
     this.el = h('section', { class: 'view showroom-view', 'aria-label': 'Showroom' },
       h('div', { class: 'scroll', style: 'flex:1;min-height:0' }, this.hero,
         h('div', { class: 'showtitle' }, h('h2', {}, 'Collection'), this.count), this.grid,
@@ -251,7 +291,7 @@ export class ShowroomView implements View {
     return P.collection(s).next;
   }
 
-  private renderHero() {
+  private renderHero(slide = 0) {
     const s = this.app.game.state;
     const owned = s.owned.filter((c) => ENABLED_CARS.some((e) => e.id === c));
     if (!this.heroId || !owned.includes(this.heroId)) this.heroId = s.activeCar;
@@ -260,7 +300,8 @@ export class ShowroomView implements View {
     const lo = computeLoadout(s, id).stats;
     const why = this.reasonToRace(id);
     const idx = owned.indexOf(id);
-    const step = (d: number) => { this.heroId = owned[(idx + d + owned.length) % owned.length]; this.renderHero(); };
+    const step = (d: number) => { this.heroId = owned[(idx + d + owned.length) % owned.length]; this.renderHero(d); };
+    this.stepHero = step;
     const active = s.activeCar === id;
     this.heroInfo.replaceChildren(...([
       owned.length > 1 ? h('button', { class: 'hero-nav prev', 'aria-label': 'Previous car', onclick: () => step(-1) }, icon('prev')) : null,
@@ -276,7 +317,7 @@ export class ShowroomView implements View {
       // the three things to do with the car on stage, right under it: look it over, make it yours, race it
       h('div', { class: 'hero-acts' },
         h('button', { class: 'btn', 'aria-label': `Inspect the ${car.model}`, onclick: () => this.inspect(id) }, icon('inspect'), 'Inspect'),
-        h('button', { class: 'btn', 'aria-label': `Customize the ${car.model}: paint and wheels`, onclick: () => this.inspect(id, true) }, icon('paint'), 'Customize'),
+        h('button', { class: 'btn', 'aria-label': `Customize the ${car.model}: rims, wings, kits, paint`, onclick: () => openCustomize(this.app, id, { paintShop: () => this.inspect(id, true), onClose: () => { if (this.visible) this.renderHero(); } }) }, icon('paint'), 'Customize'),
         h('button', { class: 'btn primary', 'aria-label': `${active ? 'Race it' : 'Race this car'}: ${why.text}`, onclick: () => {
           if (!active) { this.app.game.setActiveCar(id); this.app.toast(`Racing the ${car.model}`); }
           const race = this.app.views.race as unknown as { jumpToEvent?(id: string): void };
@@ -291,15 +332,117 @@ export class ShowroomView implements View {
         h('button', { class: 'btn sm secondary', onclick: () => openFitParts(this.app, id) }, icon('fit'), 'Fit parts')),
     ] as (HTMLElement | null)[]).filter((x): x is HTMLElement => !!x));
     this.hero.style.setProperty('--hero-tint', (STAGES[id]?.light ?? '#b2d3e046').slice(0, 7));
-    requestAnimationFrame(() => this.drawHero());
+    // 1.15: a flip slides the next car in; the cars either side are drawn ahead in idle time, so the next flip is a copy
+    if (slide && this.visible && this.heroBox.w && !reducedMotion(this.app.game.state.settings.reducedMotion)) this.slideHero(slide, this.swipeFrom);
+    else if (this.heroBox.w) this.drawHero(); // a cached still: copied now, so the first frame shows this car
+    else requestAnimationFrame(() => this.drawHero());
+    if (this.visible && owned.length > 1) onIdle(() => this.warmHero(owned[(idx + 1) % owned.length], owned[(idx - 1 + owned.length) % owned.length]), { timeout: 1500 });
+  }
+
+  /** A car's stage as a still at the stage's size, from the cache (drawn once per car, look and size). */
+  private heroImage(id: CarId): HTMLCanvasElement | null {
+    const box = this.heroBox;
+    if (box.w < 2 || box.h < 2) return null;
+    const s = this.app.game.state;
+    const style = carStyle(s, id);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const key = [id, s.paints[id] ?? '', JSON.stringify(style ?? null), box.w, box.h, dpr].join('|');
+    return this.heroArt.get(key, Math.round(box.w * dpr), Math.round(box.h * dpr), (ctx) => studio(ctx.canvas, id, s.paints[id], 0, false, false, style, 1, -1, box));
+  }
+  private warmHero(...ids: (CarId | undefined)[]) {
+    if (!this.visible) return;
+    for (const id of ids) if (id && id !== this.heroId) this.heroImage(id);
+  }
+
+  /**
+   * The car on stage slides out and the next one slides in (transform and opacity on the compositor, ~300 ms): the
+   * incoming still is copied onto the back canvas and the canvases swap roles. `from` (px) starts it where a swipe let go.
+   */
+  private slideHero(dir: number, from = 0) {
+    const art = this.heroImage(this.heroId!);
+    if (!art) { this.drawHero(); return; }
+    for (const a of this.heroAnims) a.cancel();
+    const out = this.heroCanvas, inn = this.heroBack;
+    blit(inn, art);
+    this.heroCanvas = inn;
+    this.heroBack = out;
+    inn.style.opacity = '1';
+    out.style.opacity = '0';
+    out.style.transform = '';
+    this.hero.insertBefore(inn, out.nextSibling); // the old stage leaves over the new one
+    const w = this.heroBox.w;
+    const ease = 'cubic-bezier(.2, .8, .2, 1)';
+    const o = Math.max(-w, Math.min(w, from));
+    this.heroAnims = [
+      out.animate([{ transform: `translate3d(${o}px, 0, 0)`, opacity: 1 }, { transform: `translate3d(${-dir * w * 0.45}px, 0, 0)`, opacity: 0 }], { duration: 260, easing: ease }),
+      inn.animate([{ transform: `translate3d(${dir * w * 0.3 + o * 0.5}px, 0, 0)`, opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 300, easing: ease }),
+    ];
+    const idEl = this.heroInfo.querySelector('.hero-id');
+    if (idEl) this.heroAnims.push(idEl.animate([{ transform: `translate3d(${dir * 18}px, 0, 0)`, opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }], { duration: 280, easing: ease }));
+    // an animated stage (a supercar's breathing lights) picks up from the still once the slide is done
+    this.heroAnims[1].onfinish = () => { if (this.heroCanvas === inn) this.drawHero(); };
+  }
+
+  /** Swipe the stage sideways to flip cars: the car follows the finger; a short, slow swipe springs back. */
+  private bindSwipe() {
+    let sw: { id: number; x0: number; y0: number; t0: number; dx: number; on: boolean } | null = null;
+    const el = this.hero;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || (e.target as Element).closest('button, a, input, summary') || !this.stepHero) return;
+      sw = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), dx: 0, on: false };
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!sw || sw.id !== e.pointerId) return;
+      const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+      if (!sw.on) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } // a vertical scroll
+        if (Math.abs(dx) < 10) return;
+        sw.on = true;
+        el.setPointerCapture(e.pointerId);
+        for (const a of this.heroAnims) a.finish();
+      }
+      sw.dx = dx;
+      this.heroCanvas.style.transform = `translate3d(${dx * 0.85}px, 0, 0)`;
+    });
+    const end = (e: PointerEvent, cancel = false) => {
+      if (!sw || sw.id !== e.pointerId) return;
+      const { dx, t0, on } = sw;
+      sw = null;
+      if (!on) return;
+      const cv = this.heroCanvas;
+      cv.style.transform = '';
+      const fast = Math.abs(dx) / Math.max(1, performance.now() - t0) > 0.45;
+      if (!cancel && this.stepHero && (Math.abs(dx) > this.heroBox.w * 0.18 || (fast && Math.abs(dx) > 24))) {
+        this.swipeFrom = dx * 0.85;
+        this.stepHero(dx < 0 ? 1 : -1);
+        this.swipeFrom = 0;
+      } else if (Math.abs(dx) > 1) cv.animate([{ transform: `translate3d(${dx * 0.85}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }], { duration: 320, easing: 'cubic-bezier(.2, 1.3, .35, 1)' });
+    };
+    el.addEventListener('pointerup', (e) => end(e));
+    el.addEventListener('pointercancel', (e) => end(e, true));
   }
 
   private drawHero() {
     const id = this.heroId;
     if (!id || !this.visible) return;
     const s = this.app.game.state;
-    studio(this.heroCanvas, id, s.paints[id], 0, false, false, carStyle(s, id), 1);
+    // a still stage is copied from the cache (1.15 smoothness); an animated one draws live below
+    const still = !(PLATFORM_CARS.includes(id) && !s.settings.reducedMotion) ? this.heroImage(id) : null;
+    if (still) { blit(this.heroCanvas, still); return; }
+    studio(this.heroCanvas, id, s.paints[id], 0, false, false, carStyle(s, id), 1, PLATFORM_CARS.includes(id) && !s.settings.reducedMotion ? performance.now() : -1);
+    // 1.15: a supercar on stage breathes its light signature (~30 fps while the Showroom is open)
+    cancelAnimationFrame(this.heroRaf); this.heroRaf = 0;
+    if (PLATFORM_CARS.includes(id) && !s.settings.reducedMotion) {
+      let last = 0;
+      const loop = (now: number) => {
+        if (!this.visible || this.heroId !== id || !this.heroCanvas.isConnected) { this.heroRaf = 0; return; }
+        if (now - last > 33) { last = now; studio(this.heroCanvas, id, this.app.game.state.paints[id], 0, false, false, carStyle(this.app.game.state, id), 1, now); }
+        this.heroRaf = requestAnimationFrame(loop);
+      };
+      this.heroRaf = requestAnimationFrame(loop);
+    }
   }
+  private heroRaf = 0;
 
   /** Side-by-side stats: this car against every other car you own (and the next car, stock). */
   private compare(id: CarId) {
@@ -327,20 +470,28 @@ export class ShowroomView implements View {
     ));
   }
 
-  private renderedRev = -1;
   show() {
     this.visible = true;
-    if (this.app.game.state.rev !== this.renderedRev || !this.grid.childElementCount) this.render();
-    else requestAnimationFrame(() => this.drawHero());
+    // 1.15: rebuilt only when play changed something since (not on every autosave); unchanged cards keep their art
+    if (!this.grid.childElementCount) this.render();
+    else if (this.dirty || performance.now() - this.renderedAt > 30_000) {
+      // the stage updates now; the collection rebuilds once the screen has slid in, in idle time
+      this.renderHero();
+      this.drainCards();
+      setTimeout(() => onIdle(() => { if (this.visible && (this.dirty || performance.now() - this.renderedAt > 30_000)) this.render(); }, { timeout: 400 }), 260);
+    } else { this.drawHero(); this.drainCards(); }
   }
   /** Show a car on the hero stage (e.g. from the Race menu). */
   showCar(id: CarId) { this.heroId = id; if (this.visible) this.renderHero(); }
   hide() { this.visible = false; this.closeDialog?.(); }
-  onEvents(ev: GameEvent[]) { if (this.visible && ev.some((e) => e.type === 'unlock')) this.render(); }
+  prerender() { if (!this.visible && this.dirty) this.render(); }
+  onEvents(ev: GameEvent[]) { this.dirty ||= !this.visible; if (this.visible && ev.some((e) => e.type === 'unlock')) this.render(); }
 
   render() {
     const state = this.app.game.state;
-    this.renderedRev = state.rev;
+    this.dirty = false;
+    this.renderedAt = performance.now();
+    const fresh: (() => void)[] = [];
     const next = P.goalStatus(state);
     this.count.textContent = `${state.owned.length} of ${ENABLED_CARS.length} collected`;
     this.renderMilestones();
@@ -351,7 +502,13 @@ export class ShowroomView implements View {
       const pending = state.pendingReveal === car.id;
       const isNext = next?.car.id === car.id;
       const active = state.activeCar === car.id;
-      const canvas = h('canvas', { 'aria-hidden': 'true' });
+      // 1.15: a card whose look is unchanged keeps its drawn canvas (no redraw); a new look gets a new canvas
+      const look = JSON.stringify([state.paints[car.id] ?? '', pending || isNext, !owned && !isNext && car.earnedBy !== 'redline', owned ? carStyle(state, car.id) ?? null : null]);
+      const prevArt = this.cardArt.get(car.id);
+      const reuse = !!prevArt && prevArt.key === look && prevArt.drawn;
+      const art = reuse ? prevArt! : { key: look, canvas: h('canvas', { 'aria-hidden': 'true' }), drawn: false };
+      this.cardArt.set(car.id, art);
+      const canvas = art.canvas;
       // 1.10: an earned variant (the Kestrel 1600 R) shows its challenge chain instead of the Rep ladder, and is drawn
       // lit even before you earn it, so you can see what you are racing for
       const series = car.earnedBy === 'redline' && !owned ? RR.redlineView(state) : null;
@@ -380,15 +537,30 @@ export class ShowroomView implements View {
         series ? h('div', { class: 'car-need' }, h('div', { class: 'need-line' }, series.next ? `Next: ${series.next.name} · ${RR.prizeText(series.next.prize)}` : series.lockedWhy ?? ''), h('div', { class: 'bar' }, h('i', { style: `width:${Math.round((series.done / series.of) * 100)}%` })))
           : isNext && next ? h('div', { class: 'car-need' }, h('div', { class: 'need-line' }, next.line.replace(/ to unlock the .*$/, '')), h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(next.progress * 100)}%` }))) : null,
         buy ? h('div', { class: `car-buy${buy.can ? ' can' : ''}${buy.open ? '' : ' hidden-price'}` }, buy.text) : null));
-      this.redrawCards.push(() => studio(canvas, car.id, state.paints[car.id], 0, pending || isNext, !owned && !isNext && !series, owned ? carStyle(state, car.id) : undefined));
+      const draw = () => { studio(canvas, car.id, state.paints[car.id], 0, pending || isNext, !owned && !isNext && !series, owned ? carStyle(state, car.id) : undefined); art.drawn = canvas.width > 2; };
+      this.redrawCards.push(draw);
+      if (!reuse) fresh.push(draw);
       return card;
     });
     this.grid.replaceChildren(...cards);
-    // cards draw one at a time in idle time (a detailed car each), so the tab opens at once with the hero car
-    const draws = [...this.redrawCards];
+    // cards draw one at a time in idle time (a detailed car each), so the tab opens at once with the hero car;
+    // only cards with a new look draw, after the screen's slide-in (1.15)
+    this.cardQueue = fresh;
+    this.drainCards();
+  }
+  private cardQueue: (() => void)[] = [];
+  private draining = false;
+  private drainCards() {
+    if (this.draining || !this.visible || !this.cardQueue.length) return;
+    this.draining = true;
     const idle = (fn: () => void) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 16));
-    const next1 = () => { const d = draws.shift(); if (!d || !this.visible) return; d(); if (draws.length) idle(next1); };
-    requestAnimationFrame(() => idle(next1));
+    const next1 = () => {
+      if (!this.visible) { this.draining = false; return; }
+      const d = this.cardQueue.shift();
+      d?.();
+      if (this.cardQueue.length) idle(next1); else this.draining = false;
+    };
+    setTimeout(() => idle(next1), 280);
   }
 
   /** Collection goals: cars, finishes, medals and trophies, with the next one named. */

@@ -1,0 +1,112 @@
+/* Smoothness (1.15): screen changes, sheets, the nav, merges and drags animate on the compositor (transform and
+   opacity only). Loaded last (after skin.css), so these states win. Reduced motion (the setting or the system's)
+   turns every one of them off. */
+
+/* ---------------------------------------------------------------- screens */
+/* Every screen stays mounted. A hidden one keeps its layout but skips style, layout and paint
+   (content-visibility), so switching back costs a paint, not a rebuild; it is invisible to taps, focus and
+   assistive tech (visibility). The leaving screen stays drawn while it slides out. */
+.view { display: flex; visibility: hidden; content-visibility: hidden; pointer-events: none; }
+.view.on, .view.leaving { visibility: visible; content-visibility: visible; }
+.view.on { pointer-events: auto; }
+.view.leaving { pointer-events: none; z-index: 0; }
+.view.on { z-index: 1; }
+/* each screen is its own layout and paint island: a change inside one never re-lays-out the shell */
+.views > .view { contain: layout size style; }
+
+/* the board's cell size comes from the Garage's layout (garage.ts), not a container query on its row: a container
+   query re-styled and re-laid-out every cell whenever anything else in the Garage changed */
+.garage .garage-body > .boardwrap { container-type: normal; }
+.garage .boardwrap .board { --cell: var(--cell-board, var(--cell-js)) !important; }
+/* a bench cell is a fixed-size box: what happens inside one (a merge, a highlight) never re-lays-out the board */
+.board .cell, .tray .cell { contain: size layout style; }
+
+/* ---------------------------------------------------------------- bottom nav: the pill moves to the new tab */
+.nav button::before { content: ''; position: absolute; top: 3px; left: 50%; width: 56px; height: 32px; margin-left: -28px; border-radius: 16px;
+  background: rgba(255,206,135,.14); opacity: 0; transform: scale(.55, .7); transition: opacity .18s ease, transform .3s cubic-bezier(.2, 1.4, .35, 1); pointer-events: none; }
+.nav button.on::before { opacity: 1; transform: none; }
+.nav button .ni { transition: transform .3s cubic-bezier(.2, 1.4, .35, 1); }
+.nav button.on .ni { transform: translateY(-1px) scale(1.06); }
+
+/* ---------------------------------------------------------------- sheets: spring up, slide away */
+.sheet-back { animation: sheetBackIn .2s ease-out both; }
+@keyframes sheetBackIn { from { opacity: 0; } }
+.sheet { animation: sheetSpring .42s linear both; will-change: transform; }
+/* a damped spring (one small overshoot), sampled: ~0.42 s, settles without a bounce back */
+@keyframes sheetSpring {
+  0% { transform: translate3d(0, 60%, 0); opacity: .2; }
+  12% { opacity: 1; }
+  20% { transform: translate3d(0, 17%, 0); }
+  32% { transform: translate3d(0, 2.5%, 0); }
+  44% { transform: translate3d(0, -1.3%, 0); }
+  58% { transform: translate3d(0, -.9%, 0); }
+  76% { transform: translate3d(0, -.2%, 0); }
+  100% { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+.sheet-back.closing { pointer-events: none; }
+
+/* ---------------------------------------------------------------- continuous pulses on the compositor */
+/* A merge target, a fitting slot and the "fit now" car tile used to animate box-shadow every frame (a repaint of
+   each target per frame). The glow is now drawn once on a layer and only its opacity pulses. */
+.cell.target, .fitstrip .eq.target { animation: none; }
+.cell.target::before, .fitstrip .eq.target::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(164,219,155,.9) inset, 0 0 18px rgba(164,219,155,.55); animation: glowOp 1s ease-in-out infinite alternate; }
+.fitstrip .eq.target { position: relative; }
+.garage .mycar.fitnow::after { animation: glowOp 1.4s ease-in-out infinite alternate; box-shadow: 0 0 14px rgba(164,219,155,.6); }
+@keyframes glowOp { from { opacity: .15; } to { opacity: 1; } }
+
+/* ---------------------------------------------------------------- the dragged part */
+/* placed with a transform from the pointer (no left/top: no layout per move) */
+.ghost { left: 0; top: 0; transform: translate3d(var(--gx, -999px), var(--gy, -999px), 0) translate(-50%, -95%) scale(1.12); will-change: transform; filter: none; }
+.ghost > .part { box-shadow: 0 10px 18px rgba(0,0,0,.5); animation: ghostLift .16s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes ghostLift { from { transform: scale(.88); } }
+.part.dragging { opacity: .25; transform: scale(.92); transition: opacity .12s, transform .12s; }
+
+/* ---------------------------------------------------------------- merge payoff: fly in, pop, glow, land */
+/* the merged part pops after its partner flies in; transform only (the old brightness filter repainted the tile
+   every frame) */
+.part.merged { animation: mergedPop2 .46s cubic-bezier(.2, 1.6, .35, 1) var(--mdelay, 0ms) both; }
+.part.merged.flash-high, .part.merged.flash-mint, .part.merged.flash-pol { animation: mergedPop2 .5s cubic-bezier(.2, 1.6, .35, 1) var(--mdelay, 0ms) both; }
+@keyframes mergedPop2 { 0% { transform: scale(.42); opacity: .4; } 35% { transform: scale(1.18); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.cell.fusing { z-index: 3; }
+/* the partner part: a copy flying from where it was into the merge cell */
+.mfly { position: absolute; inset: 0; z-index: 2; pointer-events: none; will-change: transform, opacity;
+  animation: mFly .17s cubic-bezier(.55, 0, .75, .4) var(--fdelay, 0ms) both; }
+.mfly > .part { width: 100%; height: 100%; }
+@keyframes mFly { from { transform: translate3d(var(--dx), var(--dy), 0) scale(1.04); opacity: 1; } 85% { opacity: 1; } to { transform: translate3d(0, 0, 0) scale(.7); opacity: 0; } }
+/* the pop: a flash on the tile and a ring in the family colour (or gold / silver / white for rare and high tiers) */
+.mfx { position: absolute; inset: -2px; z-index: 4; pointer-events: none; border-radius: 12px; }
+.mfx.flash { background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,236,190,.55) 55%, rgba(255,236,190,0));
+  animation: mFlash .42s ease-out var(--mdelay, 0ms) both; }
+@keyframes mFlash { 0% { opacity: 0; transform: scale(.5); } 18% { opacity: .95; } 100% { opacity: 0; transform: scale(1.5); } }
+.mfx.ring { border: 2.5px solid var(--ring, #ffce87); box-shadow: 0 0 12px var(--ring, #ffce87);
+  animation: mRing .56s cubic-bezier(.2, .7, .3, 1) var(--mdelay, 0ms) both; }
+@keyframes mRing { 0% { opacity: 0; transform: scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(1.75); } }
+.mfx.ring.high { --ring: #ffd75e; border-width: 3px; }
+.mfx.ring.mint { --ring: #ffd75e; border-width: 3.5px; }
+.mfx.ring.pol { --ring: #e9f1f5; }
+/* sparks for a high tier or a rare craft: four dots thrown out from the tile */
+.mfx.sparks { inset: 50% auto auto 50%; width: 0; height: 0; }
+.mfx.sparks i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--ring, #ffd75e); box-shadow: 0 0 6px var(--ring, #ffd75e);
+  animation: mSpark .5s cubic-bezier(.15, .7, .3, 1) var(--mdelay, 0ms) both; }
+.mfx.sparks i:nth-child(1) { --sx: -1; --sy: -1; } .mfx.sparks i:nth-child(2) { --sx: 1; --sy: -1; }
+.mfx.sparks i:nth-child(3) { --sx: -1; --sy: 1; } .mfx.sparks i:nth-child(4) { --sx: 1; --sy: 1; }
+@keyframes mSpark { 0% { opacity: 0; transform: none; } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--sx) * var(--cell, 48px) * .7), calc(var(--sy) * var(--cell, 48px) * .7)) scale(.4); } }
+/* a part landing in a slot or a cell: transform and opacity only */
+.part.land { animation: land2 .42s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes land2 { 0% { transform: translateY(-10px) scale(.7); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+.flyer { will-change: transform, opacity; }
+
+/* ---------------------------------------------------------------- Showroom: the car slides between stages */
+.show-hero canvas.hero-next { position: absolute; pointer-events: none; }
+.show-hero { touch-action: pan-y; }
+
+/* ---------------------------------------------------------------- reduced motion: no movement at all */
+.reduced .view, .reduced .sheet, .reduced .sheet-back, .reduced .nav button::before, .reduced .nav button .ni, .reduced .part.dragging { transition: none; animation: none; }
+.reduced .mfly, .reduced .mfx { display: none; }
+.reduced .part.merged, .reduced .part.land, .reduced .ghost > .part, .reduced .cell.target::before, .reduced .fitstrip .eq.target::before { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .view, .sheet, .sheet-back, .nav button::before, .nav button .ni, .part.dragging, .ghost > .part { transition: none; animation: none; }
+  .mfly, .mfx { display: none; }
+  .part.merged, .part.land, .cell.target::before, .fitstrip .eq.target::before { animation: none; }
+}

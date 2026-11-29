@@ -159,7 +159,10 @@ const SEL = {
   fitRecommended: '.sheet [data-coach="fit-recommended"], .sheet .fit-confirm .btn.primary:not(.off)',
 };
 
-const visible = (el: Element | null | undefined): el is HTMLElement => !!el && (el as HTMLElement).getClientRects().length > 0;
+// (a hidden screen stays mounted under content-visibility, so it is checked by class before any layout is read)
+/** Short-lived effects (merge flashes, floating labels, the drag ghost): never a cue's target. */
+const FX = '.floater, .mfx, .mfly, .mburst, .flyer, .ghost';
+const visible = (el: Element | null | undefined): el is HTMLElement => !!el && !el.closest('.view:not(.on), .sheet-back.closing') && (el as HTMLElement).getClientRects().length > 0;
 
 export class GuideCoach {
   private coach: Coach;
@@ -178,7 +181,9 @@ export class GuideCoach {
     // Views and sheets rebuild their DOM freely: re-resolve targets after any structural change (one per frame).
     new MutationObserver((muts) => {
       // ignore the coach's own DOM and the live race HUD (its text changes every frame; tips don't target it)
-      if (muts.every((m) => this.coach.el.contains(m.target) || (m.target instanceof Element ? m.target : m.target.parentElement)?.closest('.racescreen'))) return;
+      // nor merge effects and floating labels coming and going, nor a hidden screen re-rendering in idle time (1.15)
+      if (muts.every((m) => this.coach.el.contains(m.target) || (m.target instanceof Element ? m.target : m.target.parentElement)?.closest('.racescreen, .view:not(.on)')
+        || (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every((n) => n instanceof Element && n.matches(FX))))) return;
       this.update();
     }).observe(app.root, { childList: true, subtree: true });
     document.addEventListener('scroll', () => this.coach.place(), { capture: true, passive: true });
@@ -230,7 +235,7 @@ export class GuideCoach {
   }
 
   private topSheet(): HTMLElement | null {
-    const all = this.app.root.querySelectorAll<HTMLElement>('.sheet');
+    const all = this.app.root.querySelectorAll<HTMLElement>('.sheet-back:not(.closing) .sheet');
     return all.length ? all[all.length - 1] : null;
   }
 

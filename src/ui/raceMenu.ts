@@ -10,7 +10,7 @@ import { computeLoadout, stockRuleLine, stockRuleTag } from '../core/loadout';
 import * as P from '../core/progression';
 import { mph } from '../core/units';
 import { DISTRICTS, EVENTS, FAMILIES, RIVALS, RaceEvent, TRACKS, TUNE_STAGES, carById, eventById, finishStripe, CREW_NITRO, nitroCapFor } from '../data/tables';
-import { drawCar, fitCanvas } from '../render/car';
+import { drawCar } from '../render/car';
 import type { App, View } from './app';
 import { difficulty, fitStatus } from './benefit';
 import { h, ordinal } from './dom';
@@ -23,6 +23,7 @@ import { jobsUnlocked, readJobs } from '../core/jobs';
 import type { CarId } from '../data/tables';
 import { competitionSummary, hintFor } from './contracts';
 import { icon } from './icons';
+import { onIdle, quietly, sizeCanvas, watchBox } from './artCache';
 
 /** 1.14: a stock-class race's part cap (a knockout heat takes its parent's), and what the car's Tune-ups do there. */
 const shownCap = (e: RaceEvent) => e.partCap ?? (e.heatOf ? eventById(e.heatOf).partCap : undefined);
@@ -69,8 +70,17 @@ export class RaceView implements View {
   /** Pit Setup sent the player to the Garage to merge: reopen it for this event when the Race menu shows again. */
   private pitReturn: string | null = null;
 
+  /** The header car's CSS size (watched) and the look last drawn: unchanged art is never redrawn. */
+  private headBox: { w: number; h: number };
+  private headKey = '';
+  /** Play changed what this menu shows since it was last built (it rebuilds in idle time while hidden). */
+  private dirty = true;
+  private renderedAt = 0;
+  private later = quietly(500);
+
   constructor(private app: App) {
     this.headCanvas = h('canvas', { 'aria-hidden': 'true' });
+    this.headBox = watchBox(this.headCanvas, () => this.drawHead());
     this.head = h('div', { class: 'stats' });
     this.fitBar = h('div', { class: 'fitbar' });
     this.list = h('div', { class: 'racelist scroll' });
@@ -81,6 +91,26 @@ export class RaceView implements View {
       this.fitBar,
       this.jump,
       this.list);
+  }
+
+  /** The header car, drawn only when the car, its look or the canvas size changed (sized from the watched box). */
+  private drawHead() {
+    // never while hidden, and not before the box is known (its observer draws on the first layout, before paint)
+    if (!this.visible || !this.headBox.w) return;
+    const s = this.app.game.state;
+    const cls = carById(s.activeCar);
+    const paint = s.paints[s.activeCar];
+    const style = carStyle(s, s.activeCar);
+    const key = [s.activeCar, paint ?? '', JSON.stringify(style ?? null), this.headBox.w, this.headBox.h].join('|');
+    if (key === this.headKey) return;
+    const { w, h: hh } = sizeCanvas(this.headCanvas, this.headBox);
+    if (w < 4) return;
+    this.headKey = key;
+    const ctx = this.headCanvas.getContext('2d')!;
+    ctx.clearRect(0, 0, w, hh);
+    const length = Math.min(w * .83, hh * 1.85);
+    drawCar(ctx, s.activeCar, (w - length * 1.06) / 2, hh * .91, length,
+      { paint: paint ?? cls.paint, trim: cls.trim, livery: finishStripe(s.activeCar, paint), style });
   }
 
   /** Scroll the list so a section's top sits at the top of the list. */
@@ -111,37 +141,63 @@ export class RaceView implements View {
       icon(ICONS[k] ?? 'next'), label, badge ? h('span', { class: 'jb-n num' }, badge) : null)));
   }
 
-  /** Save revision of the last render: coming back to the tab with nothing changed skips the rebuild. */
-  private renderedRev = -1;
   show() {
     this.visible = true;
-    const st = this.app.game.state;
-    if (st.rev !== this.renderedRev || st.pendingQuick) this.render();
+    // A first visit builds at once. A changed menu shows its header now and rebuilds the list once the screen has
+    // slid in, in idle time (1.15): the tap never waits for a full rebuild.
+    if (!this.list.childElementCount) this.render();
+    else if (this.dirty || performance.now() - this.renderedAt > 30_000) {
+      this.renderHead();
+      this.dirty = true;
+      setTimeout(() => onIdle(() => { if (this.visible && this.dirty) this.render(); }, { timeout: 400 }), 260);
+    } else this.drawHead();
     if (this.pitReturn && !this.app.busy) {
       const id = this.pitReturn;
       this.pitReturn = null;
       this.openPit(id);
     }
     clearInterval(this.timer);
-    this.timer = window.setInterval(() => { if (this.app.game.state.pendingQuick) this.render(); }, 1000);
+    // a Quick Race under way: only its countdown and bar change each second (no rebuild of the whole menu, 1.15)
+    this.timer = window.setInterval(() => this.tickQuick(), 1000);
+  }
+  private tickQuick() {
+    const q = this.app.game.state.pendingQuick;
+    if (!q) return;
+    const left = Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000));
+    const marks = this.list.querySelectorAll<HTMLElement>('[data-q]');
+    if (!marks.length) return;
+    for (const m of Array.from(marks)) {
+      if (m.dataset.q === 'btn') m.textContent = `Crew racing · ${left} s`;
+      else if (m.dataset.q === 'bar') m.style.width = `${Math.min(100, ((Date.now() - q.startedAt) / (q.endsAt - q.startedAt)) * 100)}%`;
+      else if (m.dataset.q === 'note') m.textContent = `Your crew is racing ${eventById(q.eventId).name} · ${left} s left`;
+    }
   }
   hide() { this.visible = false; clearInterval(this.timer); }
-  onEvents(ev: GameEvent[]) { if (this.visible && ev.length) this.render(); }
+  prerender() { if (!this.visible && this.dirty) this.render(); }
+  onEvents(ev: GameEvent[]) {
+    if (this.visible) { if (ev.length) this.render(); return; }
+    // (any change counts while hidden, event or not: e.g. a car switch in the Showroom emits none)
+    // hidden: rebuild once play settles, in idle time, so opening the tab finds it ready (no rebuild on the tap)
+    this.dirty = true;
+    this.later(() => { if (this.dirty && !this.visible && !this.app.busy) this.render(); });
+  }
 
-  render() {
+  /** The car header (name, top speed, nitro): cheap, so a screen change shows the right car at once. */
+  private renderHead() {
     const s = this.app.game.state;
-    this.renderedRev = s.rev;
     const cls = carById(s.activeCar);
     const lo = computeLoadout(s);
     this.head.replaceChildren(h('strong', {}, cls.model),
       h('div', { class: 'head-stats' }, h('span', {}, `${mph(lo.stats.top)} mph top`), h('span', { 'aria-label': `Nitro ${s.nitro} of ${nitroCapFor(s.upgrades.nitroTank)}` }, icon('nitro'), `${s.nitro}/${nitroCapFor(s.upgrades.nitroTank)}`)));
-    const { w, h: hh } = fitCanvas(this.headCanvas);
-    const ctx = this.headCanvas.getContext('2d')!;
-    ctx.clearRect(0, 0, w, hh);
-    const paint = s.paints[s.activeCar];
-    const length = Math.min(w * .83, hh * 1.85);
-    drawCar(ctx, s.activeCar, (w - length * 1.06) / 2, hh * .91, length,
-      { paint: paint ?? cls.paint, trim: cls.trim, livery: finishStripe(s.activeCar, paint), style: carStyle(s, s.activeCar) });
+    this.drawHead();
+  }
+
+  render() {
+    const s = this.app.game.state;
+    this.dirty = false;
+    this.renderedAt = performance.now();
+    const cls = carById(s.activeCar);
+    this.renderHead();
 
     // Empty or improvable slots: say so before the player races, with the one action that fixes it.
     const fs = fitStatus(s);
@@ -183,6 +239,7 @@ export class RaceView implements View {
       return h('button', {
         class: `btn quick${small ? ' sm' : ''}${q && !here ? ' off' : ''}`, 'data-coach': small ? null : 'race-quick',
         'aria-label': `Quick Race: your crew races for up to $${crew[0]}, no bonuses`, onclick: () => this.startQuick(e.id),
+        ...(here ? { 'data-q': 'btn' } : {}),
       }, here ? `Crew racing · ${left} s` : small ? h('span', { class: 'stack' }, 'Quick', h('small', {}, `$${crew[0]}`))
         : h('span', { class: 'stack' }, 'Quick Race', h('small', {}, `crew drives · up to $${crew[0]}`)));
     };
@@ -239,7 +296,7 @@ export class RaceView implements View {
         h('button', { class: 'btn sm pit-btn', 'data-pit': rec.id, onclick: () => this.openPit(rec.id) }, icon('pit'), 'Pit Setup'),
         quickPart(rec, true)),
       tip ? h('p', { class: 'feat-tip' }, tip) : null,
-      q?.eventId === rec.id ? h('div', { class: 'quickbar' }, h('i', { style: `width:${Math.min(100, ((Date.now() - q!.startedAt) / (q!.endsAt - q!.startedAt)) * 100)}%` })) : null,
+      q?.eventId === rec.id ? h('div', { class: 'quickbar' }, h('i', { 'data-q': 'bar', style: `width:${Math.min(100, ((Date.now() - q!.startedAt) / (q!.endsAt - q!.startedAt)) * 100)}%` })) : null,
       h('details', { class: 'feat-rules', 'data-event': rec.id, ...(expanded.has(`rules:${rec.id}`) ? { open: '' } : {}) },
         h('summary', {}, 'Track, rules and payouts'),
       h('div', { class: 'facts' },
@@ -264,7 +321,7 @@ export class RaceView implements View {
     if (jobs) { jobs.dataset.jump = 'jobs'; out.push(jobs); }
     const runs = rivalRunsSection(this.app, (id, car) => this.startRivalRun(id, car));
     if (runs) { runs.dataset.jump = 'runs'; out.push(runs); }
-    if (q && q.eventId !== rec.id) out.push(h('p', { class: 'crew-note' }, `Your crew is racing ${eventById(q.eventId).name} · ${Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000))} s left`));
+    if (q && q.eventId !== rec.id) out.push(h('p', { class: 'crew-note', 'data-q': 'note' }, `Your crew is racing ${eventById(q.eventId).name} · ${Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000))} s left`));
 
     // Catalogue: districts you can race in first (open), locked districts after (closed, with what opens them).
     const openSections = new Set(Array.from(this.list.querySelectorAll<HTMLDetailsElement>('details.district-sec[open]')).map((dd) => dd.dataset.district));
@@ -346,9 +403,10 @@ export class RaceView implements View {
     this.list.classList.toggle('hide-done', hideDone);
     if (openSecs.length) out.push(h('div', { class: 'feat-label cat-label all-head', 'data-jump': 'all' }, h('span', {}, 'All races'), filter), ...openSecs);
     if (lockedSecs.length) out.push(h('div', { class: 'feat-label cat-label', ...(openSecs.length ? {} : { 'data-jump': 'all' }) }, 'Still locked'), ...lockedSecs);
-    const scroll = this.list.scrollTop;
+    // (a hidden rebuild keeps the list's scroll position by itself: reading it would lay out the hidden screen)
+    const scroll = this.visible ? this.list.scrollTop : -1;
     this.list.replaceChildren(...out);
-    this.list.scrollTop = scroll;
+    if (scroll >= 0) this.list.scrollTop = scroll;
     this.renderJump(s);
   }
 

@@ -1,0 +1,66 @@
+/* Customize (1.15 Sound & Style): a full-height sheet with a big live preview, scrolling category tabs, a grid of
+   parts and one sticky action. Mobile first: 320 px wide without sideways scroll. */
+.sheet:has(> .cust) { height: calc(100dvh - var(--safe-t) - 8px); max-height: calc(100dvh - var(--safe-t) - 8px); padding-top: 0; padding-bottom: 0; display: flex; flex-direction: column; }
+.cust { display: flex; flex-direction: column; min-height: 100%; min-width: 0; flex-shrink: 0; }
+.cust > * { flex-shrink: 0; min-width: 0; }
+
+.cust-top { position: sticky; top: 0; z-index: 3; background: var(--panel); padding: 10px 0 4px; }
+.cust-head { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 6px; }
+.cust-head .grow { flex: 1; min-width: 0; }
+.cust-head h2 { margin: 0; font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.cust-head p.d { margin: 0; font-size: var(--fs-xs); line-height: 1.2; overflow-wrap: anywhere; }
+.cust-head .chip.cash { flex: none; white-space: nowrap; }
+.cust-head .btn.close { position: static; float: none; margin: 0; flex: none; }
+
+.cust-stage { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #0b0e13; }
+.cust-car { display: block; width: 100%; aspect-ratio: 2 / 1; max-height: 34dvh; }
+
+.cust-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 6px 0 2px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.cust-tabs::-webkit-scrollbar { display: none; }
+.cust-tabs .seg { flex: none; position: relative; min-height: 40px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: var(--muted); font: inherit; font-weight: var(--w-heavy); font-size: var(--fs-xs); white-space: nowrap; }
+.cust-tabs .seg.on { color: var(--amber-ink); background: var(--amber2); border-color: var(--amber2); }
+.cust-tabs .seg.dim:not(.on) { opacity: .6; }
+.cust-tabs .dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 5px var(--green); }
+
+.cust-cars { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 2px; scrollbar-width: none; }
+.cust-cars .chipbtn { flex: none; min-height: 40px; padding: 6px 12px; border-radius: 20px; border: 1.5px solid var(--line); background: var(--bg2); font-weight: var(--w-strong); font-size: var(--fs-xs); color: var(--text); white-space: nowrap; }
+.cust-cars .chipbtn.on { border-color: var(--amber2); background: #3a2a12; color: var(--amber2); }
+
+.cust-panel { padding: 4px 0 10px; }
+.cust-panel > p.d { margin: 4px 0 8px; font-size: var(--fs-xs); }
+.cust-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+@media (max-width: 360px) { .cust-items { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cust-chip { min-height: 52px; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 8px; text-align: left; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg2); color: var(--text); font: inherit; font-weight: var(--w-heavy); font-size: var(--fs-xs); line-height: 1.15; }
+.cust-chip .stack { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.cust-chip small { font-weight: var(--w-strong); color: var(--amber2); font-size: var(--fs-2xs); }
+.cust-chip small.own { color: var(--green); }
+.cust-chip .swatch { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--paint); border: 2px solid rgba(255,255,255,.5); }
+.cust-chip.applied { border-color: var(--green); }
+.cust-chip.applied small { color: var(--green); }
+.cust-chip.on { border-color: var(--amber2); background: #33281a; box-shadow: inset 0 0 0 1px var(--amber2); }
+.cust-chip.locked { opacity: .62; border-style: dashed; }
+.cust-chip.locked small { color: var(--muted); }
+.cust-extra { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.cust-extra .btn { flex: 1 1 auto; min-height: 44px; }
+
+.cust-foot { position: sticky; bottom: 0; z-index: 3; margin-top: auto; background: var(--panel); border-top: 1px solid var(--line); padding: 6px 0 calc(var(--safe-b) + 10px); box-shadow: 0 -10px 14px -8px rgba(0,0,0,.5); }
+.cust-note { margin: 0 0 4px; min-height: 0; font-size: var(--fs-xs); color: var(--green); }
+.cust-note:empty { display: none; }
+.cust-commit { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+.cust-commit p.d { margin: 0; flex: 1; min-width: 0; font-size: var(--fs-xs); align-self: center; }
+.cust-commit .btn { min-height: 48px; }
+.cust-commit .btn.go { flex: 1; min-width: 0; }
+.cust-commit .btn .stack { display: flex; flex-direction: column; align-items: center; line-height: 1.15; min-width: 0; overflow-wrap: anywhere; }
+.cust-commit .btn small { font-size: var(--fs-2xs); font-weight: var(--w-strong); opacity: .85; }
+
+/* the way in from the Mechanic Shop (Body and Paint, Wheels and Tires) */
+.btn.mech-customize { grid-column: 1 / -1; width: 100%; min-height: 52px; margin: 8px 0 4px; border: 1.5px solid var(--amber2); }
+.btn.mech-customize .stack { display: flex; flex-direction: column; align-items: center; line-height: 1.15; min-width: 0; overflow-wrap: anywhere; }
+.btn.mech-customize small { font-size: var(--fs-2xs); font-weight: var(--w-strong); color: var(--muted); }
+
+/* the Garage car tile: a supercar's LED light signature breathes under it (compositor-only opacity animation) */
+.garage .mycar.super-glow { position: relative; isolation: isolate; }
+.garage .mycar.super-glow::before { content: ''; position: absolute; left: 8%; right: 8%; bottom: 2px; height: 40%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--led), transparent); opacity: .35; animation: ledBreathe 2.6s ease-in-out infinite; pointer-events: none; }
+@keyframes ledBreathe { 50% { opacity: .85; } }
+.reduced .garage .mycar.super-glow::before { animation: none; }

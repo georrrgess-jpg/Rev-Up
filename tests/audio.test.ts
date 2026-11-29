@@ -100,7 +100,8 @@ describe('engine voices', () => {
       expect(up.drive, car).toBeGreaterThan(stock.drive);
       expect(up.tilt, car).toBeLessThan(stock.tilt);
       expect(up.cut[1], car).toBeGreaterThan(stock.cut[1]);
-      expect(up.crackle ?? 0, car).toBeGreaterThan(stock.crackle ?? 0);
+      if (stock.fire === 'electric') expect(up.crackle, car).toBe(0); // motors never pop
+      else expect(up.crackle ?? 0, car).toBeGreaterThan(stock.crackle ?? 0);
       expect(up.turbo ?? 0, car).toBeGreaterThan(stock.turbo ?? 0);
     }
   });

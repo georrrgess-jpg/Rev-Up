@@ -5,6 +5,7 @@
 // workstream.
 import './css/mechanic.css';
 import { sfx } from '../audio';
+import { previewFitted } from '../audio-api'; // hear the Tune-up
 import * as B from '../core/board';
 import { computeLoadout } from '../core/loadout';
 import * as P from '../core/progression';
@@ -173,7 +174,7 @@ export function openShop(app: App, focusFamily?: Family, opts: ShopTab | ShopOpt
             h('div', { class: 'grow' },
               h('div', { class: 't' }, stage < TUNE_STAGES ? `Stage ${stage + 1} of ${TUNE_STAGES}` : 'Fully tuned'),
               h('div', { class: 'd' }, stage < TUNE_STAGES ? `${tuneGain(s)}. This car only; now +${stage * 2}%.` : `+${stage * 2}% speed, acceleration and grip`)),
-            stage < TUNE_STAGES ? buyBtn(tPrice, `$${fmt(tPrice)}`, () => { game.buyTune(s.activeCar); app.toast(`${car.model} tuned to stage ${stage + 1}`); }, `Tune-up stage ${stage + 1} for $${tPrice}`) : h('span', { class: 'd done' }, '✓')),
+            stage < TUNE_STAGES ? buyBtn(tPrice, `$${fmt(tPrice)}`, () => { game.buyTune(s.activeCar); previewFitted(game.state, s.activeCar); app.toast(`${car.model} tuned to stage ${stage + 1}`); }, `Tune-up stage ${stage + 1} for $${tPrice}`) : h('span', { class: 'd done' }, '✓')),
           h('div', { class: 'row scrap-link' }, h('span', { class: 'up-ico', 'aria-hidden': 'true' }, '♻'),
             h('div', { class: 'grow' }, h('div', { class: 't' }, `Scrap · ${fmt(s.scrap)}`), h('div', { class: 'd' }, 'Race-day kits, Build Sheets, a chosen part or a polish — and sort your spares.')),
             h('button', { class: 'btn sm', onclick: () => { tab = 'scrap'; build(); } }, 'Scrap tab')),

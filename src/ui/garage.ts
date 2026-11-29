@@ -11,6 +11,8 @@ import { mph } from '../core/units';
 import { ACTIVE_FAMILIES, FAMILIES, Family, MAX_TIER, MERGE_ALL_UNLOCK_RACES, nitroCapFor, PART_ORDER_PRICE, carById, eventById } from '../data/tables';
 import { familyIcon, partTileHtml, qualityName } from '../render/parts';
 import { drawCar, fitCanvas } from '../render/car';
+import { carStyle } from '../core/style'; // 1.15 Sound & Style: the car tile wears its kit
+import { isSuperLook, kitColour } from '../data/kit';
 import type { App, View } from './app';
 import { fitChange, onboardActive, onboardFitPart, onboardStep, statLine, tutorialStep } from '../core/tutorial';
 import { Coach, CoachStep } from './coach';
@@ -70,6 +72,14 @@ export class GarageView implements View {
   private visible = false;
   /** Pending merge sounds and floaters; a new action flushes them so feedback never lags behind play. */
   private fx: number[] = [];
+  /** Cell size and gap from the last layout: merge flights and the drag ghost are placed from these, never from layout reads. */
+  private cellPx = 48;
+  private gapPx = 5;
+  /** Where a dragged part was let go, relative to the cell it was dropped on (its merge flies in from there). */
+  private dropFly: { to: SlotRef; dx: number; dy: number } | null = null;
+  /** Pointer position waiting for the next frame: hover feedback runs once per frame, not once per pointer event. */
+  private moveAt: { x: number; y: number } | null = null;
+  private moveRaf = 0;
 
   constructor(private app: App) {
     this.goal = new GoalCard(app);
@@ -118,6 +128,9 @@ export class GarageView implements View {
     // the view also changes height without a window resize (the top bar can take a second row)
     let lastH = 0;
     new ResizeObserver(() => { const hh = this.el.clientHeight; if (this.visible && hh !== lastH) { lastH = hh; this.layout(); } }).observe(this.el);
+    // the board's row is what the other rows leave: re-fit when one of them changes height (a hint line, the goal card)
+    const rows = new ResizeObserver(() => { if (this.visible) this.layout(); });
+    for (const k of Array.from(this.el.querySelector('.garage-body')!.children)) if (!k.classList.contains('boardwrap')) rows.observe(k);
   }
 
   get s() { return this.app.game.state; }
@@ -161,6 +174,28 @@ export class GarageView implements View {
     const floor = s.rows >= 7 && window.innerHeight <= 660 ? 36 : 40;
     const cell = Math.max(floor, Math.min(88, Math.floor(Math.min(cellW, cellH))));
     this.el.style.setProperty('--cell', `${cell}px`);
+    // The board's own cell: no larger than the board's row allows, in width and height (one row taller than wide,
+    // 40 px floor, 36 px for a 7-row bench on a short phone). This used to be a CSS container query on the board's
+    // row, which re-styled and re-laid-out the whole board whenever anything in the Garage changed (a hint, a
+    // count): ~20 ms per change on a slowed phone. Worked out here instead, only when a size changes (1.15).
+    const wrap = this.el.querySelector('.boardwrap') as HTMLElement;
+    let rowH = body.clientHeight;
+    const bcs = getComputedStyle(body);
+    rowH -= parseFloat(bcs.paddingTop) + parseFloat(bcs.paddingBottom);
+    for (const k of Array.from(body.children) as HTMLElement[]) {
+      if (k === wrap) continue;
+      const cs = getComputedStyle(k);
+      if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') continue;
+      rowH -= k.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+    }
+    const short = s.rows >= 7 && window.innerHeight <= 660;
+    const framePad = short ? 8 : 10;
+    const wrapW = (wrap.clientWidth - 10 - gap * (s.cols - 1)) / s.cols;
+    const wrapH = Math.max(short ? 36 : 40, (rowH - framePad - gap * s.cols) / (s.cols + 1));
+    const boardCell = Math.max(1, Math.min(cell, wrapW, wrapH));
+    this.el.style.setProperty('--cell-board', `${boardCell}px`);
+    this.cellPx = boardCell;
+    this.gapPx = gap;
     // small cells: quality tags shrink to a glyph and the art fills more of the tile
     this.el.classList.toggle('cells-sm', cell < 50);
     this.goal.draw();
@@ -177,7 +212,8 @@ export class GarageView implements View {
       new ResizeObserver((en) => { const r = en[0].contentRect; this.carBox = { w: r.width, h: r.height }; this.drawCar(); }).observe(this.carCanvas);
       return;
     }
-    const key = [this.carBox.w, this.carBox.h, s.activeCar, s.paints[s.activeCar] ?? ''].join('|');
+    const style = carStyle(s, s.activeCar);
+    const key = [this.carBox.w, this.carBox.h, s.activeCar, s.paints[s.activeCar] ?? '', JSON.stringify(style)].join('|');
     if (key === this.carKey || this.carBox.w < 4) return;
     this.carKey = key;
     this.carBtn.setAttribute('aria-label', `Your car: ${c.model}. Tap to service it in the Mechanic Shop`);
@@ -185,7 +221,10 @@ export class GarageView implements View {
     const ctx = this.carCanvas.getContext('2d')!;
     ctx.clearRect(0, 0, w, hh);
     const cw = Math.min(w * 0.94, hh * 2.3);
-    try { drawCar(ctx, s.activeCar, (w - cw) / 2, hh * 0.92, cw, { paint: s.paints[s.activeCar] ?? c.paint, trim: c.trim, shadow: false }); } catch { /* art for this car not ready */ }
+    try { drawCar(ctx, s.activeCar, (w - cw) / 2, hh * 0.92, cw, { paint: s.paints[s.activeCar] ?? c.paint, trim: c.trim, shadow: false, style }); } catch { /* art for this car not ready */ }
+    // 1.15: a supercar's light signature breathes under the tile (a CSS glow: no canvas redraws on the Garage)
+    this.carBtn.classList.toggle('super-glow', isSuperLook(s.activeCar) && !s.settings.reducedMotion);
+    this.carBtn.style.setProperty('--led', kitColour('leds', style.kit?.leds) ?? c.trim);
   }
 
   // ---------------- Rendering ----------------
@@ -623,7 +662,9 @@ export class GarageView implements View {
     // one result line per merge site: where the merge started and what it ended as
     const sites = new Map<string, { at: SlotRef; f: Family; from: number; to: number; chain: number; rare: boolean }>();
     const flights: { html: string; from: DOMRect; to: DOMRect }[] = [];
-    const sheetOpen = !!document.querySelector('.sheet-back');
+    // merge payoffs: the partner part flies into the merge cell, then the new tier pops with a flash and a ring
+    const fuses: { at: SlotRef; html: string; dx: number; dy: number; delay: number; tier: number; q: string; f: Family }[] = [];
+    const sheetOpen = !!document.querySelector('.sheet-back:not(.closing)');
     if (ev.some((e) => e.type === 'fuse')) this.flushFx();
     for (const e of ev) {
       if (e.type === 'fuse') {
@@ -638,6 +679,11 @@ export class GarageView implements View {
         if (e.q === 'mint') cls.push('flash-mint');
         if (e.q === 'polished') cls.push('flash-pol');
         anim.set(k, cls);
+        if (!reduced) {
+          const src = this.cellFor(e.consumed);
+          const off = this.flightFrom(e.consumed, e.at);
+          if (src?.dataset.html && off) fuses.push({ at: e.at, html: src.dataset.html, dx: off.dx, dy: off.dy, delay, tier: e.tier, q: e.q, f: e.family });
+        }
         const { chain, at, q, tier, skipped } = e;
         this.later(() => {
           gsfx.merge(tier, chain);
@@ -725,6 +771,8 @@ export class GarageView implements View {
     if (placed && !ev.some((e) => e.type === 'fuse')) sfx.place();
     if (fuseCount > FX_CAP) this.floaterTop(`+${fuseCount - FX_CAP} more merges`, '');
     this.render(anim);
+    this.dropFly = null;
+    for (const f of fuses) this.fusePayoff(f);
     if (!reduced) for (const f of flights) this.fly(f.html, f.from, f.to);
     // a new part above the car's cap (a crate or a merge): offer to store it right there
     const fresh = [...sites.values()].map((x) => x.at).concat(ev.filter((e): e is Extract<GameEvent, { type: 'place' }> => e.type === 'place').map((e) => e.at));
@@ -741,7 +789,7 @@ export class GarageView implements View {
   private storeOffered = new Set<number | string>();
   private offerStore(refs: SlotRef[]) {
     const game = this.app.game;
-    if (!refs.length || !canStore(game) || document.querySelector('.sheet-back')) return;
+    if (!refs.length || !canStore(game) || document.querySelector('.sheet-back:not(.closing)')) return;
     const s = this.s;
     for (const at of refs) {
       const p = B.getPart(s, at);
@@ -849,6 +897,49 @@ export class GarageView implements View {
     setTimeout(() => f.remove(), 480);
   }
 
+  /**
+   * Where a merge's partner part starts its flight, as an offset from the merge cell: the drop point for a drag,
+   * else the partner's cell (board cells from the grid maths, so nothing reads layout in the middle of a merge).
+   */
+  private flightFrom(from: SlotRef, to: SlotRef): { dx: number; dy: number } | null {
+    const d = this.dropFly;
+    if (d && sameRef(d.to, to)) return { dx: d.dx, dy: d.dy };
+    if (from.zone !== 'board' || to.zone !== 'board') return null;
+    const cols = this.s.cols, step = this.cellPx + this.gapPx;
+    return { dx: ((from.i % cols) - (to.i % cols)) * step, dy: (Math.floor(from.i / cols) - Math.floor(to.i / cols)) * step };
+  }
+
+  /** The merge payoff in the merge cell: the partner flies in, then a flash, a ring (and sparks for a big one) as the new tier lands. */
+  private fusePayoff(f: { at: SlotRef; html: string; dx: number; dy: number; delay: number; tier: number; q: string; f: Family }) {
+    const cell = this.cellFor(f.at);
+    const tile = cell?.firstElementChild as HTMLElement | null;
+    if (!cell || !tile) return;
+    const flyMs = Math.hypot(f.dx, f.dy) > 4 ? 150 : 0;
+    const pop = f.delay + flyMs;
+    tile.style.setProperty('--mdelay', `${pop}ms`);
+    const kids: HTMLElement[] = [];
+    if (flyMs) {
+      const fl = h('div', { class: 'mfly', 'aria-hidden': 'true', html: f.html });
+      fl.style.setProperty('--dx', `${Math.round(f.dx)}px`);
+      fl.style.setProperty('--dy', `${Math.round(f.dy)}px`);
+      fl.style.setProperty('--fdelay', `${f.delay}ms`);
+      kids.push(fl);
+    }
+    const kind = f.q === 'mint' ? ' mint' : f.q === 'polished' ? ' pol' : f.tier >= 5 ? ' high' : '';
+    const ring = h('span', { class: `mfx ring${kind}`, 'aria-hidden': 'true' });
+    if (!kind) ring.style.setProperty('--ring', FAMILIES[f.f].color);
+    const flash = h('span', { class: 'mfx flash', 'aria-hidden': 'true' });
+    kids.push(flash, ring);
+    if (kind) {
+      const sp = h('span', { class: `mfx sparks${kind}`, 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'));
+      kids.push(sp);
+    }
+    for (const k of kids) k.style.setProperty('--mdelay', `${pop}ms`);
+    cell.classList.add('fusing');
+    cell.append(...kids);
+    setTimeout(() => { for (const k of kids) k.remove(); if (!cell.querySelector('.mfx, .mfly')) cell.classList.remove('fusing'); }, pop + 650);
+  }
+
   // ---------------- Input: pointer ----------------
   private refFromEl(el: Element | null): SlotRef | null {
     const c = el?.closest('[data-zone],[data-press]') as HTMLElement | null;
@@ -869,6 +960,7 @@ export class GarageView implements View {
       const p = B.getPart(this.s, ref);
       if (!p) return; // taps on empty cells are handled by click
       this.flushFx();
+      this.dropFly = null;
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       this.drag = { from: ref, id: e.pointerId, x0: e.clientX, y0: e.clientY, ghost: null };
     };
@@ -878,17 +970,23 @@ export class GarageView implements View {
       if (!d.ghost) {
         if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return;
         const c = this.cellFor(d.from)!;
-        d.ghost = h('div', { class: 'ghost', html: c.innerHTML });
-        d.ghost.style.setProperty('--cell', getComputedStyle(this.el).getPropertyValue('--cell'));
+        d.ghost = h('div', { class: 'ghost', html: c.dataset.html ?? '' });
+        d.ghost.style.setProperty('--cell', `${this.cellPx}px`);
         document.body.append(d.ghost);
         c.firstElementChild?.classList.add('dragging');
         gsfx.pick(B.getPart(this.s, d.from)?.t);
         this.setSel(null);
         this.renderHighlights();
       }
-      d.ghost.style.left = `${e.clientX}px`;
-      d.ghost.style.top = `${e.clientY}px`;
-      this.trackHover(e.clientX, e.clientY);
+      // the ghost follows on the compositor (a transform: no layout per move); hover feedback runs once per frame
+      d.ghost.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -95%) scale(1.12)`;
+      this.moveAt = { x: e.clientX, y: e.clientY };
+      if (!this.moveRaf) this.moveRaf = requestAnimationFrame(() => {
+        this.moveRaf = 0;
+        const m = this.moveAt;
+        this.moveAt = null;
+        if (m && this.drag?.ghost) this.trackHover(m.x, m.y);
+      });
       e.preventDefault();
     };
     const onUp = (e: PointerEvent) => {
@@ -897,9 +995,16 @@ export class GarageView implements View {
       this.drag = null;
       if (d.ghost) {
         d.ghost.remove();
+        this.moveAt = null;
         const under = document.elementFromPoint(e.clientX, e.clientY);
         const target = this.refFromEl(under);
         const fit = this.fitFromEl(under);
+        // a merge flies in from where the part was let go (the hit test above has just laid out: this read is free)
+        const tc = target && !sameRef(target, PRESS) ? this.cellFor(target) : null;
+        if (tc && target) {
+          const r = tc.getBoundingClientRect();
+          this.dropFly = { to: target, dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - this.cellPx * 0.56 - (r.top + r.height / 2) };
+        }
         this.hover = null;
         this.cellFor(d.from)?.firstElementChild?.classList.remove('dragging');
         if (fit) this.fitTo(d.from, fit);

@@ -11,11 +11,11 @@
 </style>
 </head>
 <body>
-<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?lit">Lit</a></nav>
+<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?lit">Lit</a></nav>
 <canvas id="c"></canvas>
 <script type="module">
   // Dev-only art sheet: every car at hero / card / race / thumbnail sizes, plus liveries, wheel sets, materials and race scenery.
-  import { drawCar, drawHeroCar, ART_CARS, FACTORY_LOOKS, LIVERIES, RIVAL_ART_IDS, carLengthM, serviceZones, tailLampPoint } from '/src/render/car.ts';
+  import { drawCar, drawCarGlow, drawHeroCar, ART_CARS, FACTORY_LOOKS, LIVERIES, RIVAL_ART_IDS, carLengthM, serviceZones, tailLampPoint } from '/src/render/car.ts';
   import { RIVAL_LOOKS, artOf, rivalCarModel } from '/src/data/rivalCars.ts';
   import { drawServiceBay, bayFloorY } from '/src/render/bay.ts';
   import { drawRevealSignature, REVEAL_SIGNATURE_CARS } from '/src/render/revealFx.ts';
@@ -85,6 +85,65 @@
           ctx.strokeStyle = '#ff4fd8'; ctx.lineWidth = 1;
           for (const b of [z.engine, ...z.wheels, z.body]) ctx.strokeRect(b.x, b.y, b.w, b.h);
         }
+      });
+    });
+  } else if (sheet === 'kit') {
+    // 1.15 body kits: every car stock vs three full builds, at showroom and race sizes
+    const BUILDS = [
+      { wheel: 'multi', kit: { rimfin: 'black', spoiler: 'lip', front: 'lip', skirts: 'street', exhaust: 'twin', tint: 'dark', decal: 'stickers', underglow: 'cyan', caliper: 'yellow' } },
+      { wheel: 'forged', kit: { rimfin: 'gold', spoiler: 'gt', front: 'splitter', arches: 'widebody', hood: 'carbon', exhaust: 'quad', tint: 'light', decal: 'number', caliper: 'red' }, livery: 'stripes' },
+      { wheel: 'deep', kit: { rimfin: 'chrome', spoiler: 'swan', front: 'canards', arches: 'boxed', skirts: 'carbon', hood: 'louvre', exhaust: 'burnt', tint: 'limo', decal: 'bolt', underglow: 'violet', caliper: 'blue' } },
+      { wheel: 'disc', kit: { rimfin: 'neon', spoiler: 'active', front: 'canards', skirts: 'lit', hood: 'vented', exhaust: 'center', tint: 'blue', decal: 'offset', underglow: 'pink', leds: 'gold', caliper: 'cyan' } },
+    ];
+    const SUPER = ['super', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest'];
+    const RH = Math.round((W / (q.has('compact') ? 3 : 5)) * 0.5) + 40;
+    const ctx = size(cars.length * RH);
+    cars.forEach((car, i) => {
+      const y0 = i * RH; bg(ctx, y0, RH);
+      ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${car.model} (${car.id})`, 10, y0 + 14);
+      const n = q.has('compact') ? 3 : 5, cw = W / n - 16;
+      const sets = q.has('compact') ? [null, BUILDS[1], SUPER.includes(car.id) ? BUILDS[3] : BUILDS[2]] : [null, ...BUILDS];
+      sets.forEach((b, k) => {
+        const x = 8 + k * (W / n), y = y0 + RH - 30;
+        const style = b ? { wheel: b.wheel, livery: b.livery, kit: { ...b.kit } } : undefined;
+        if (style && !SUPER.includes(car.id)) { if (style.kit.spoiler === 'active') style.kit.spoiler = 'swan'; delete style.kit.leds; }
+        if (style && car.id === 'tempest') delete style.kit.exhaust;
+        drawCar(ctx, car.id, x, y, cw * 0.86, { paint: car.paint, trim: car.trim, style, light: 0.5, wheelAngle: 0.3 });
+        drawCarGlow(ctx, car.id, x, y, cw * 0.86, car.paint, car.trim, style, 0.8);
+        if (!q.has('compact')) drawCar(ctx, car.id, x + cw * 0.62, y0 + 46, cw * 0.36, { paint: car.paint, trim: car.trim, style, cache: true, wheelAngle: 1, blur: 0.5 });
+        ctx.fillStyle = '#9fb0bf'; ctx.fillText(b ? `build ${k}` : 'stock', x, y + 18);
+      });
+    });
+  } else if (sheet === 'kitparts') {
+    // 1.15: every part of every slot on one car (?car=… picks it; default the Corsa)
+    const { KIT_ITEMS, KIT_SLOT_IDS } = await import('/src/data/kit.ts');
+    const id = only ?? 'beater';
+    const car = look(id);
+    const cols = 4, cw = W / cols - 20, RH = Math.round(cw * 0.5) + 30;
+    const rowsN = KIT_SLOT_IDS.reduce((a, sl) => a + Math.ceil(KIT_ITEMS.filter((i) => i.slot === sl).length / cols), 0);
+    const ctx = size(rowsN * RH + 20);
+    let r = 0;
+    for (const sl of KIT_SLOT_IDS) {
+      const items = KIT_ITEMS.filter((i) => i.slot === sl);
+      for (let k = 0; k < items.length; k++) {
+        const row = r + Math.floor(k / cols), col = k % cols;
+        if (col === 0) bg(ctx, row * RH, RH);
+        const x = 10 + col * (W / cols), y = row * RH + RH - 18;
+        drawCar(ctx, id, x, y, cw * 0.82, { paint: car.paint, trim: car.trim, style: { kit: { [sl]: items[k].value } }, light: 0.5, detail: true });
+        ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${sl}: ${items[k].value}`, x, y + 14);
+      }
+      r += Math.ceil(items.length / cols);
+    }
+  } else if (sheet === 'rims') {
+    const rims = ['steel', 'turbine', 'fivespoke', 'dish', 'wire', 'aero', 'gravel', 'race', 'multi', 'mesh', 'split', 'forged', 'mono', 'deep', 'mag', 'blade', 'fan', 'disc'];
+    const fins = [undefined, 'black', 'gold', 'bronze', 'white', 'red', 'neon', 'chrome'];
+    const ctx = size(rims.length * 120 + 20);
+    rims.forEach((r, i) => {
+      const y0 = i * 120; bg(ctx, y0, 120);
+      ctx.fillStyle = '#dfe6ec'; ctx.fillText(r, 8, y0 + 14);
+      fins.forEach((f, k) => {
+        const x = 60 + k * ((W - 60) / fins.length), cw = (W - 60) / fins.length - 10;
+        drawCar(ctx, 'gt', x - cw * 0.55, y0 + 100, cw * 1.9, { paint: '#d5dade', trim: '#d6202a', style: { wheel: r, kit: f ? { rimfin: f, caliper: 'yellow' } : undefined }, detail: true });
       });
     });
   } else if (sheet === 'race') {

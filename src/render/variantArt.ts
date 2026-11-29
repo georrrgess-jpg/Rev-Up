@@ -75,9 +75,11 @@ export const VARIANT_ART: Record<string, RivalArt> = {
         for (let i = 1; i < 8; i++) { const a = (i / 8) * Math.PI; k.ctx.beginPath(); k.ctx.arc(wx + Math.cos(a) * ar, d.r + 0.01 + Math.sin(a) * ar, 0.013, 0, Math.PI * 2); k.ctx.fill(); }
       }
       // the swan-neck wing: two stands from the top of the deck, the blade and its end plate
-      for (const u of [0.8, 0.2]) k.fill([k.P3(0.3, u, 0.84), k.P3(0.37, u, 0.84), k.P3(0.28, u, 1.17), k.P3(0.22, u, 1.17)], '#15171a');
-      foil(k, [k.pt(-0.14, 1.15), k.pt(0.52, 1.18), k.pt(0.5, 1.23), k.pt(-0.12, 1.22)], '#25282d', '#121316', RED);
-      k.fill([k.pt(-0.16, 1.07), k.pt(0.16, 1.09), k.pt(0.16, 1.29), k.pt(-0.16, 1.29)], '#191b1f');
+      if (!k.noWing) { // 1.15: a Customize spoiler takes its place
+        for (const u of [0.8, 0.2]) k.fill([k.P3(0.3, u, 0.84), k.P3(0.37, u, 0.84), k.P3(0.28, u, 1.17), k.P3(0.22, u, 1.17)], '#15171a');
+        foil(k, [k.pt(-0.14, 1.15), k.pt(0.52, 1.18), k.pt(0.5, 1.23), k.pt(-0.12, 1.22)], '#25282d', '#121316', RED);
+        k.fill([k.pt(-0.16, 1.07), k.pt(0.16, 1.09), k.pt(0.16, 1.29), k.pt(-0.16, 1.29)], '#191b1f');
+      }
       // a deep splitter and a roof intake ahead of the cage
       foil(k, [k.pt(3.8, 0.15), k.pt(4.14, 0.14), k.pt(4.14, 0.18), k.pt(3.8, 0.2)], '#22252a', '#111214');
       k.fill(k.topPatch(1.4, 1.7, 0.38, 0.62, 0.035), '#16181b');

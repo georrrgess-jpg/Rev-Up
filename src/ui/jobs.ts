@@ -246,7 +246,7 @@ export function initJobsFeedback(app: App, pill?: JobsPill) {
 }
 
 function flushLevel(app: App) {
-  if (!pendingLevel || app.busy || app.root.querySelector('.sheet .jb-levelup')) return;
+  if (!pendingLevel || app.busy || app.root.querySelector('.sheet-back:not(.closing) .jb-levelup')) return;
   const p = pendingLevel;
   pendingLevel = null;
   setTimeout(() => showLevelUp(app, p.level, p.reward), 350);

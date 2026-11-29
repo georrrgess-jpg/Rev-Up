@@ -77,14 +77,17 @@ let preview: EngineVoice | null = null;
 
 /**
  * Mechanic Shop: a short rev of this car with an engine of the given tier/quality (upgraded engines sound different:
- * more harmonics, cam lope, crackle; a fitted turbo whistles). Tier 0 = stock. Returns the rev's length in seconds.
+ * more harmonics, a lumpier cam, a higher rev ceiling, crackle; a fitted turbo whistles, hisses and blows off; a race
+ * gearbox whines and snaps through its shift; Tune-up stages open the exhaust and intake). Tier 0 = stock. The rev
+ * pulls through one upshift so the shift is heard too. Returns the rev's length in seconds.
  */
-export function previewEngine(car: CarId, engineTier: number, opts: { seconds?: number; quality?: PartQuality; turboTier?: number } = {}): number {
+export function previewEngine(car: CarId, engineTier: number, opts: { seconds?: number; quality?: PartQuality; turboTier?: number; turboQuality?: PartQuality; transTier?: number; transQuality?: PartQuality; tune?: number } = {}): number {
   unlockAudio(); // called from a tap: this is a user gesture
   stopPreview();
   const engine: PartLike | null = engineTier > 0 ? { t: engineTier, q: opts.quality ?? 'std' } : null;
-  const turbo: PartLike | null = opts.turboTier && opts.turboTier > 0 ? { t: opts.turboTier } : null;
-  const v = newEngine(car, engine, turbo);
+  const turbo: PartLike | null = opts.turboTier && opts.turboTier > 0 ? { t: opts.turboTier, q: opts.turboQuality ?? 'std' } : null;
+  const trans: PartLike | null = opts.transTier && opts.transTier > 0 ? { t: opts.transTier, q: opts.transQuality ?? 'std' } : null;
+  const v = newEngine(car, engine, turbo, { tune: opts.tune ?? 0, trans });
   if (!v) return 0;
   const seconds = Math.max(1.2, Math.min(6, opts.seconds ?? 2.6));
   const t = v.c.currentTime + 0.03;
@@ -93,6 +96,16 @@ export function previewEngine(car: CarId, engineTier: number, opts: { seconds?: 
   v.stop(end, 0.3);
   preview = v;
   return seconds;
+}
+
+/** The preview rev with everything fitted to this car now (its engine, turbo and gearbox, and its Tune-up stage):
+ *  e.g. right after a Tune-up is bought. */
+export function previewFitted(s: { installed?: Partial<Record<string, Partial<Record<string, PartLike | undefined>>>>; tune?: Partial<Record<string, number>> }, car: CarId, seconds?: number): number {
+  const fit = s.installed?.[car] ?? {};
+  return previewEngine(car, fit.engine?.t ?? 0, {
+    seconds, quality: fit.engine?.q, turboTier: fit.turbo?.t ?? 0, turboQuality: fit.turbo?.q,
+    transTier: fit.transmission?.t ?? 0, transQuality: fit.transmission?.q, tune: s.tune?.[car] ?? 0,
+  });
 }
 export function stopPreview() { preview?.stop(undefined, 0.12); preview = null; }
 

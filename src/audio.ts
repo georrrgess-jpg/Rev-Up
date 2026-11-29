@@ -1,4 +1,4 @@
-import { EngineVoice, resolveEngine, runScript, showcaseRev, type PartLike } from './audio-engine';
+import { EngineVoice, resolveEngine, runScript, showcaseRev, type PartLike, type VoiceExtras } from './audio-engine';
 // Synthesized sound (no audio files to download). The AudioContext is created lazily on the first user gesture so
 // the initial load stays focused on the first merge.
 //
@@ -76,6 +76,8 @@ const voices = new Set<EngineVoice>();
 export function live(): { ctx: AudioContext; mix: Mixer; noise: AudioBuffer } | null {
   return ctx && mix && noiseBuf ? { ctx, mix, noise: noiseBuf } : null;
 }
+/** Tests and offline renders: route every sound (one-shots, engines, nitro) into this context and mix. */
+export function bindContextForTest(c: BaseAudioContext, m: Mixer, n: AudioBuffer) { ctx = c as AudioContext; mix = m; noiseBuf = n; muted = false; }
 /** Run fn once the context exists (immediately if it already does). */
 export function onAudioReady(fn: () => void) { if (ctx) fn(); else readyHooks.push(fn); }
 export const isMuted = () => muted;
@@ -131,14 +133,17 @@ export function unlockAudio() {
 export function suspendAudio() { held = true; if (ctx && ctx.state === 'running') void ctx.suspend().catch(() => undefined); }
 export function resumeAudio() { held = false; if (ctx && ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => undefined); }
 
-/** A new engine voice on the engine bus (null when sound is locked or muted). */
-export function newEngine(car: string, engine?: PartLike | null, turbo?: PartLike | null): EngineVoice | null {
+/** A new engine voice on the engine bus (null when sound is locked or muted). `extras`: Tune-up stage, gearbox. */
+export function newEngine(car: string, engine?: PartLike | null, turbo?: PartLike | null, extras?: VoiceExtras): EngineVoice | null {
   if (!ctx || !mix || !noiseBuf || muted) return null;
-  const v = new EngineVoice(ctx, mix.engine, noiseBuf, resolveEngine(car, engine, turbo));
+  const v = new EngineVoice(ctx, mix.engine, noiseBuf, resolveEngine(car, engine, turbo, undefined, extras));
   voices.add(v);
   v.onStop = () => { /* removed once its sources have ended (see sweep) */ };
   return v;
 }
+/** The player's race engine (RaceAudio registers it), so a graded shift is voiced by the engine itself. */
+let playerVoice: EngineVoice | null = null;
+export function setPlayerVoice(v: EngineVoice | null) { playerVoice = v; }
 export function stopAllEngines() { if (ctx) for (const v of voices) v.stop(ctx.currentTime, 0.1); }
 /** Engines with sources still sounding (a scripted rev counts until its scheduled stop has ended). */
 export const liveEngineCount = () => [...voices].filter((v) => v.liveSources > 0).length;
@@ -210,11 +215,20 @@ export const sfx = {
   /** Kept for old callers: the race's nitro sound now comes from RaceAudio (audio-race.ts NitroSound), tied to the
    *  sim's boost state, so a boost is never voiced twice or out of step with the picture. */
   nitro(_perfect: boolean) { /* see NitroSound */ },
-  /** An upshift: a crisp clack when clean, a heavier clunk early or late, a buzz when the box had to shift itself. */
+  /** An upshift, by grade: the lever and the drivetrain taking up (a tight, low snick when clean, a duller thunk
+   *  early, a heavy clunk late, a grind when the box had to shift itself), all warm and low. The engine voices the
+   *  rest (its cut, crack, blow-off and crackle; a clean shift snaps, a late one bounces off the limiter first). */
   shift(grade: string) {
-    if (grade === 'clean' || grade === 'assist') { noise(0.05, 0.16, 0, 3200, 'highpass'); tone(660, 0.05, 'triangle', 0.07, 0.01); }
-    else if (grade === 'missed') { tone(110, 0.18, 'sawtooth', 0.09, 0, 80); noise(0.12, 0.18, 0, 500, 'lowpass'); }
-    else { noise(0.09, 0.2, 0, 900, 'bandpass'); tone(200, 0.08, 'square', 0.05, 0.01, 150); }
+    if (playerVoice && !playerVoice.stopped) { try { playerVoice.shiftGrade(grade); } catch { /* optional */ } }
+    if (grade === 'clean' || grade === 'assist') {
+      noise(0.03, 0.1, 0, 1500, 'bandpass'); tone(190, 0.05, 'triangle', 0.06, 0.004, 95);
+    } else if (grade === 'missed') {
+      noise(0.16, 0.12, 0, 900, 'bandpass'); tone(130, 0.16, 'triangle', 0.07, 0, 70); noise(0.1, 0.12, 0.05, 420, 'lowpass');
+    } else if (grade === 'late') {
+      noise(0.07, 0.15, 0, 700, 'lowpass'); tone(150, 0.1, 'triangle', 0.08, 0, 70);
+    } else { // early: a bog
+      noise(0.06, 0.12, 0, 600, 'lowpass'); tone(150, 0.12, 'sine', 0.09, 0, 80);
+    }
   },
   /** The shift light reaches the green band (cue for players who listen rather than look): the engine ducks under it. */
   shiftCue() { duckEngine(0.3, 0.1); tone(1320, 0.07, 'sine', 0.14); },

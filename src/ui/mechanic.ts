@@ -30,6 +30,7 @@ import { fmt, h } from './dom';
 import { fabBench } from './fabrication';
 import { openTestDrive, type TestDriveOpts } from './testDrive'; // 1.10 Test & Compare
 import { openBuilds } from './projects';
+import { openCustomize } from './customize'; // 1.15 Sound & Style
 import { overSteps, partOnCar } from '../core/overbuilt'; // Parts Progression: over-cap parts are Overbuilt
 import { capGoal } from '../core/shelf';
 import { goalOptions } from '../core/goals';
@@ -348,7 +349,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       const pv = p?.k === 'part' ? p.src.part : p?.k === 'order' ? { f: p.f, t: p.t, q: 'std' as const } : null;
       const eng = pv?.f === 'engine' ? pv : fit.engine;
       const tur = pv?.f === 'turbo' ? pv : fit.turbo;
-      previewEngine(car, eng?.t ?? 0, { quality: eng?.q ?? 'std', turboTier: tur?.t ?? 0 });
+      previewEngine(car, eng?.t ?? 0, { quality: eng?.q ?? 'std', turboTier: tur?.t ?? 0, turboQuality: tur?.q, transTier: (pv?.f === 'transmission' ? pv : fit.transmission)?.t ?? 0, tune: s.tune?.[car] ?? 0 });
     };
 
     const partsPanel = (s: GameState): (HTMLElement | null)[] => {
@@ -477,7 +478,11 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       return [...open.map((i) => styleChip(s, i)), ...locked.slice(0, 3).map((i) => lockedChip(i.name, lockText(i), i.kind === 'paint' ? i.value : undefined))];
     };
 
-    const wheelStyles = (s: GameState) => group('Wheel sets', 'Looks only. Bought once, fits every car.', [factoryChip(s, 'wheel', 'Factory'), ...kindItems(s, 'wheel')]);
+    /** 1.15: the full Customize screen (rims, wings, splitters, skirts, tint, underglow, decals…) for this car. */
+    const customizeBtn = (tab: 'rims' | 'spoiler') => h('button', {
+      class: 'btn wide mech-customize', onclick: () => openCustomize(app, car, { tab, onClose: () => { if (canvas.isConnected) { build(); draw(); } } }),
+    }, h('span', { class: 'stack' }, 'Customize', h('small', {}, 'Rims, wings, splitters, skirts, tint, underglow, decals')));
+    const wheelStyles = (s: GameState) => group('Wheel sets', 'Looks only. Bought once, fits every car.', [customizeBtn('rims'), factoryChip(s, 'wheel', 'Factory'), ...kindItems(s, 'wheel')]);
 
     const bodyPanel = (s: GameState): (HTMLElement | null)[] => {
       const cls = carById(car);
@@ -500,6 +505,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
         !s.blueprints.includes(CROWN_FINISH.name) && s.owned.includes('muscle') ? lockedChip(CROWN_FINISH.name, 'Win the Coastal Crown in a live race', CROWN_FINISH.paint) : null,
       ];
       return [
+        customizeBtn('spoiler'),
         group('Earned finishes', 'Won on the track. Free to apply on any car.', finishes),
         group('Colours', 'Bought once, fits every car.', kindItems(s, 'paint')),
         group('Premium paint', `For the ${cls.model} only. Looks only — no performance.`, [factoryChip(s, 'material', 'Gloss'), ...kindItems(s, 'material')]),

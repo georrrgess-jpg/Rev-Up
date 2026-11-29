@@ -213,7 +213,7 @@ export class RaceScreen {
     // the live race takes the player's SHIFT input; Quick Race and the bots shift for themselves
     this.sim = new RaceSim({ ...setup, shift: 'manual' });
     if (import.meta.env.DEV) (window as unknown as { __race?: RaceScreen }).__race = this;
-    this.hum = new RaceAudio(this.sim, app.game.state.installed?.[setup.player.car]); // engine voice with the fitted engine / turbo
+    this.hum = new RaceAudio(this.sim, { ...app.game.state.installed?.[setup.player.car], tune: app.game.state.tune?.[setup.player.car] }); // engine voice: fitted engine / turbo / gearbox and Tune-up stage
     this.reduced = app.game.state.settings.reducedMotion;
     // a retry of the same event soon after gets the short countdown: one tap and you are racing again
     const quick = !!this.test || (lastStart.id === setup.eventId && Date.now() - lastStart.at < 120_000);

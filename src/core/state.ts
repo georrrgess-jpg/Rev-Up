@@ -1,6 +1,7 @@
 import { installLegacyLoadout } from './install';
 import { sanitizeSurplus } from './projects'; // Scrap & surplus
 import { cleanGhosts } from './circuit'; // 1.9 Circuit ghosts
+import { cleanKit } from './style'; // 1.15 Sound & Style body kit
 import {
   ACTIVE_FAMILIES, BOARD_BASE, CarId, Family, NITRO_CAP, Quality, STARTER_CRATES, TRAY_SLOTS,
 } from '../data/tables';
@@ -155,7 +156,9 @@ export interface GameState {
   stars: Record<string, number>;
   /** The Main Event in progress: the next heat to race (0-based), or null. */
   knockout: { heat: number } | null;
-  style: Partial<Record<CarId, { wheel?: string; material?: string; restore?: number; livery?: string }>>;
+  style: Partial<Record<CarId, { wheel?: string; material?: string; restore?: number; livery?: string;
+    /** 1.15 Sound & Style: body kit parts fitted to this car, by slot (src/data/kit.ts). Optional. */
+    kit?: Partial<Record<import('../data/kit').KitSlot, string>> }>>;
   livePodiums: CarId[];
   /** last two events raced (live or quick), for the Fresh route Rep bonus */
   recentEvents: string[];
@@ -395,6 +398,21 @@ function sanitizeRedline(m: GameState, g: Partial<GameState>) {
   if (m.settings.filmSeen !== undefined && typeof m.settings.filmSeen !== 'string') delete m.settings.filmSeen;
 }
 
+/** 1.15 Sound & Style: each car's style entry may carry a body kit (optional). Unknown slots or parts are dropped,
+ *  a malformed entry is skipped; never fatal, so older saves load unchanged. */
+function sanitizeStyle(m: GameState, g: Partial<GameState>) {
+  const src: Record<string, unknown> = isObj(g.style) ? g.style : {};
+  const out: GameState['style'] = {};
+  for (const [car, v] of Object.entries(src)) {
+    if (!isObj(v) || car.length > 24) continue;
+    const entry = { ...v } as NonNullable<GameState['style'][CarId]>;
+    const kit = cleanKit(v.kit);
+    if (kit) entry.kit = kit; else Reflect.deleteProperty(entry, 'kit');
+    out[car as CarId] = entry;
+  }
+  m.style = out;
+}
+
 /** Migrate older save shapes forward. Returns null when the save cannot be used. */
 export function migrate(raw: unknown): GameState | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -424,6 +442,7 @@ export function migrate(raw: unknown): GameState | null {
   sanitizeCircuit(merged, g); // ---- 1.9 Circuit: shelf, goal pick, paid stages, upgrade credit
   cleanGhosts(merged); // ---- 1.9 Circuit time-trial ghosts (core/circuit.ts): malformed ones dropped
   sanitizeRedline(merged, g); // ---- 1.10 Redline: onboarding, Test & Compare runs, light effects
+  sanitizeStyle(merged, g); // ---- 1.15 Sound & Style: body kit per car
   if (fromV1) { merged.v = SAVE_VERSION; installLegacyLoadout(merged); }
   return validateState(merged).length === 0 ? merged : null;
 }
