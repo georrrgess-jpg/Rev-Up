@@ -1028,3 +1028,17 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--amber2
 @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 /* the lifted stage's lower edge fades into the room instead of ending in a line */
 .reveal .rv-cam::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 26%; pointer-events: none; background: linear-gradient(180deg, rgba(3,3,5,0), #030305 92%); }
+
+/* 1.15.1 tags never break across lines: each is one solid pill (it moves to the next line whole; very long ones end in …) */
+.tag { display: inline-block; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; line-height: 1.35; }
+.tag svg { vertical-align: -2px; }
+
+/* 1.15.1 race cards on phones: the text gets the full card width (no squeezed titles or wrapped chips); the buttons sit
+   in a row underneath, right-aligned, Race widest */
+@media (max-width: 560px) {
+  .evt-row { grid-template-columns: 1fr; }
+  .evt-row .name { overflow-wrap: break-word; }
+  .evt-row .row-btns { justify-content: flex-end; }
+  .evt-row .row-btns .btn:last-child { flex: 0 1 140px; }
+}
+.evt-row .course { white-space: nowrap; }
