@@ -14,12 +14,14 @@ const RIVAL_ART = { ...RIVAL_ONLY, ...VARIANT_ART }; // 1.10 Redline: lookups be
 // The same geometry is used in the Garage, Showroom, reveal and race; races use cached body layers with
 // live wheels, lights and nitro.
 
+import type { CarPose } from './carPose';
 export type P = { x: number; y: number };
 /** Profile vertex: x, y (metres, y up), corner radius, tag for the edge that starts here ('g' = glass). */
 export type V = [number, number, number?, string?];
 
 interface WheelStyle { kind: 'steel' | 'cover' | 'sport' | 'dish' | 'center' | 'aero' | 'gravel' | 'race' | 'forged' | 'split' | 'blade' | 'mag' | 'fan' | 'disc' | 'mesh' | 'multi' | 'mono' | 'deep'
-  /** 1.16 Night Shift: the Wisp's cream dimple discs and the Monsoon's deep lip dish */ | 'dimple' | 'lipdish'; rim: number; tire: string; side?: string; caliper?: string; rimCol?: string;
+  /** 1.16 Night Shift: the Wisp's cream dimple discs and the Monsoon's deep lip dish */ | 'dimple' | 'lipdish'
+  /** 1.17 Car Mastery: the Scamp's white pepperpots, the Vandal's gold five-slots, the Stiletto's twin-needle spokes */ | 'pot' | 'slot' | 'needle'; rim: number; tire: string; side?: string; caliper?: string; rimCol?: string;
   /** 1.15: a rim finish colour from the Customize screen (overrides the set's own metal); chrome adds a mirror sheen. */
   fin?: string; chrome?: boolean }
 
@@ -252,6 +254,44 @@ const DEFS: Record<string, CarDef> = {
     belt: 0.96, wheel: { kind: 'lipdish', rim: 0.76, tire: '#121213', side: '#1f1f21', caliper: '#f2b134', rimCol: '#3b4048' },
     cabin: { seat: '#2b2420' },
   },
+  // 1.17 Car Mastery — Scamp R: a tiny, stubby rally hatch on raised springs. Upright tail, a tall glasshouse, a short
+  // bonnet, open arches over white pepperpots, mud flaps, a light bar on the roof and two spotlights on the bonnet.
+  scamp: {
+    L: 3.42, width: 1.62, rx: 0.6, fx: 2.84, r: 0.3, tireW: 0.125, rearTireW: 0.125, sill: 0.36, archGap: 0.085, flare: 0.04,
+    profile: [[0.07, 0.36, 0.02], [0, 0.46, 0.03], [0, 0.84, 0.05], [0.05, 1.1, 0.06], [0.28, 1.42, 0.08], [0.5, 1.47, 0.1], [1.72, 1.48, 0.12, 'g'],
+      [2.32, 1.06, 0.03], [3.12, 0.97, 0.14], [3.4, 0.82, 0.06], [3.42, 0.48, 0.04], [3.34, 0.36, 0.02]],
+    glass: [
+      [[0.34, 1.13, 0.03], [0.54, 1.4, 0.05], [1.0, 1.42, 0.03], [1.06, 1.13, 0.02]],
+      [[1.16, 1.13, 0.02], [1.16, 1.42, 0.03], [1.7, 1.42, 0.05], [2.2, 1.12, 0.02]],
+    ],
+    belt: 1.1, wheel: { kind: 'pot', rim: 0.66, tire: '#1b1b1c', side: '#2a2a2c', caliper: '#d6402b', rimCol: '#f1f1ec' },
+    cabin: { seat: '#d6402b', cage: true },
+  },
+  // Vandal SS — a muscular street coupe: a raked stance (low nose, high tail), broad rear haunches over fat rear tyres, a
+  // short ducktail deck, a notchback roof, a long hood with a shaker scoop through it, black with gold.
+  vandal: {
+    L: 4.68, width: 1.96, rx: 0.92, fx: 3.66, r: 0.35, tireW: 0.13, rearTireW: 0.21, sill: 0.22, archGap: 0.03, flare: 0.075,
+    profile: [[0.08, 0.24, 0.02], [0, 0.36, 0.03], [0, 0.88, 0.03], [0.05, 1.0, 0.02], [0.7, 1.0, 0.08], [1.12, 1.03, 0.08], [1.75, 1.29, 0.16],
+      [2.38, 1.3, 0.12, 'g'], [2.96, 0.96, 0.04], [4.3, 0.8, 0.1], [4.64, 0.68, 0.06], [4.68, 0.36, 0.04], [4.58, 0.22, 0.02]],
+    glass: [
+      [[1.26, 1.04, 0.02], [1.72, 1.23, 0.08], [2.07, 1.25, 0.03], [2.07, 1.04, 0.02]],
+      [[2.16, 1.04, 0.02], [2.16, 1.25, 0.03], [2.34, 1.25, 0.05], [2.84, 1.0, 0.02]],
+    ],
+    belt: 1.0, wheel: { kind: 'slot', rim: 0.68, tire: '#141414', side: '#202020', caliper: '#e8b23a', rimCol: '#e8b23a' },
+    cabin: { seat: '#2a2420' },
+  },
+  // Stiletto LT — a low long-tail supercar: a needle nose, a narrow canopy set far forward, a very long tail with a
+  // centre fin, needle-spoke wheels, white with violet.
+  stiletto: {
+    L: 5.34, width: 2.0, rx: 1.4, fx: 4.36, r: 0.35, tireW: 0.14, rearTireW: 0.17, sill: 0.13, archGap: 0.018, flare: 0.03,
+    profile: [[0.04, 0.2, 0.02], [0, 0.32, 0.02], [0, 0.6, 0.04], [0.14, 0.72, 0.08], [1.0, 0.8, 0.3], [2.3, 0.97, 0.3], [3.02, 1.05, 0.18, 'g'],
+      [3.66, 0.76, 0.08], [4.85, 0.52, 0.28], [5.3, 0.34, 0.08], [5.34, 0.25, 0.03], [5.24, 0.13, 0.02]],
+    glass: [
+      [[2.42, 0.86, 0.04], [2.74, 0.99, 0.1], [3.0, 1.0, 0.06], [3.54, 0.79, 0.03]],
+    ],
+    belt: 0.8, wheel: { kind: 'needle', rim: 0.8, tire: '#111113', side: '#1c1c1f', caliper: '#7a3cf0', rimCol: '#d9dce2' },
+    cabin: { seat: '#7a3cf0', single: true },
+  },
 };
 
 /** Engine bay for the service bay (hood / engine cover): span along the car, layout, cam-cover colour. */
@@ -275,6 +315,9 @@ const ENGINES: Record<string, EngineDef> = {
   tempest: { x0: 0.6, x1: 1.75, mid: true, kind: 'e4', col: '#5ef2ff', hybrid: true },
   wisp: { x0: 0.3, x1: 0.98, mid: true, kind: 'i4', col: '#1f8a5b', lid: 'louvre' },
   monsoon: { x0: 2.95, x1: 4.35, kind: 'i6', col: '#f2b134', turbo: 1 },
+  scamp: { x0: 2.4, x1: 3.2, kind: 'i4', col: '#d6402b', turbo: 1 },
+  vandal: { x0: 3.0, x1: 4.3, kind: 'v8', col: '#e8b23a' },
+  stiletto: { x0: 0.95, x1: 2.25, mid: true, kind: 'v8', col: '#7a3cf0', hybrid: true, lid: 'glass' },
 };
 // opponent-only bodies (src/render/rivalArt.ts) join the same table, so geometry, sprites and lamps work as for any car
 for (const [id, a] of Object.entries(RIVAL_ART)) DEFS[id] = a.def;
@@ -297,9 +340,10 @@ export const FACTORY_LOOKS: Record<string, { paint: string; trim: string }> = {
   tempest: { paint: '#101418', trim: '#5ef2ff' },
   wisp: { paint: '#e8e4d8', trim: '#1f8a5b' },
   monsoon: { paint: '#2a3b5c', trim: '#f2b134' },
+  scamp: { paint: '#f2f0e6', trim: '#d6402b' }, vandal: { paint: '#1d1d22', trim: '#e8b23a' }, stiletto: { paint: '#e7e9ee', trim: '#7a3cf0' }, // 1.17
 };
 /** Ids that have their own drawing (the rest fall back to the muscle body). */
-export const ART_CARS = ['junker', 'beater', 'hothatch', 'muscle', 'tourer', 'tuner', 'super', 'rally', 'gt', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest', 'kestrelr' /* 1.10 Redline */, 'wisp', 'monsoon' /* 1.16 Night Shift */] as const;
+export const ART_CARS = ['junker', 'beater', 'hothatch', 'muscle', 'tourer', 'tuner', 'super', 'rally', 'gt', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest', 'kestrelr' /* 1.10 Redline */, 'wisp', 'monsoon' /* 1.16 Night Shift */, 'scamp', 'vandal', 'stiletto' /* 1.17 Car Mastery */] as const;
 /** The supercars shown on a turning platform under a spotlight in the Showroom. */
 export const PLATFORM_CARS: readonly string[] = ['vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest'];
 /** Mid-engined cars (engine / motors behind the cabin): the service bay opens the rear cover on these. */
@@ -317,6 +361,7 @@ const TAILS: Record<string, { x: number; y: number; len: number }> = {
   sovereign: { x: 0.27, y: 0.72, len: 0.55 },
   ardent: { x: 0.06, y: 0.62, len: 0.1 }, meridian: { x: 0.36, y: 0.655, len: 0.7 }, tempest: { x: 0.16, y: 0.74, len: 0.3 },
   wisp: { x: 0.07, y: 0.62, len: 0.07 }, monsoon: { x: 0.05, y: 0.72, len: 0.12 },
+  scamp: { x: 0.04, y: 0.86, len: 0.1 }, vandal: { x: 0.04, y: 0.8, len: 0.16 }, stiletto: { x: 0.05, y: 0.58, len: 0.1 },
 };
 const tailOf = (id: string) => TAILS[id] ?? RIVAL_ART[id]?.tail ?? TAILS.muscle;
 /** Canvas position of the near-side tail lamp for a car drawn with drawCar(ctx, id, x, y, w, …), plus its length in px. */
@@ -326,7 +371,7 @@ export function tailLampPoint(id: CarId | string, x: number, y: number, w: numbe
 }
 
 /** Height of the headlamp centres on the front plane. */
-const lampY = (id: string) => ({ hothatch: 0.54, junker: 0.59, beater: 0.65, muscle: 0.7, tourer: 0.63, tuner: 0.62, super: 0.5, rally: 0.66, gt: 0.6, proto: 0.5, vireo: 0.44, mako: 0.53, sovereign: 0.42, ardent: 0.55, meridian: 0.53, tempest: 0.5, wisp: 0.49, monsoon: 0.64 } as Record<string, number>)[id] ?? RIVAL_ART[id]?.lampY ?? 0.65;
+const lampY = (id: string) => ({ hothatch: 0.54, junker: 0.59, beater: 0.65, muscle: 0.7, tourer: 0.63, tuner: 0.62, super: 0.5, rally: 0.66, gt: 0.6, proto: 0.5, vireo: 0.44, mako: 0.53, sovereign: 0.42, ardent: 0.55, meridian: 0.53, tempest: 0.5, wisp: 0.49, monsoon: 0.64, scamp: 0.72, vandal: 0.58, stiletto: 0.42 } as Record<string, number>)[id] ?? RIVAL_ART[id]?.lampY ?? 0.65;
 
 // ---------------------------------------------------------------- colour helpers
 
@@ -514,6 +559,9 @@ export interface CarDrawOpts {
   light?: number;
   /** 1.15: 0..1 brightness of the supercar LED blades (the idle breathing glow; default 0.8). */
   pulse?: number;
+  /** 1.17: race body pose (launch squat, shift settle, nitro surge; src/render/carPose.ts). The body pitches over
+   *  wheels that stay on the road. */
+  pose?: CarPose;
 }
 
 export type WheelSetId = 'steel' | 'turbine' | 'fivespoke' | 'dish' | 'wire' | 'aero' | 'gravel' | 'race'
@@ -659,13 +707,14 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
     // fully blurred at race speed: spokes cannot be seen, so draw only the smeared disc (cheaper than the rim)
     ctx.fillStyle = '#07080a';
     ctx.beginPath(); ctx.arc(0, 0, R * 1.02, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = fin ? lit(fin, -0.3) : k === 'dimple' ? 'rgb(196,190,172)' : k === 'steel' ? 'rgb(70,74,77)' : k === 'gravel' ? 'rgb(190,192,188)' : k === 'mag' ? 'rgb(122,92,58)' : k === 'fan' ? 'rgb(172,180,190)' : dark ? 'rgb(52,54,60)' : k === 'blade' ? 'rgb(150,154,158)' : 'rgb(96,101,106)';
+    ctx.fillStyle = fin ? lit(fin, -0.3) : k === 'pot' ? 'rgb(206,206,200)' : k === 'slot' ? 'rgb(176,134,44)' : k === 'needle' ? 'rgb(120,126,136)' : k === 'dimple' ? 'rgb(196,190,172)' : k === 'steel' ? 'rgb(70,74,77)' : k === 'gravel' ? 'rgb(190,192,188)' : k === 'mag' ? 'rgb(122,92,58)' : k === 'fan' ? 'rgb(172,180,190)' : dark ? 'rgb(52,54,60)' : k === 'blade' ? 'rgb(150,154,158)' : 'rgb(96,101,106)';
     ctx.beginPath(); ctx.arc(0, 0, R * 0.92, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = fin ? lit(fin, 0.1) : k === 'dimple' ? 'rgb(232,228,214)' : k === 'lipdish' ? 'rgb(60,64,70)' : k === 'steel' ? 'rgb(120,124,126)' : k === 'gravel' ? 'rgb(232,233,228)' : k === 'race' || k === 'aero' ? (d.wheel.caliper ?? '#888') : k === 'mag' ? 'rgb(176,136,84)' : k === 'disc' ? 'rgb(36,42,50)' : 'rgb(170,176,182)';
+    ctx.fillStyle = fin ? lit(fin, 0.1) : k === 'pot' ? 'rgb(30,32,36)' : k === 'slot' ? 'rgb(20,21,24)' : k === 'needle' ? 'rgb(122,60,240)' : k === 'dimple' ? 'rgb(232,228,214)' : k === 'lipdish' ? 'rgb(60,64,70)' : k === 'steel' ? 'rgb(120,124,126)' : k === 'gravel' ? 'rgb(232,233,228)' : k === 'race' || k === 'aero' ? (d.wheel.caliper ?? '#888') : k === 'mag' ? 'rgb(176,136,84)' : k === 'disc' ? 'rgb(36,42,50)' : 'rgb(170,176,182)';
     ctx.beginPath(); ctx.arc(0, 0, R * 0.55, 0, Math.PI * 2); ctx.fill();
     if (k === 'disc') { ctx.strokeStyle = d.wheel.caliper ?? '#5ef2ff'; ctx.lineWidth = R * 0.05; ctx.beginPath(); ctx.arc(0, 0, R * 0.86, 0, Math.PI * 2); ctx.stroke(); }
     ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = R * 0.04;
     for (const q of [0.45, 0.72]) { ctx.beginPath(); ctx.arc(0, 0, R * q, angle % 6, (angle % 6) + 2.2); ctx.stroke(); }
+    raceRim(ctx, d, R, angle, blur); // 1.17: the wheel's own pattern and a lit lip, readable at race size
     if (braked && d.wheel.caliper) {
       // the caliper does not spin, so it stays sharp through the blur and carries the car's colour into the race
       ctx.fillStyle = d.wheel.caliper;
@@ -683,7 +732,7 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
   ctx.beginPath(); ctx.arc(D.x * 0.05, D.y * 0.05, R * 0.94, 0, Math.PI * 2); ctx.fill();
   if (braked) {
     // brake disc (with a machined ring) and caliper sit behind the spokes and do not rotate
-    const big = k === 'race' || k === 'aero' || k === 'forged' || k === 'split' || k === 'blade' || k === 'mag' || k === 'fan' || k === 'disc' || k === 'mesh' || k === 'mono' || k === 'deep' || k === 'multi' || k === 'lipdish' || k === 'dimple';
+    const big = k === 'race' || k === 'aero' || k === 'forged' || k === 'split' || k === 'blade' || k === 'mag' || k === 'fan' || k === 'disc' || k === 'mesh' || k === 'mono' || k === 'deep' || k === 'multi' || k === 'lipdish' || k === 'dimple' || k === 'pot' || k === 'slot' || k === 'needle';
     const disc = ctx.createRadialGradient(-R * 0.2, R * 0.2, R * 0.1, 0, 0, R * 0.8);
     if (big) { disc.addColorStop(0, '#5d6268'); disc.addColorStop(0.6, '#3d4146'); disc.addColorStop(1, '#2a2d31'); } // carbon-ceramic
     else { disc.addColorStop(0, '#9aa1a8'); disc.addColorStop(1, '#4d5258'); }
@@ -1020,6 +1069,48 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
     }
     ctx.fillStyle = d.wheel.caliper && !fin ? d.wheel.caliper : '#d8dde2'; ctx.beginPath(); ctx.arc(0, 0, R * 0.15, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#1a1c20'; ctx.beginPath(); ctx.arc(0, 0, R * 0.07, 0, Math.PI * 2); ctx.fill();
+  } else if (k === 'pot') {
+    // 1.17 the Scamp's rally pepperpot: a flat white disc with eight round holes on a ring, a dark centre cap
+    const col = fin ?? d.wheel.rimCol ?? '#f1f1ec';
+    const fg = ctx.createRadialGradient(-R * 0.3, R * 0.35, R * 0.05, 0, 0, R);
+    fg.addColorStop(0, lit(col, 0.3)); fg.addColorStop(0.75, col); fg.addColorStop(1, lit(col, -0.35));
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = R * 0.035; ctx.beginPath(); ctx.arc(0, 0, R * 0.86, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#0c0d0f';
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; ctx.beginPath(); ctx.arc(Math.cos(a) * R * 0.6, Math.sin(a) * R * 0.6, R * 0.13, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#1a1c20'; ctx.beginPath(); ctx.arc(0, 0, R * 0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = d.wheel.caliper && !fin ? d.wheel.caliper : lit(col, -0.4); ctx.beginPath(); ctx.arc(0, 0, R * 0.1, 0, Math.PI * 2); ctx.fill();
+  } else if (k === 'slot') {
+    // 1.17 the Vandal's five-slot: a polished lip, a gold face cut by five fat rounded slots, a black centre
+    const col = fin ?? d.wheel.rimCol ?? '#e8b23a';
+    const lip = ctx.createLinearGradient(-R, R, R, -R);
+    lip.addColorStop(0, '#ffffff'); lip.addColorStop(0.45, '#9ea4a9'); lip.addColorStop(0.55, '#eceff1'); lip.addColorStop(1, '#6f777e');
+    ctx.fillStyle = lip; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+    const face = ctx.createRadialGradient(-R * 0.25, R * 0.3, R * 0.05, 0, 0, R * 0.86);
+    face.addColorStop(0, lit(col, 0.35)); face.addColorStop(1, lit(col, -0.3));
+    ctx.fillStyle = face; ctx.beginPath(); ctx.arc(0, 0, R * 0.86, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0a0b0d';
+    for (let i = 0; i < 5; i++) {
+      ctx.save(); ctx.rotate((i * Math.PI * 2) / 5 + 0.63);
+      ctx.beginPath(); ctx.ellipse(R * 0.55, 0, R * 0.2, R * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#111215'; ctx.beginPath(); ctx.arc(0, 0, R * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, R * 0.08, 0, Math.PI * 2); ctx.fill();
+  } else if (k === 'needle') {
+    // 1.17 the Stiletto's needle spokes: seven pairs of thin silver spokes over a dark barrel, a violet centre lock
+    const col = fin ?? d.wheel.rimCol ?? '#d9dce2';
+    ctx.strokeStyle = lit(col, 0.2); ctx.lineWidth = R * 0.07; ctx.beginPath(); ctx.arc(0, 0, R * 0.95, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const a = (i * Math.PI * 2) / 7;
+      for (const o of [-0.1, 0.1]) {
+        ctx.strokeStyle = o < 0 ? lit(col, 0.25) : lit(col, -0.2); ctx.lineWidth = R * 0.055;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 0.2, Math.sin(a) * R * 0.2); ctx.lineTo(Math.cos(a + o * 1.6) * R * 0.92, Math.sin(a + o * 1.6) * R * 0.92); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = lit(col, -0.1); ctx.beginPath(); ctx.arc(0, 0, R * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = d.wheel.caliper && !fin ? d.wheel.caliper : '#30343a'; ctx.beginPath(); ctx.arc(0, 0, R * 0.12, 0, Math.PI * 2); ctx.fill();
   } else if (k === 'deep') {
     // 1.15 stepped deep-dish: a huge polished lip with a step, eight short spokes deep in the barrel
     const col = fin ?? d.wheel.rimCol ?? '#2a2d32';
@@ -1106,7 +1197,54 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
     ctx.globalAlpha = 1;
     if (k === 'disc') { ctx.strokeStyle = d.wheel.caliper ?? '#5ef2ff'; ctx.lineWidth = R * 0.04; ctx.beginPath(); ctx.arc(0, 0, R * 0.84, 0, Math.PI * 2); ctx.stroke(); }
   }
+  if (!detail) { ctx.rotate(angle); raceLip(ctx, R); } // 1.17: a lit lip at race size (fixed to the light, not the spin)
   ctx.restore();
+}
+
+/** 1.17 Car Mastery: how each wheel reads at race size: bold spokes (count, width) or holes, and the face's tone. */
+const RACE_RIMS: Record<string, { n: number; w: number; holes?: boolean; twin?: boolean }> = {
+  steel: { n: 6, w: 0.2, holes: true }, cover: { n: 10, w: 0.1 }, sport: { n: 5, w: 0.2 }, dish: { n: 5, w: 0.1, holes: true },
+  center: { n: 6, w: 0.16 }, aero: { n: 3, w: 0.3 }, gravel: { n: 6, w: 0.22 }, race: { n: 6, w: 0.14 }, forged: { n: 5, w: 0.12, twin: true },
+  split: { n: 5, w: 0.12, twin: true }, blade: { n: 7, w: 0.14 }, mag: { n: 4, w: 0.26 }, fan: { n: 12, w: 0.08 }, disc: { n: 0, w: 0 },
+  mesh: { n: 10, w: 0.08 }, multi: { n: 10, w: 0.09 }, mono: { n: 5, w: 0.2 }, deep: { n: 5, w: 0.18 }, dimple: { n: 4, w: 0.18, holes: true },
+  lipdish: { n: 6, w: 0.1, holes: true }, pot: { n: 8, w: 0.16, holes: true }, slot: { n: 5, w: 0.2 }, needle: { n: 7, w: 0.08, twin: true },
+};
+
+/** The blurred race wheel's pattern: a few bold spokes (or holes) turning slowly, so each design still reads at speed. */
+function raceRim(ctx: CanvasRenderingContext2D, d: CarDef, R: number, angle: number, blur: number) {
+  const s = RACE_RIMS[d.wheel.kind];
+  if (s && s.n) {
+    const fin = d.wheel.fin, base = fin ?? d.wheel.rimCol ?? '#b8bec4';
+    const L = lum(hexOf(base));
+    const col = L > 0.35 ? 'rgba(8,10,13,' : 'rgba(225,230,236,';
+    ctx.save(); ctx.rotate(-angle * 0.06); // a slow strobe of the real spin
+    ctx.globalAlpha = Math.max(0.35, 0.8 - (blur - 0.6) * 0.8);
+    if (s.holes) {
+      ctx.fillStyle = col + '0.7)';
+      for (let i = 0; i < s.n; i++) { const a = (i / s.n) * Math.PI * 2; ctx.beginPath(); ctx.arc(Math.cos(a) * R * 0.62, Math.sin(a) * R * 0.62, R * s.w * 0.8, 0, Math.PI * 2); ctx.fill(); }
+    } else {
+      ctx.strokeStyle = col + '0.55)'; ctx.lineWidth = R * s.w; ctx.lineCap = 'butt';
+      ctx.beginPath();
+      for (let i = 0; i < s.n; i++) {
+        const a = (i / s.n) * Math.PI * 2;
+        for (const o of s.twin ? [-0.09, 0.09] : [0]) { ctx.moveTo(Math.cos(a + o) * R * 0.3, Math.sin(a + o) * R * 0.3); ctx.lineTo(Math.cos(a + o * 1.4) * R * 0.86, Math.sin(a + o * 1.4) * R * 0.86); }
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  raceLip(ctx, R);
+}
+
+/** A bright upper lip and a dark lower lip on the rim (y is up here): the wheel reads as a round, lit object. */
+function raceLip(ctx: CanvasRenderingContext2D, R: number) {
+  const T = ctx.getTransform();
+  const px = 1 / (Math.hypot(T.a, T.b) || 1);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,0.78)'; ctx.lineWidth = Math.max(R * 0.07, 1.1 * px);
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.97, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = Math.max(R * 0.06, 1 * px);
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.97, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
 }
 
 /** A carbon diffuser wedge under the tail, with its strakes. */
@@ -1489,7 +1627,7 @@ function paintMaterial(c: Ctx) {
 /** How sharply each car's clearcoat reflects (0 = chalky, 1 = show finish): the starter is worn, the top cars glassy. */
 const GLOSS: Record<string, number> = {
   junker: 0.05, beater: 0.4, hothatch: 0.62, muscle: 0.7, tourer: 0.85, tuner: 0.55, super: 0.9, rally: 0.5, gt: 0.78, proto: 0.95,
-  vireo: 1, mako: 0.9, sovereign: 1, ardent: 0.85, meridian: 1, tempest: 1, kestrelr: 0.72, wisp: 0.8, monsoon: 0.9,
+  vireo: 1, mako: 0.9, sovereign: 1, ardent: 0.85, meridian: 1, tempest: 1, kestrelr: 0.72, wisp: 0.8, monsoon: 0.9, scamp: 0.55, vandal: 0.82, stiletto: 1,
 };
 function glossOf(c: Ctx): number {
   if (c.mat === 'matte') return 0.12;
@@ -1656,7 +1794,7 @@ function liveryCol(c: Ctx): string {
   return lum(c.paint) > 0.5 ? '#15171b' : '#f4f2ec';
 }
 /** Each car's race number when a livery calls for one. */
-const NUMBERS: Record<string, string> = { junker: '11', beater: '4', hothatch: '16', muscle: '45', tourer: '7', tuner: '86', super: '1', rally: '5', gt: '27', proto: '01', vireo: '9', mako: '88', sovereign: '00', ardent: '3', meridian: '12', tempest: 'E4', wisp: '7', monsoon: '23' };
+const NUMBERS: Record<string, string> = { junker: '11', beater: '4', hothatch: '16', muscle: '45', tourer: '7', tuner: '86', super: '1', rally: '5', gt: '27', proto: '01', vireo: '9', mako: '88', sovereign: '00', ardent: '3', meridian: '12', tempest: 'E4', wisp: '7', monsoon: '23', scamp: '14', vandal: '69', stiletto: '01' };
 
 function roundel(c: Ctx, x: number, y: number, r: number, num: string, square = false) {
   const { ctx } = c;
@@ -2169,6 +2307,60 @@ function panelDetails(c: Ctx) {
     ctx.fillStyle = '#060708'; ctx.beginPath(); ctx.ellipse(-0.055, 0.23, 0.028, 0.055, 0, 0, Math.PI * 2); ctx.fill();
     }
     if (detail) { ctx.save(); ctx.translate(d.rx + 0.62, d.sill + 0.1); ctx.scale(0.0085, -0.0085); ctx.fillStyle = acc; ctx.font = 'italic 900 11px sans-serif'; ctx.fillText('GT-T', 0, 0); ctx.restore(); }
+  } else if (id === 'scamp') {
+    // 1.17 Scamp R: a white/red rally livery (a red flash that kicks up over the rear wheel and a door number), a black
+    // gravel guard along the high sill, a tow strap, a square tail lamp and a fat black side-exit mirror
+    const red = c.stripe ?? trim;
+    seam(ctx, [[1.12, 1.1], [1.13, 0.6], [1.18, lo]]);
+    seam(ctx, [[2.26, 1.08], [2.3, 0.6], [2.2, lo]]);
+    if (detail) handle(ctx, 1.26, 0.98);
+    fillPts(ctx, [pt(0.06, 0.78), pt(0.86, 0.8), pt(1.1, 0.98), pt(3.34, 0.9), pt(3.34, 0.8), pt(1.16, 0.86), pt(0.92, 0.7), pt(0.06, 0.68)], red);
+    fillPts(ctx, [pt(1.16, 0.86), pt(3.34, 0.8), pt(3.34, 0.77), pt(1.18, 0.83)], '#16181c');
+    if (!c.liv) roundel(c, 1.7, 0.62, 0.15, NUMBERS.scamp);
+    fillPts(ctx, [pt(d.rx + d.r + 0.12, d.sill - 0.01), pt(d.fx - d.r - 0.14, d.sill - 0.01), pt(d.fx - d.r - 0.16, d.sill + 0.11), pt(d.rx + d.r + 0.14, d.sill + 0.11)], '#15171a');
+    ctx.fillStyle = '#e8c21d'; ctx.fillRect(-0.04, 0.46, 0.06, 0.1);
+    ctx.fillStyle = '#b8241c'; ctx.beginPath(); ctx.roundRect(0.0, 0.8, 0.1, 0.16, 0.02); ctx.fill();
+    ctx.fillStyle = '#e7932b'; ctx.fillRect(0.0, 0.8, 0.1, 0.035);
+    mirror(ctx, 2.24, 1.1, '#16181c');
+  } else if (id === 'vandal') {
+    // 1.17 Vandal SS: broad rear haunches (a lit crescent over the fat rear tyre), a gold hockey-stick stripe, a notch
+    // of a side vent, twin side pipes ahead of the rear wheel, a gold script
+    const gold = c.stripe ?? trim;
+    const hx = d.rx, ar = d.r + d.archGap + d.flare * 0.5;
+    const hg = ctx.createLinearGradient(0, d.sill + ar * 1.6, 0, d.sill);
+    hg.addColorStop(0, lit(paint, 0.3)); hg.addColorStop(0.5, lit(paint, 0.08)); hg.addColorStop(1, lit(paint, -0.2));
+    const haunch: P[] = [];
+    for (let k = 0; k <= 14; k++) { const a = Math.PI * (0.06 + 0.88 * (k / 14)); haunch.push(pt(hx + Math.cos(a) * (ar + 0.2), d.r + Math.sin(a) * (ar + 0.15))); }
+    for (let k = 14; k >= 0; k--) { const a = Math.PI * (0.06 + 0.88 * (k / 14)); haunch.push(pt(hx + Math.cos(a) * (ar + 0.02), d.r + Math.sin(a) * (ar + 0.02))); }
+    fillPts(ctx, haunch, hg);
+    seam(ctx, [[1.22, 1.02], [1.24, 0.55], [1.32, lo]]);
+    seam(ctx, [[2.88, 0.97], [2.92, 0.55], [2.84, lo]]);
+    if (detail) handle(ctx, 2.6, 0.88, true);
+    // the hockey stick: along the shoulder, then down in front of the haunch
+    fillPts(ctx, [pt(4.5, 0.8), pt(1.62, 0.86), pt(1.42, 0.62), pt(1.36, 0.62), pt(1.56, 0.9), pt(4.5, 0.84)], gold);
+    fillPts(ctx, [pt(3.0, 0.56), pt(3.24, 0.56), pt(3.2, 0.72), pt(3.04, 0.7)], '#060709');
+    for (const y of [0.24, 0.31]) { ctx.fillStyle = '#c9ced3'; ctx.beginPath(); ctx.roundRect(d.rx + d.r + 0.18, y, 0.36, 0.05, 0.025); ctx.fill(); ctx.fillStyle = '#08090b'; ctx.beginPath(); ctx.ellipse(d.rx + d.r + 0.2, y + 0.025, 0.012, 0.02, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#a5201b'; ctx.beginPath(); ctx.roundRect(0.0, 0.74, 0.08, 0.12, 0.02); ctx.fill();
+    ctx.fillStyle = '#e5932a'; ctx.beginPath(); ctx.roundRect(4.42, 0.56, 0.15, 0.045, 0.02); ctx.fill();
+    if (detail) { ctx.save(); ctx.translate(3.3, 0.6); ctx.scale(0.009, -0.009); ctx.fillStyle = gold; ctx.font = 'italic 900 11px sans-serif'; ctx.fillText('SS', 0, 0); ctx.restore(); }
+    mirror(ctx, 2.84, 1.0, paint);
+  } else if (id === 'stiletto') {
+    // 1.17 Stiletto LT: a needle-thin violet line from the nose to the tail, a long scalloped intake ahead of the rear
+    // wheel, a carbon blade sill, the tail's light strip, a slim mirror
+    const vio = c.stripe ?? trim;
+    seam(ctx, [[3.48, 0.79], [3.52, 0.45], [3.44, lo]]);
+    seam(ctx, [[2.38, 0.86], [2.4, 0.45], [2.46, lo]]);
+    fillPts(ctx, [pt(5.2, 0.42), pt(2.6, 0.62), pt(0.06, 0.6), pt(0.06, 0.575), pt(2.6, 0.596), pt(5.2, 0.4)], vio);
+    ctx.fillStyle = '#04060a';
+    ctx.beginPath(); ctx.moveTo(2.32, 0.7); ctx.quadraticCurveTo(2.0, 0.7, 1.86, 0.56); ctx.lineTo(1.84, 0.3); ctx.quadraticCurveTo(2.06, 0.36, 2.26, 0.3); ctx.quadraticCurveTo(2.18, 0.5, 2.32, 0.7); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = lit(paint, 0.4); ctx.lineWidth = 0.014; ctx.stroke();
+    carbon(ctx, [pt(d.rx + d.r + 0.06, d.sill - 0.01), pt(d.fx - d.r - 0.06, d.sill - 0.01), pt(d.fx - d.r - 0.08, d.sill + 0.08), pt(d.rx + d.r + 0.08, d.sill + 0.08)]);
+    ctx.fillStyle = '#12070a'; ctx.fillRect(0.0, 0.55, 0.5, 0.05);
+    ctx.fillStyle = '#ff2b3a'; ctx.fillRect(0.0, 0.565, 0.48, 0.016);
+    if (detail) { ctx.save(); ctx.translate(0.7, 0.42); ctx.scale(0.01, -0.01); ctx.fillStyle = vio; ctx.font = 'italic 900 11px sans-serif'; ctx.fillText('LT', 0, 0); ctx.restore(); }
+    ctx.strokeStyle = '#10141a'; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.moveTo(3.56, 0.79); ctx.lineTo(3.48, 0.87); ctx.stroke();
+    ctx.fillStyle = paint; ctx.beginPath(); ctx.roundRect(3.34, 0.85, 0.18, 0.08, 0.04); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.01; ctx.stroke();
   } else {
     seam(ctx, [[2.04, 0.96], [2.06, 0.5], [2.15, lo]]);
     seam(ctx, [[3.02, 0.94], [3.06, 0.55], [2.98, lo]]);
@@ -2380,6 +2572,66 @@ function rivalKit(c: Ctx, glow = 0): RivalKit {
 }
 
 /** Details on the extruded planes and in front of the near wheels: stripes, scoop, spoiler, bumpers, fascia, flares. */
+/**
+ * 1.17 Car Mastery: the race-size pass, painted into the cached race sprite and every small (non-detail) draw. At
+ * 60–140 px a car is read by its outline, its lit top edges, a dark lower body and two lamps, so those get pixel-sized
+ * strokes (widths in device pixels, not metres): a dark silhouette line, a bright shoulder highlight, a cool sky rim on
+ * dark paints (they used to sink into a night road), a shaded lower flank, and headlamp / tail lamp pips at least two
+ * pixels across. Cost is paid once per sprite.
+ */
+/** The car's on-canvas length in device pixels under the current transform. */
+function drawnLengthPx(ctx: CanvasRenderingContext2D, d: CarDef): number { const T = ctx.getTransform(); return Math.hypot(T.a, T.b) * d.L; }
+
+function raceFinish(c: Ctx) {
+  const { ctx, d, g, paint, id } = c;
+  const D = g.D;
+  const T = ctx.getTransform();
+  const px = 1 / (Math.hypot(T.a, T.b) || 1); // one device pixel, in metres
+  const L = lum(paint);
+  const dark = Math.max(0, Math.min(1, (0.42 - L) / 0.3)); // 1 for near-black paints, 0 from mid tones up
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // the lower flank rolls into shadow below the beltline (clipped to the side, so arches and wheels stay clear)
+  ctx.save();
+  path(ctx, g.out); ctx.clip();
+  const lo = ctx.createLinearGradient(0, d.sill - 0.02, 0, d.belt * 0.8);
+  lo.addColorStop(0, `rgba(0,0,0,${0.38 - dark * 0.12})`); lo.addColorStop(0.55, `rgba(0,0,0,${0.12 - dark * 0.05})`); lo.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = lo; ctx.fillRect(-0.3, 0, d.L + 0.6, d.belt * 0.8);
+  ctx.restore();
+  // upper silhouette on the far side (top planes and the nose), then the near side's whole outline
+  const far: [P, P][] = [];
+  for (let i = 0; i < g.out.length; i++) {
+    const a = g.out[i], b = g.out[(i + 1) % g.out.length], tag = g.tags[i];
+    if (tag === 'w' || tag === 'b' || Math.hypot(b.x - a.x, b.y - a.y) < 1e-4) continue;
+    const n = normal(a, b);
+    if (n.y > 0.25 || (n.x > 0.55 && a.y > d.sill)) far.push([a, b]);
+  }
+  const strokeFar = (w: number, col: string, dx = 0, dy = 0) => {
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+    for (const [a, b] of far) { ctx.moveTo(a.x + D.x + dx, a.y + D.y + dy); ctx.lineTo(b.x + D.x + dx, b.y + D.y + dy); }
+    ctx.stroke();
+  };
+  strokeFar(Math.max(0.02, 2 * px), `rgba(6,8,12,${0.5 + 0.2 * (1 - dark)})`, 0, 0.6 * px);
+  path(ctx, g.out); ctx.strokeStyle = `rgba(6,8,12,${0.55 + 0.15 * (1 - dark)})`; ctx.lineWidth = Math.max(0.016, 1.4 * px); ctx.stroke();
+  // a cool sky rim along the top of dark paints, so they separate from a dark road and a night sky
+  if (dark > 0) strokeFar(Math.max(0.012, 1.1 * px), `rgba(178,206,240,${0.25 + 0.4 * dark})`, 0, -0.4 * px);
+  // the shoulder highlight where the side meets the top planes, wide enough to survive the downscale
+  ctx.strokeStyle = lit(paint, 0.62 + dark * 0.15); ctx.lineWidth = Math.max(0.018, 1.3 * px); ctx.globalAlpha = 0.85;
+  ctx.beginPath();
+  for (const { a, b } of g.top) { ctx.moveTo(a.x, a.y - 0.6 * px); ctx.lineTo(b.x, b.y - 0.6 * px); }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  // lamps that read: a bright headlamp pip on the near corner and a red tail pip, two pixels at the least
+  const hp = fp(g, 0.1, lampY(id) + 0.01);
+  const hr = Math.max(0.04, 1.3 * px);
+  ctx.fillStyle = 'rgba(255,251,234,0.95)'; ctx.beginPath(); ctx.ellipse(hp.x, hp.y, hr * 1.25, hr, 0, 0, Math.PI * 2); ctx.fill();
+  const t = tailOf(id);
+  const tr = Math.max(0.026, 1.1 * px);
+  ctx.fillStyle = '#ff3b2a'; ctx.beginPath(); ctx.ellipse(t.x, t.y, Math.max(t.len * 0.5, tr * 1.6), tr, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,190,170,0.9)'; ctx.beginPath(); ctx.ellipse(t.x, t.y + tr * 0.25, Math.max(t.len * 0.22, tr * 0.6), tr * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 function frontLayer(c: Ctx, glow: number, brake: boolean) {
   const { ctx, id, d, g, paint, trim } = c;
   const D = g.D;
@@ -2689,6 +2941,65 @@ function frontLayer(c: Ctx, glow: number, brake: boolean) {
       for (let k = 0; k < 5; k++) { across(3.05 + k * 0.07, 0.1, 0.24, 0.002); across(3.05 + k * 0.07, 0.84, 0.94, 0.002); }
     }
   }
+  if (id === 'scamp') {
+    // 1.17 Scamp R: a red roof stripe, a roof light bar of four lamps, two spotlights on the bonnet, mud flaps
+    stripes([[0.42, 0.58]], c.stripe ?? trim);
+    const rb = (x: number, u: number, k = 0) => pt(x + D.x * u, ty(x) + 0.03 + 0.1 * k + D.y * u);
+    fillPts(ctx, [rb(1.5, 0.08), rb(1.5, 0.08, 1), rb(1.66, 0.08, 1), rb(1.66, 0.08)], '#16181c');
+    fillPts(ctx, [rb(1.5, 0.08, 1), rb(1.5, 0.92, 1), rb(1.66, 0.92, 1), rb(1.66, 0.08, 1)], '#2b2f35');
+    fillPts(ctx, [rb(1.66, 0.08), rb(1.66, 0.08, 1), rb(1.66, 0.92, 1), rb(1.66, 0.92)], '#101215');
+    for (const u of [0.2, 0.4, 0.6, 0.8]) {
+      const q = rb(1.67, u, 0.5);
+      ctx.fillStyle = '#d5d9dc'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 0.026, 0.045, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = glow > 0 ? '#fffbe6' : '#f0e7c2'; ctx.beginPath(); ctx.ellipse(q.x, q.y, 0.018, 0.034, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const u of [0.22, 0.78]) {
+      const b0 = pt(3.02 + D.x * u, ty(3.02) + D.y * u);
+      ctx.strokeStyle = '#111316'; ctx.lineWidth = 0.025; ctx.beginPath(); ctx.moveTo(b0.x, b0.y); ctx.lineTo(b0.x + 0.03, b0.y + 0.07); ctx.stroke();
+      ctx.fillStyle = '#16181c'; ctx.beginPath(); ctx.ellipse(b0.x + 0.06, b0.y + 0.12, 0.05, 0.075, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = glow > 0 ? '#fffbe6' : '#efe6c0'; ctx.beginPath(); ctx.ellipse(b0.x + 0.085, b0.y + 0.12, 0.028, 0.06, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const wx of [d.rx, d.fx]) {
+      const x1 = wx - d.r * 0.78;
+      ctx.fillStyle = '#16181c'; ctx.beginPath(); ctx.moveTo(x1, d.sill + 0.02); ctx.lineTo(x1 - 0.15, d.sill + 0.02); ctx.lineTo(x1 - 0.16, 0.06); ctx.lineTo(x1 - 0.01, 0.05); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c.stripe ?? trim; ctx.fillRect(x1 - 0.145, 0.1, 0.13, 0.05);
+    }
+  }
+  if (id === 'vandal') {
+    // 1.17 Vandal SS: twin gold hood stripes, the shaker scoop standing through the hood, a ducktail lip
+    stripes([[0.32, 0.42], [0.58, 0.68]], c.stripe ?? trim);
+    if (!open) {
+      const hgt = 0.17;
+      const b0 = (x: number, u: number, k = 0) => pt(x + D.x * u, ty(x) + hgt * k + D.y * u - 0.005);
+      fillPts(ctx, [b0(3.45, 0.32), b0(3.52, 0.32, 1), b0(4.0, 0.32, 1), b0(4.0, 0.32)], '#121316');
+      fillPts(ctx, [b0(3.52, 0.32, 1), b0(3.52, 0.68, 1), b0(4.0, 0.68, 1), b0(4.0, 0.32, 1)], '#2a2c31');
+      fillPts(ctx, [b0(4.0, 0.32), b0(4.0, 0.32, 1), b0(4.0, 0.68, 1), b0(4.0, 0.68)], '#050608');
+      ctx.strokeStyle = c.stripe ?? trim; ctx.lineWidth = 0.02;
+      ctx.beginPath(); const a = b0(4.0, 0.32, 1), e = b0(4.0, 0.68, 1), f0 = b0(3.52, 0.32, 1); ctx.moveTo(f0.x, f0.y); ctx.lineTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.stroke();
+      ctx.fillStyle = 'rgba(200,205,210,0.55)'; for (const k of [0.35, 0.65]) { const p0 = b0(4.0, 0.34, k), p1 = b0(4.0, 0.66, k); ctx.fillRect(Math.min(p0.x, p1.x), p0.y, Math.abs(p1.x - p0.x) + 0.01, 0.012); }
+    }
+    if (!wingOff) {
+      const dt: P[] = [pt(0.02, 0.99), pt(0.3, 1.0), pt(0.28, 1.07), pt(0.03, 1.06)];
+      extrude(ctx, dt, null, D, (n) => (n.y > 0.4 ? lit(paint, 0.18) : lit(paint, -0.2)));
+      fillPts(ctx, dt, lit(paint, -0.05));
+    }
+  }
+  if (id === 'stiletto') {
+    // 1.17 Stiletto LT: a violet roof spine, a louvred glass engine cover and the tall centre fin along the long tail
+    stripes([[0.47, 0.53]], c.stripe ?? trim);
+    if (!open) {
+      fillPts(ctx, topPatch(1.0, 2.2, 0.2, 0.8), '#0c0e14');
+      ctx.strokeStyle = 'rgba(210,220,240,0.3)'; ctx.lineWidth = 0.014;
+      for (let k = 0; k < 8; k++) across(1.06 + k * 0.14, 0.2, 0.8, 0.004);
+    }
+    if (!wingOff) {
+      const u = 0.5, F = (x: number, y: number) => pt(x + D.x * u, y + D.y * u);
+      const fin: P[] = [F(0.16, 0.72), F(1.55, 0.86), F(0.62, 1.08), F(0.2, 1.14)];
+      fillPts(ctx, fin, lit(paint, -0.08));
+      ctx.strokeStyle = lit(paint, 0.5); ctx.lineWidth = 0.016; ctx.beginPath(); ctx.moveTo(fin[3].x, fin[3].y); ctx.lineTo(fin[2].x, fin[2].y); ctx.lineTo(fin[1].x, fin[1].y); ctx.stroke();
+      ctx.fillStyle = c.stripe ?? trim; ctx.beginPath(); ctx.moveTo(fin[3].x, fin[3].y); ctx.lineTo(fin[2].x, fin[2].y); ctx.lineTo(fin[2].x + 0.04, fin[2].y - 0.06); ctx.lineTo(fin[3].x + 0.02, fin[3].y - 0.08); ctx.closePath(); ctx.fill();
+    }
+  }
   const bumper = (end: 'front' | 'rear', y0: number, y1: number, wrap: number, face: string | CanvasGradient, top: string, frontFace: string, sag = 0) => {
     const e = end === 'front' ? d.L : 0;
     const out = end === 'front' ? 0.07 : -0.06;
@@ -2936,6 +3247,32 @@ function frontLayer(c: Ctx, glow: number, brake: boolean) {
     }
     fillPts(ctx, ellipseFP(g, 0.5, 0.58, 0.045, 0.03, 10), acc);
     carbon(ctx, quadFP(g, -0.01, 1.01, 0.18, 0.215));
+  } else if (id === 'scamp') {
+    // 1.17: a square black grille with two round lamps, two rally spots in the grille, a red tow hook, a bash plate
+    const red = c.stripe ?? trim;
+    fillPts(ctx, quadFP(g, 0.02, 0.98, 0.55, 0.86), '#0d0f12');
+    for (const uc of [0.14, 0.86]) { fillPts(ctx, ellipseFP(g, uc, 0.71, 0.09, 0.11), '#c9ced2'); fillPts(ctx, ellipseFP(g, uc, 0.71, 0.07, 0.09), lens(true)); }
+    for (const uc of [0.36, 0.64]) { fillPts(ctx, ellipseFP(g, uc, 0.68, 0.06, 0.075), '#22262b'); fillPts(ctx, ellipseFP(g, uc, 0.68, 0.045, 0.058), lampOn ? '#fffbe6' : '#efe6c0'); }
+    fillPts(ctx, quadFP(g, 0.2, 0.8, 0.22, 0.3), '#2a2e33');
+    fillPts(ctx, quadFP(g, 0.44, 0.52, 0.3, 0.4), red);
+  } else if (id === 'vandal') {
+    // 1.17: a low, wide black grille with four slim lamps, a gold bar badge, a deep chin
+    const gold = c.stripe ?? trim;
+    fillPts(ctx, quadFP(g, 0.0, 1.0, 0.36, 0.64), '#060709');
+    for (let k = 0; k < 4; k++) fillPts(ctx, quadFP(g, 0.3, 0.7, 0.41 + k * 0.05, 0.425 + k * 0.05), '#24272c');
+    for (const uc of [0.08, 0.2, 0.8, 0.92]) fillPts(ctx, quadFP(g, uc - 0.05, uc + 0.05, 0.5, 0.6), lens(true));
+    fillPts(ctx, quadFP(g, 0.45, 0.55, 0.52, 0.56), gold);
+    carbon(ctx, quadFP(g, -0.01, 1.01, 0.22, 0.27));
+  } else if (id === 'stiletto') {
+    // 1.17: the needle nose: two thin violet-white light slashes, a narrow intake low in the nose
+    const vio = c.stripe ?? trim;
+    fillPts(ctx, quadFP(g, 0.3, 0.7, 0.22, 0.3), '#05060a');
+    for (const [u0, u1] of [[0.04, 0.3], [0.7, 0.96]] as const) {
+      fillPts(ctx, quadFP(g, u0, u1, 0.39, 0.45), '#0b0d12');
+      fillPts(ctx, quadFP(g, u0 + 0.02, u1 - 0.02, 0.41, 0.43), lampOn ? '#ffffff' : '#e8ecff');
+      fillPts(ctx, quadFP(g, u0, u1, 0.45, 0.462), vio);
+    }
+    carbon(ctx, quadFP(g, -0.01, 1.01, 0.14, 0.17));
   } else if (ra) {
     ra.face(rivalKit(c, glow));
   } else {
@@ -2977,6 +3314,9 @@ function frontLayer(c: Ctx, glow: number, brake: boolean) {
     ctx.fillStyle = 'rgba(255,96,72,0.85)'; ctx.fillRect(t.x - t.len * 0.4, t.y - 0.006, t.len * 0.8, 0.012);
   }
   void fy0; void fy1;
+  // 1.17: the race-size pass (outline, lit edges, lower shade, lamps that read) on race sprites and on any car drawn
+  // under ~420 device px long (Garage tile, cards, reward previews), where the close-up detail alone turns to mush
+  if (!c.detail || drawnLengthPx(ctx, d) < 420) raceFinish(c);
 
   // headlight bloom
   if (lampOn) {
@@ -3434,6 +3774,7 @@ export function drawCar(ctx: CanvasRenderingContext2D, id: CarId | string, x: nu
   const detail = o.detail ?? w >= 140;
   if (o.cache && !o.silhouette && !o.cover) return drawCached(ctx, id, x, y, w, o, paint, trim);
   ctx.save();
+  if (o.pose) applyPose(ctx, x, y, w, d, o.pose);
   setupCtx(ctx, x, y, w, id);
   const hood = Math.max(0, Math.min(1, o.hood ?? 0));
   const c: Ctx = { ctx, id, d, g, paint, trim, stripe: o.livery ?? null, detail, mat: o.style?.material, restore: o.style?.restore ?? 0, liv: o.style?.livery, lt: Math.max(0, Math.min(1, o.light ?? 0)), hood, cc: o.style?.concours ?? 0, kit: o.style?.kit, pulse: o.pulse };
@@ -3493,9 +3834,12 @@ function drawCached(ctx: CanvasRenderingContext2D, id: string, x: number, y: num
     spriteCache.set(key, s);
   }
   const oy = s.back.height - s.pad;
-  const blit = (cv: HTMLCanvasElement) => ctx.drawImage(cv, x - s!.pad * f, y - oy * f, cv.width * f, cv.height * f);
+  const pose = o.pose && (o.pose.pitch || o.pose.stretch || o.pose.lift) ? o.pose : null;
+  // the body (both sprite layers, lamps and flame) takes the pose; the wheels stay on the road under it
+  const posed = () => { ctx.save(); if (pose) applyPose(ctx, x, y, w, d, pose); };
+  const blit = (cv: HTMLCanvasElement) => { posed(); ctx.drawImage(cv, x - s!.pad * f, y - oy * f, cv.width * f, cv.height * f); ctx.restore(); };
   if (o.headlights || o.nitro) {
-    ctx.save(); setupCtx(ctx, x, y, w, id);
+    posed(); setupCtx(ctx, x, y, w, id);
     const c: Ctx = { ctx, id, d, g, paint, trim, stripe: null, detail: false, restore: 0 };
     if (o.headlights) beam(c, o.headlights);
     if (o.nitro) flame(c, o.nitro, o.wheelAngle ?? 0, o.nitroPerfect);
@@ -3503,14 +3847,33 @@ function drawCached(ctx: CanvasRenderingContext2D, id: string, x: number, y: num
   }
   blit(s.back);
   ctx.save(); setupCtx(ctx, x, y, w, id);
-  for (const [wx, rear] of [[d.rx, true], [d.fx, false]] as const) wheel(ctx, id, d, wx, rear, o.wheelAngle ?? 0, false, g.D, o.blur ?? 0, o.style?.concours ?? 0);
+  for (const [wx, rear] of [[d.rx, true], [d.fx, false]] as const) {
+    // the loaded rear tyre flattens a touch onto the road (launch, nitro)
+    const squash = pose && rear ? 1 - pose.load * 0.07 : 1;
+    if (squash !== 1) { ctx.save(); ctx.translate(wx, 0); ctx.scale(1 + (1 - squash) * 0.4, squash); ctx.translate(-wx, 0); }
+    wheel(ctx, id, d, wx, rear, o.wheelAngle ?? 0, false, g.D, o.blur ?? 0, o.style?.concours ?? 0);
+    if (squash !== 1) ctx.restore();
+  }
   ctx.restore();
   blit(s.front);
   if (o.headlights || o.brake) {
-    ctx.save(); setupCtx(ctx, x, y, w, id);
+    posed(); setupCtx(ctx, x, y, w, id);
     const c: Ctx = { ctx, id, d, g, paint, trim, stripe: null, detail: false, restore: 0 };
     frontLayerLightsOnly(c, o.headlights ?? 0, !!o.brake);
     ctx.restore();
+  }
+}
+
+/** 1.17: pitch the body about mid-wheelbase at axle height, stretch it from the rear axle, lift it (screen space). */
+function applyPose(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, d: CarDef, p: CarPose) {
+  const k = w / d.L;
+  const px = x + ((d.rx + d.fx) / 2) * k, py = y - d.r * k;
+  ctx.translate(px, py - p.lift * k);
+  ctx.rotate(-p.pitch);
+  ctx.translate(-px, -py);
+  if (p.stretch) {
+    const ax = x + d.rx * k;
+    ctx.translate(ax, y); ctx.scale(1 + p.stretch, 1 - p.stretch * 0.45); ctx.translate(-ax, -y);
   }
 }
 

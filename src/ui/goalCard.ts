@@ -17,6 +17,7 @@ import { fmt, h } from './dom';
 import { openShop } from './shop';
 import { JobsPill, initJobsFeedback } from './jobs';
 import { icon, type IconName } from './icons';
+import { MasteryPin, initMasteryFeedback } from './mastery'; // 1.17 Car Mastery: the pinned goal strip
 
 /** The goal button's icon per action kind. */
 const ACT_ICON: Partial<Record<GoalAction['kind'], IconName>> = { race: 'flag', run: 'flag', craft: 'merge', merge: 'merge', order: 'shop', upgrade: 'shop', workshop: 'fit', shelf: 'store' };
@@ -84,6 +85,7 @@ export class GoalCard {
   private act: HTMLButtonElement;
   private artKey = '';
   private goal: Goal | null = null;
+  private mpin: MasteryPin; // 1.17 Car Mastery
 
   constructor(private app: App) {
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
@@ -95,8 +97,10 @@ export class GoalCard {
     this.act = h('button', { class: 'btn goal-act', onclick: () => this.onAct() });
     this.card = h('div', { class: 'goal', role: 'group', 'aria-label': 'Next goal', 'data-coach': 'goal' }, this.open, this.act);
     this.jobs = new JobsPill(app);
-    this.el = h('div', { class: 'goal-row' }, this.card, this.jobs.el);
+    this.mpin = new MasteryPin(app); // 1.17 Car Mastery: the pinned goal, on its own line of this row
+    this.el = h('div', { class: 'goal-row' }, this.card, this.jobs.el, this.mpin.el);
     initJobsFeedback(app, this.jobs);
+    initMasteryFeedback(app);
   }
 
   private get s() { return this.app.game.state; }
@@ -107,6 +111,7 @@ export class GoalCard {
   render() {
     const s = this.s;
     this.jobs.render();
+    this.mpin.render(); // 1.17 Car Mastery
     this.card.classList.toggle('ready', !!s.pendingReveal);
     if (s.pendingReveal) {
       const c = carById(s.pendingReveal);

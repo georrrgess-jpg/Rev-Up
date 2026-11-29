@@ -324,7 +324,65 @@ export interface FinishExplanation {
   foe: string | null;
   margin: number | null;
   close: boolean;
+  /** 1.17: the single biggest real cause of the finish (what lost it, or what won it), named with its gear or part
+   *  of the course. Null when nothing measured stands out. */
+  cause: FinishCause | null;
+  /** 1.17: "0.12 s": the margin to the car ahead (or behind, after a win), null alone on the road. */
+  marginText: string | null;
 }
+
+/** 1.17 What decided a finish. `lost` is in seconds (for a win, the seconds it gained). */
+export interface FinishCause {
+  kind: 'shift' | 'shifts' | 'boost' | 'launch' | 'build' | 'pace' | 'clean';
+  /** Short, for the headline: "Late shift into 4th", "Perfect launch". */
+  label: string;
+  /** One sentence with the numbers and where it happened. */
+  detail: string;
+  lost: number;
+  /** Shifts: the gear shifted into (0 = 1st). */
+  gear?: number;
+  /** Where on the course (segment index), when known. */
+  seg?: number;
+}
+
+/** 1.17 Optional per-boost telemetry (the race may report it): where each boost fired and whether it was Perfect. */
+interface BoostRecord { t: number; seg?: number; perfect: boolean; late?: boolean }
+
+/** A finish margin: 3 decimals under 0.01 s, 2 under 0.3 s (a close finish), else 1 ("0.12 s", "0.4 s"). */
+export function marginText(x: number): string {
+  const a = Math.abs(x);
+  return `${a.toFixed(a < 0.01 ? 3 : a < 0.3 ? 2 : 1)} s`;
+}
+
+const SEG_KIND = (sg: { type: string; radius?: number }) => (sg.radius ? (sg.radius <= 30 ? 'hairpin' : sg.type === 'hwbend' ? 'sweeper' : 'bend') : sg.type === 'launch' ? 'launch' : sg.type === 'highway' ? 'highway' : 'straight');
+/** A segment in words: "off the line", "the highway", "the 2nd straight", "the last hairpin". */
+export function segmentName(segments: { type: string; radius?: number }[], i: number): string {
+  const sg = segments[i];
+  if (!sg) return '';
+  const kind = SEG_KIND(sg);
+  if (kind === 'launch') return 'off the line';
+  const same = segments.map((x, j) => (SEG_KIND(x) === kind ? j : -1)).filter((j) => j >= 0);
+  const k = same.indexOf(i);
+  if (same.length === 1) return `the ${kind}`;
+  if (k === same.length - 1) return `the last ${kind}`;
+  if (k === 0) return `the first ${kind}`;
+  return `the ${ordinal(k + 1)} ${kind}`;
+}
+
+/** The segment the player was on at race time t (from the distance trace), or undefined without one. */
+function segmentAtTime(o: RaceOutcome, segments: { length: number }[], t: number): number | undefined {
+  const tr = o.trace;
+  if (!tr?.length) return undefined;
+  const x = tr[Math.max(0, Math.min(tr.length - 1, Math.round(t / (GHOST_STEPS * RACE.dt))))] / 10;
+  let start = 0;
+  for (let i = 0; i < segments.length; i++) {
+    if (x < start + segments[i].length || i === segments.length - 1) return i;
+    start += segments[i].length;
+  }
+  return undefined;
+}
+
+const GRADE_WORD: Record<string, string> = { late: 'Late', early: 'Early', missed: 'Missed' };
 
 type Zone = 'launch' | 'bends' | 'straights';
 const ZONE_FAMILY: Record<Zone, Family> = { launch: 'turbo', bends: 'tires', straights: 'engine' };
@@ -355,19 +413,22 @@ export function explainFinish(o: RaceOutcome, s?: GameState): FinishExplanation 
   const lcMissed = !!me && LAUNCH_CONTROL.cars.includes(me.car) && !o.launchControl;
   if (lcMissed) skillReasons.push([0.3, 'Launch control wasn’t engaged — about 0.3 s lost off the line']);
   if (!me || me.finishTime === null || !track) {
-    return { headline: me?.finishTime == null ? 'Did not finish' : `${me.finishTime.toFixed(2)} s`, reasons: skillReasons.map((r) => r[1]), suggestion: { text: 'Shift on the green and fire nitro inside each boost zone.' }, foe: null, margin: null, close: false };
+    return { headline: me?.finishTime == null ? 'Did not finish' : `${me.finishTime.toFixed(2)} s`, reasons: skillReasons.map((r) => r[1]), suggestion: { text: 'Shift on the green and fire nitro inside each boost zone.' }, foe: null, margin: null, close: false, cause: null, marginText: null };
   }
+  // 1.17: the skill causes, each named with its gear or place on the course (the headline's "what decided it")
+  const skillCauses = skillCausesFor(o, track.segments, shift, boost, lcMissed);
   const st = o.standings;
   const idx = st.indexOf(me);
   const foe = idx > 0 ? st[idx - 1] : st[idx + 1] ?? null;
   // alone on the road (a time trial): the skill losses are the whole story
   if (!foe || foe.finishTime === null) {
     const best = skillReasons.sort((a, b) => b[0] - a[0])[0];
+    const cause = skillCauses.sort((a, b) => b.lost - a.lost)[0] ?? null;
     return {
-      headline: `${me.finishTime.toFixed(2)} s`, reasons: skillReasons.map((r) => r[1]),
+      headline: `${me.finishTime.toFixed(2)} s${cause ? ` · ${cause.label}` : ''}`, reasons: [...(cause ? [cause.detail] : []), ...skillReasons.filter((r) => !dupOfCause(cause, r[1])).map((r) => r[1])].slice(0, 4),
       suggestion: best ? (best[1].startsWith('Shift') ? { text: `Clean shifts are worth ${sec(shift)} on this course: tap SHIFT the moment the light turns green.`, action: { kind: 'shift' } } : { text: `Perfect boosts are worth ${sec(boost)} here: fire nitro inside each boost zone.`, action: { kind: 'boost' } })
         : cleanRunTip(s, car, partCap),
-      foe: null, margin: null, close: false,
+      foe: null, margin: null, close: false, cause, marginText: null,
     };
   }
   const margin = me.finishTime - foe.finishTime; // > 0: behind the foe
@@ -439,10 +500,35 @@ export function explainFinish(o: RaceOutcome, s?: GameState): FinishExplanation 
     bendLine = [bendCase.lost * 0.999, `Worst was ${nm}: out at ${bendCase.me} mph vs ${fn}’s ${bendCase.foe}`];
   }
   const close = Math.abs(margin) < 0.3;
-  const reasons = [...zoneReasons.map((r) => [Math.abs(r[0]), r[1]] as [number, string]), ...(bendLine ? [bendLine] : []), ...skillReasons].sort((a, b) => b[0] - a[0]).slice(0, 4).map((r) => r[1]);
+  // 1.17: the single biggest real cause, by measured seconds. A loss: the worst shift (named by gear and place), the
+  // boost timing, a missed launch control, or the build where the foe really has the better stat (the bend named when
+  // its exit speeds say so); with none of those, the foe's pace. A win: where the most time was gained.
+  // (a zone's time counts against the build only after the driving losses, which also land in some zone, are taken
+  // out: a missed shift on a straight is not a top-speed problem)
+  const skillTotal = shift + boost + (lcMissed ? 0.3 : 0);
+  const buildZones = zoneReasons.map(([lost, t, z]) => [lost - skillTotal, t, z] as [number, string, Zone])
+    .filter(([lost, , z]) => lost >= 0.05 && statLine(z).better && (z !== 'bends' || !!bendCase)).sort((a, b) => b[0] - a[0]);
+  const cause = margin > 0
+    ? lossCause(skillCauses, buildZones[0], margin, fn)
+    : winCause(o, zones, shift, boost, statLine, label);
+  function lossCause(sk: FinishCause[], bz: [number, string, Zone] | undefined, m: number, who: string): FinishCause {
+    const c: FinishCause[] = [...sk];
+    if (bz) {
+      const z = bz[2], sl = statLine(z);
+      c.push(z === 'bends' && bendCase
+        ? { kind: 'build', label: `Slower out of ${bendName(bendCase.i)}`, detail: `${who} took ${sec(bz[0])} out of you in ${label.bends}: out of ${bendName(bendCase.i)} at ${bendCase.me} mph vs ${bendCase.foe} (grip ${sl.mine} vs ${sl.theirs}).`, lost: bz[0], seg: bendCase.i }
+        : z === 'bends' ? { kind: 'build', label: `Out-gripped in ${label.bends}`, detail: `${who} took ${sec(bz[0])} out of you in ${label.bends}: grip ${sl.mine} vs ${sl.theirs}.`, lost: bz[0] }
+        : z === 'straights' ? { kind: 'build', label: `Down on top speed (${sl.mine} vs ${sl.theirs})`, detail: `${who} took ${sec(bz[0])} out of you on ${label.straights}: ${sl.mine} vs ${sl.theirs} flat out.`, lost: bz[0] }
+        : { kind: 'build', label: 'Out-accelerated off the line', detail: `${who} took ${sec(bz[0])} out of you off the line: acceleration ${sl.mine} vs ${sl.theirs}.`, lost: bz[0] });
+    }
+    const top = c.sort((a, b) => b.lost - a.lost)[0];
+    return top ?? { kind: 'pace', label: `${who} quicker here`, detail: `No single mistake: ${who} was ${sec(m)} quicker on this course.`, lost: m };
+  }
+  const mt = marginText(margin);
   const headline = margin > 0
-    ? `${close ? 'So close — ' : ''}${o.place === 1 ? '' : `${ordinal(o.place)}, `}${sec(margin)} behind ${foe.name}`
-    : `Won by ${sec(margin)} over ${foe.name}${close ? ' — a close one' : ''}`;
+    ? `${o.place === 2 ? `Lost by ${mt}` : `${mt} behind ${ordinal(o.place - 1)}`} · ${cause.label}`
+    : `Won by ${mt} · ${cause.label}`;
+  const reasons = [cause.detail, ...[...zoneReasons.map((r) => [Math.abs(r[0]), r[1]] as [number, string]), ...(bendLine ? [bendLine] : []), ...skillReasons.filter((r) => !dupOfCause(cause, r[1]))].sort((a, b) => b[0] - a[0]).map((r) => r[1])].slice(0, 4);
   // the suggestion: the biggest leak the player can fix — a technique, or the part for the zone that lost most where
   // the foe really has the better stat
   // (a grip suggestion needs the corner data too: a bend lost at a lower exit speed, not just a lower grip stat)
@@ -481,7 +567,82 @@ export function explainFinish(o: RaceOutcome, s?: GameState): FinishExplanation 
       ? { text: `${fn} is simply quicker on this course right now; ${act.kind === 'tune' ? `a Tune-up stage${partCap ? ' (they count in stock races)' : ''}` : 'a stronger build'} or a car that suits it closes the gap.`, action: act }
       : { text: `${fn} is simply quicker on this course right now${partCap ? `: your car is fully tuned with every part at the T${partCap} stock cap, so` : '; your build is maxed, so'} clean shifts, Perfect boosts or a car that suits it close the gap.` };
   }
-  return { headline, reasons, suggestion, foe: foe.name, margin, close };
+  return { headline, reasons, suggestion, foe: foe.name, margin, close, cause, marginText: mt };
+}
+
+/** A skill reason line that says the same as the cause (the cause's own line already carries its numbers). */
+const dupOfCause = (c: FinishCause | null, line: string) => !!c && ((c.kind.startsWith('shift') && line.startsWith('Shifting cost')) || (c.kind === 'boost' && line.startsWith('Boost timing cost')) || (c.kind === 'launch' && line.startsWith('Launch control')));
+
+/** "off the line" / "on the 2nd straight" / "in the last hairpin". */
+function atSeg(segments: { type: string; radius?: number }[], i: number): string {
+  const sg = segments[i];
+  if (!sg) return '';
+  const nm = segmentName(segments, i);
+  return sg.type === 'launch' ? nm : `${sg.radius ? 'in' : 'on'} ${nm}`;
+}
+
+const GRADE_HOW: Record<string, string> = { late: 'came late, on the limiter', early: 'came early and bogged', missed: 'was missed (the box shifted on the limiter)' };
+
+/** 1.17 The driving causes of a finish, each with its measured seconds: the worst shift (gear and place on the course),
+ *  the boost timing (where, when the race reports its boosts) and a missed launch control. */
+function skillCausesFor(o: RaceOutcome, segments: { type: string; length: number; radius?: number; window?: [number, number] }[], shift: number, boost: number, lcMissed: boolean): FinishCause[] {
+  const out: FinishCause[] = [];
+  const bad = (o.shiftLog ?? []).filter((x) => x.grade === 'late' || x.grade === 'early' || x.grade === 'missed');
+  if (shift >= 0.03 && bad.length) {
+    const worst = [...bad].sort((a, b) => b.cost - a.cost)[0];
+    const gear = GEARS[worst.into] ?? `gear ${worst.into + 1}`;
+    const seg = segmentAtTime(o, segments, worst.t);
+    const where = seg !== undefined ? ` ${atSeg(segments, seg)}` : '';
+    const total = bad.reduce((a, x) => a + Math.max(0, x.cost), 0);
+    if (bad.length === 1 || (total > 0 && worst.cost >= total * 0.5)) {
+      out.push({ kind: 'shift', label: `${GRADE_WORD[worst.grade]} shift into ${gear}`, gear: worst.into, seg,
+        detail: `The shift into ${gear}${where} ${GRADE_HOW[worst.grade]}${bad.length > 1 ? ` — the worst of ${bad.length}; shifting cost ${sec(shift)} in all` : `: ${sec(shift)} lost`}.`, lost: shift });
+    } else {
+      const grades = new Set(bad.map((x) => x.grade));
+      const word = grades.size === 1 ? GRADE_WORD[worst.grade].toLowerCase() : 'off-green';
+      out.push({ kind: 'shifts', label: `${bad.length} ${word} shifts`, gear: worst.into, seg,
+        detail: `${bad.length} shifts off the green cost ${sec(shift)} — the worst into ${gear}${where}.`, lost: shift });
+    }
+  }
+  if (boost >= 0.03) {
+    const log = (o as RaceOutcome & { boostLog?: BoostRecord[] }).boostLog;
+    const zones = segments.filter((x) => x.window).length;
+    const miss = log?.find((b) => !b.perfect);
+    if (o.nitroUsed === 0 && (o.nitroLeft ?? 0) > 0) out.push({ kind: 'boost', label: 'Nitro left unused', detail: `${o.nitroLeft} nitro unused: Perfect boosts were worth ${sec(boost)} here.`, lost: boost });
+    else if (miss) {
+      const seg = miss.seg ?? segmentAtTime(o, segments, miss.t);
+      const when = miss.late === true ? 'late' : miss.late === false ? 'early' : 'outside the zone';
+      out.push({ kind: 'boost', label: `Boost fired ${when}${seg !== undefined ? ` ${atSeg(segments, seg)}` : ''}`, seg,
+        detail: `A boost fired ${when}${seg !== undefined ? ` ${atSeg(segments, seg)}` : ''}: Perfect boosts were worth ${sec(boost)}.`, lost: boost });
+    } else if (o.perfects < o.nitroUsed) out.push({ kind: 'boost', label: 'Boost outside the zone', detail: `${o.perfects} of ${o.nitroUsed} boosts were Perfect: firing each inside its zone was worth ${sec(boost)}.`, lost: boost });
+    else out.push({ kind: 'boost', label: o.perfects < zones ? 'A boost zone skipped' : 'Boost timing', detail: `${o.perfects} of ${zones} boost zones used: Perfect boosts in each were worth ${sec(boost)}.`, lost: boost });
+  }
+  if (lcMissed) out.push({ kind: 'launch', label: 'Launch control missed', detail: 'Launch control wasn’t engaged — about 0.3 s lost off the line.', lost: 0.3, seg: 0 });
+  return out;
+}
+
+/** 1.17 What won a race: where the most time was gained on the car behind (a Perfect launch, Perfect boosts, top
+ *  speed, the bends), else a clean run. */
+function winCause(o: RaceOutcome, zones: Record<Zone, number>, shift: number, boost: number,
+  statLine: (z: Zone) => { mine: string; theirs: string; better: boolean }, label: Record<Zone, string>): FinishCause {
+  const out: FinishCause[] = [];
+  const g = (z: Zone) => -zones[z];
+  if (g('launch') >= 0.02) out.push({ kind: o.perfectLaunch ? 'launch' : 'build', seg: 0, lost: g('launch'),
+    label: o.perfectLaunch ? 'Perfect launch' : o.launchControl ? 'Launch control' : 'Quicker off the line',
+    detail: `Gained ${sec(g('launch'))} off the line${o.perfectLaunch ? ': a clean shift into 2nd and first out of the launch' : ''}.` });
+  if (g('straights') >= 0.02) {
+    const sl = statLine('straights');
+    const boosts = o.perfects > 0 && boost < 0.05;
+    out.push({ kind: boosts ? 'boost' : 'build', lost: g('straights'),
+      label: boosts ? 'Perfect boosts' : !sl.better && sl.mine !== sl.theirs ? `Top speed (${sl.mine} vs ${sl.theirs})` : `Quicker on ${label.straights}`,
+      detail: `Gained ${sec(g('straights'))} on ${label.straights}${boosts ? ` with ${o.perfects} Perfect boost${o.perfects > 1 ? 's' : ''}` : ''}.` });
+  }
+  if (g('bends') >= 0.02) out.push({ kind: 'build', lost: g('bends'), label: `Faster through ${label.bends}`, detail: `Gained ${sec(g('bends'))} in ${label.bends}.` });
+  const top = out.sort((a, b) => b.lost - a.lost)[0];
+  if (top) return top;
+  const clean = (o.shifts ?? 0) >= 3 && o.shiftsClean === o.shifts && shift < 0.05;
+  return clean ? { kind: 'clean', label: 'Every shift clean', detail: 'Every shift on the green: nothing given away.', lost: 0 }
+    : { kind: 'pace', label: 'Steady run', detail: 'Ahead all the way to the line.', lost: 0 };
 }
 
 /** A clean solo run: the next build step if there is one, else say the build is done (never a lever that can't help). */

@@ -5,7 +5,7 @@ import { Game } from '../src/core/game';
 import * as P from '../src/core/progression';
 import { MemoryKV, encodeSave, saveKey } from '../src/core/save';
 import { GameState, newGame, validateState } from '../src/core/state';
-import { CarId, ENABLED_CARS, EVENTS, OFFLINE_MAX_S, SCRAP_VALUE, eventById, floorCash, onCashStep, polishCost, scrapOrderCost } from '../src/data/tables';
+import { CarId, ENABLED_CARS, EVENTS, OFFLINE_BUDGET_RACES, OFFLINE_MAX_S, SCRAP_VALUE, eventById, floorCash, onCashStep, polishCost, scrapOrderCost } from '../src/data/tables';
 import { at, emptyGame, put } from './helpers';
 
 const T0 = 1_700_000_000_000;
@@ -184,7 +184,9 @@ describe('scrap: orders, polish, recycling', () => {
 describe('away earnings: one bounded budget', () => {
   const stages: [string, CarId][] = [['early', 'beater'], ['mid', 'tourer'], ['late', 'proto']];
 
-  it('1 h / 8 h / 24 h at early, mid and late saves stay within 1–2 ordinary race purses', () => {
+  // 1.17: a night away is a welcome boost (OFFLINE_BUDGET_RACES purses, was 1.5) — capped once cars can be bought at
+  // OFFLINE_BUY_CAP of the next car's price, so it never replaces the next goal (tests/probe-balance.test.ts)
+  it('1 h / 8 h / 24 h at early, mid and late saves: a bounded boost of many purses, never more than the cap', () => {
     const rows: string[] = [];
     for (const [name, car] of stages) {
       const s = stage(car);
@@ -192,8 +194,9 @@ describe('away earnings: one bounded budget', () => {
       const [h1, h8, h24] = [1, 8, 24].map((hr) => away(s, hr * H));
       rows.push(`${name.padEnd(5)} ${purse.event.name.padEnd(22)} purse $${purse.cash}  1 h $${h1.pendingCash}  8 h $${h8.pendingCash}  24 h $${h24.pendingCash}${h24.capped ? ' (cap)' : ''}`);
       expect(h8.pendingCash).toBe(P.offlineBudget(s));
-      expect(h8.pendingCash).toBeGreaterThanOrEqual(purse.cash);
-      expect(h8.pendingCash).toBeLessThanOrEqual(2 * purse.cash);
+      expect(h8.pendingCash).toBeGreaterThanOrEqual(Math.min(8 * purse.cash, P.offlineBuyCap(s) ?? Infinity) - 50);
+      expect(h8.pendingCash).toBeLessThanOrEqual(OFFLINE_BUDGET_RACES[0] * purse.cash);
+      expect(h8.pendingCash).toBeLessThanOrEqual(P.offlineBuyCap(s) ?? Infinity);
       expect(h24.pendingCash).toBe(h8.pendingCash); // the cap: time past 8 h is not counted
       expect(h24.capped).toBe(true);
       expect(h8.capped).toBe(false);
@@ -207,9 +210,9 @@ describe('away earnings: one bounded budget', () => {
     const s = stage('tourer');
     const more = structuredClone(s);
     more.owned = [...s.owned, 'tuner', 'super', 'rally'];
-    for (const g of [s, more]) expect(away(g, 8 * H).pendingCash).toBe(floorCash(P.stagePurse(g).cash * 1.5));
+    for (const g of [s, more]) expect(away(g, 8 * H).pendingCash).toBe(floorCash(Math.min(P.stagePurse(g).cash * OFFLINE_BUDGET_RACES[0], P.offlineBuyCap(g) ?? Infinity)));
     // the old rule paid $1/min per car-rate unit: 8 cars would have earned 52 × 480 = $24,960 a night
-    expect(away(more, 8 * H).pendingCash).toBeLessThanOrEqual(2 * P.stagePurse(more).cash);
+    expect(away(more, 8 * H).pendingCash).toBeLessThanOrEqual(OFFLINE_BUDGET_RACES[0] * P.stagePurse(more).cash);
   });
 
   it('Lock-up: its text matches the budget it pays', () => {
@@ -221,7 +224,7 @@ describe('away earnings: one bounded budget', () => {
     P.buyUpgrade(s, 'lockup');
     expect(P.offlineMaxS(s)).toBe(12 * 3600);
     expect(away(s, 24 * H).pendingCash).toBe(P.offlineBudget(s));
-    expect(P.offlineBudget(s)).toBeLessThanOrEqual(2 * P.stagePurse(s).cash);
+    expect(P.offlineBudget(s)).toBeLessThanOrEqual(OFFLINE_BUDGET_RACES[1] * P.stagePurse(s).cash); // (1.17: was 2 purses)
   });
 
   it('repeated reloads and a second claim never pay the same time twice', () => {
@@ -285,7 +288,8 @@ describe('away earnings: one bounded budget', () => {
     g.saveNow(T0 + 30 * H + 2000);
     const g2 = new Game(kv, scope, T0 + 54 * H);
     expect(g2.state.offline.pendingCash).toBe(P.offlineBudget(g2.state));
-    expect(P.offlineBudget(g2.state)).toBeLessThanOrEqual(2 * P.stagePurse(g2.state).cash);
+    expect(P.offlineBudget(g2.state)).toBeLessThanOrEqual(OFFLINE_BUDGET_RACES[0] * P.stagePurse(g2.state).cash); // (1.17: was 2 purses)
+    expect(P.offlineBudget(g2.state)).toBeLessThan(34550);
   });
 });
 

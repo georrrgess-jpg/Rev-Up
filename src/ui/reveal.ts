@@ -33,6 +33,10 @@ const ROOMS: Record<string, { wall: [number, number, number]; spot: string; floo
   // 1.16 Night Shift: a pale mint paddock for the featherweight; a navy-and-amber turbo bay for the Monsoon
   wisp: { wall: [60, 140, 105], spot: '236,255,240', floor: '#050c08', rim: '#9fe0c0' },
   monsoon: { wall: [30, 50, 110], spot: '255,226,170', floor: '#04060d', rim: '#f2b134' },
+  // 1.17 Car Mastery: a floodlit rally service bay, a sodium-lit street garage, a violet gallery for the long tail
+  scamp: { wall: [150, 60, 40], spot: '255,240,226', floor: '#0d0605', rim: '#d6402b' },
+  vandal: { wall: [110, 80, 30], spot: '255,214,150', floor: '#0a0805', rim: '#e8b23a' },
+  stiletto: { wall: [70, 40, 150], spot: '236,230,255', floor: '#05030e', rim: '#7a3cf0' },
 };
 
 /**
@@ -185,7 +189,8 @@ export class RevealOverlay {
     const prev = c.variantOf ? carById(c.variantOf) : i > 0 ? ENABLED_CARS[i - 1] : null;
     if (this.replay || !prev) return `${c.name} · equips parts up to T${c.cap}`;
     // 1.16 a Race Weekend side car: what it is for, not a top-speed race with the car listed before it
-    if (c.earnedBy === 'weekend') return `Fits T${c.cap} parts · ${c.handling ?? c.blurb}`;
+    // (1.17: the three Car Mastery side cars too — the car listed before them in CARS is not the one they open beside)
+    if (c.earnedBy === 'weekend' || c.id === 'scamp' || c.id === 'vandal' || c.id === 'stiletto') return `Fits T${c.cap} parts · ${c.handling ?? c.blurb}`;
     const s = this.app.game.state;
     const fittedN = Object.keys(s.installed[this.car] ?? {}).length;
     const room = mph(fullTop(this.car)) - mph(fullTop(prev.id));

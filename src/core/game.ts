@@ -17,6 +17,7 @@ import * as CI from './circuit'; // 1.9 Circuit (Racing workstream)
 import * as BC from './buyCar'; // buy the next car for cash (after the Lumen RS)
 import * as WK from './weekend'; // 1.16 Race Weekends
 import * as OR from './orders'; // 1.16 Workshop Orders
+import * as MA from './mastery'; // 1.17 Car Mastery
 import { settleTutorialForExistingSave } from './tutorial';
 import { RaceOutcome, RaceSetup, RaceSim, leanOutcome } from './race';
 import { KV, LoadResult, loadGame, writeGame } from './save';
@@ -381,6 +382,7 @@ export class Game {
       // 1.9 Circuit (core/circuit.ts): ghost, rival ladder, series and milestone prizes, in the same transaction
       // (keyed by raceId, so a repeat commit pays nothing)
       this.circuitResult = res ? CI.commitCircuit(d, raceId, jobCar, outcome, ev) : null;
+      if (res) ev.push(...MA.applyRace(d, { mode: 'live', car: jobCar, eventId: (res as LastResult).eventId, outcome })); // 1.17 Car Mastery: same commit
       return ev;
     }, now);
     return res;
@@ -408,6 +410,7 @@ export class Game {
     this.transact((d) => {
       const ev: GameEvent[] = [];
       this.quickResult = P.commitRace(d, { raceId: q.id, mode: 'quick', outcome: q.outcome }, ev);
+      if (this.quickResult) ev.push(...MA.applyRace(d, { mode: 'quick', car: q.car, eventId: q.eventId, outcome: q.outcome })); // 1.17 Car Mastery
       ev.push({ type: 'quickDone' });
       return ev;
     }, now);
@@ -462,6 +465,9 @@ export class Game {
       return [];
     }, now);
   }
+  // ---- 1.17 Car Mastery (core/mastery.ts): pin one goal (null unpins), wear an earned Signature look
+  pinMastery(car: CarId, step: string | null, now = Date.now()) { return this.transact((d) => MA.setPin(d, car, step), now); }
+  wearSignature(car: CarId, now = Date.now()) { return this.transact((d) => MA.wearSignature(d, car), now); }
   setActiveCar(car: CarId, now = Date.now()) {
     this.transact((d) => {
       if (d.owned.includes(car)) d.activeCar = car;

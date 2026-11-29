@@ -118,7 +118,10 @@ describe('shift attempt: one state for the cue and the tap', () => {
         expect(['early', 'wait']).toContain(t.r);
         if (t.r === 'early') expect(t.f).toBeLessThan(t.band[0]);
       }
-      const braking = drive(ev, car, fps, (cue, prev) => cue === 'hold' && prev !== 'hold');
+      // (1.17: inside SHIFT.latencyS of a green a tap is still that green's shift — tests/shift-cue-stability.test.ts —
+      // so the tap here comes once the hold has lasted longer than that)
+      let held = 0;
+      const braking = drive(ev, car, fps, (cue) => { held = cue === 'hold' ? held + 1 : 0; return held === Math.ceil(SHIFT.latencyS * fps) + 1; });
       expect(braking.taps.length).toBeGreaterThan(0);
       for (const t of braking.taps) { expect(['hold', 'busy']).toContain(t.r); expect(t.gearAfter).toBe(t.gearBefore); }
       expect(braking.taps.filter((t) => t.r === 'hold').length).toBeGreaterThan(0);

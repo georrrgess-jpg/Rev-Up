@@ -17,7 +17,7 @@ import { DELIVER_POLISHED, DELIVER_SHARE } from '../src/data/jobs';
 import { concoursCost } from '../src/data/fabrication';
 import {
   CARS, CarId, DISTRICTS, ENABLED_CARS, EVENTS, MAX_TIER, PART_ORDER_PRICE, SCRAP_VALUE, TRACKS, carById, eventById,
-  onCashStep, polishCost, scrapOrderCost, tunePrice,
+  OFFLINE_BUDGET_RACES, onCashStep, polishCost, scrapOrderCost, tunePrice,
 } from '../src/data/tables';
 import { emptyGame, put, at } from './helpers';
 import { LADDER_BUILDS, probeEvent } from './ladder';
@@ -50,7 +50,7 @@ function stage(last: CarId): GameState {
 
 describe('the supercar ladder', () => {
   it('the three supercars are enabled in the Azure Riviera, after the Halcyon X, the Sovereign capped at T10', () => {
-    const ladder = ENABLED_CARS.filter((c) => !c.earnedBy); // 1.10: the Kestrel 1600 R is earned, not on the Rep ladder
+    const ladder = ENABLED_CARS.filter((c) => !c.earnedBy && !c.side); // 1.10: the Kestrel 1600 R is earned, not on the Rep ladder (1.17: nor the side cars)
     const ids = ladder.map((c) => c.id);
     // 1.9 Circuit: the Ardent sits beside the Halcyon, the Meridian beside the Sovereign, the Tempest last
     expect(ids.slice(-8)).toEqual(['gt', 'ardent', 'proto', 'vireo', 'mako', 'meridian', 'sovereign', 'tempest']);
@@ -366,14 +366,14 @@ describe('progress summary and the next milestone', () => {
     const s = stage('mako');
     s.crafted = s.crafted.filter((k) => !k.startsWith('engine:10'));
     // 1.9: the Meridian and the Sovereign are both open after the Mako; the Meridian is first unless you pick
-    expect(P.chaseableCars(s).map((c) => c.id).filter((id) => id !== 'wisp' && id !== 'monsoon')).toEqual(['meridian', 'sovereign']);
+    expect(P.chaseableCars(s).map((c) => c.id).filter((id) => !['wisp', 'monsoon', 'scamp', 'vandal'].includes(id))).toEqual(['meridian', 'sovereign']); // (1.17 side cars too)
     s.goalPick = 'sovereign';
     const m = M.nextMilestone(s)!;
     expect(m.car).toBe('sovereign');
     expect(m.needs.find((n) => n.kind === 'keystone')).toMatchObject({ tier: 10, orderTier: 9, done: false });
     expect(m.unlocks[0]).toMatch(/T10/);
     const all = stage('tempest');
-    all.owned.push('wisp', 'monsoon'); // 1.16: the Race Weekend side cars are milestones too until they are won
+    all.owned.push('wisp', 'monsoon', 'scamp', 'vandal', 'stiletto'); // 1.16: the Race Weekend side cars are milestones too until they are won (1.17: the Car Mastery side cars too)
     all.bosses = all.bosses.filter((b) => b !== 'vesna');
     const f = M.nextMilestone(all)!;
     expect(f).toMatchObject({ kind: 'finale', title: 'Launch Control' });
@@ -382,12 +382,14 @@ describe('progress summary and the next milestone', () => {
     const sum = M.progressSummary(all);
     expect(sum.earned.topCarCap).toBe(10);
     expect(sum.earned.maxTier).toBe(10);
-    expect(sum.ladder.filter((x) => !carById(x.car).earnedBy).at(-1)).toMatchObject({ car: 'tempest', owned: true });
+    expect(sum.ladder.filter((x) => !carById(x.car).earnedBy && !carById(x.car).side).at(-1)).toMatchObject({ car: 'tempest', owned: true }); // (1.17: side cars listed after it)
   });
 });
 
 describe('away cash in the Riviera stays one bounded budget', () => {
-  it('a night away pays at most two win purses — far short of a single T9 order or a Tune-up of the new cars', () => {
+  // 1.17: a night away is a welcome boost (was at most two purses), but capped at OFFLINE_BUY_CAP of the next car's price
+  // and still short of a single T9 order, so the Riviera's goals stay goals
+  it('a night away pays a bounded boost — under a third of the next car and short of a single T9 order', () => {
     for (const car of SUPER) {
       const s = stage(car);
       for (const lock of [0, 1]) {
@@ -396,9 +398,10 @@ describe('away cash in the Riviera stays one bounded budget', () => {
         P.accrueOffline(t, T0 + 24 * 3600_000);
         const purse = P.stagePurse(s).cash;
         expect(t.offline.pendingCash).toBe(P.offlineBudget(s));
-        expect(t.offline.pendingCash).toBeLessThanOrEqual(2 * purse);
-        expect(t.offline.pendingCash).toBeLessThan(PART_ORDER_PRICE[9] / 4);
-        expect(t.offline.pendingCash).toBeLessThan(tunePrice(car, 0));
+        expect(t.offline.pendingCash).toBeLessThanOrEqual(OFFLINE_BUDGET_RACES[lock] * purse);
+        expect(t.offline.pendingCash).toBeLessThanOrEqual(P.offlineBuyCap(s) ?? Infinity);
+        expect(t.offline.pendingCash).toBeLessThan(PART_ORDER_PRICE[9]);
+        expect(t.offline.pendingCash).toBeGreaterThanOrEqual(5 * purse); void tunePrice;
         expect(onCashStep(t.offline.pendingCash)).toBe(true);
       }
     }

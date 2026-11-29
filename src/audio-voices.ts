@@ -145,6 +145,22 @@ export const ENGINES: Record<string, EngineSpec> = {
   monsoon: { layout: 'I6 3.0 big single turbo', cyl: 6, tilt: 0.9, odd: 0.12, sub: 0.12, subRatio: 0.5, lope: 0.05, lopeRatio: 1 / 6,
     cut: [560, 2700], q: 1.3, formants: [[170, 5, 1.2], [520, 4, 1.4], [1700, 2, 1.6]], drive: 2.2, rasp: 0.14, raspHz: 1500, turbo: 1.0, turboHz: [2000, 4600], flutter: true, crackle: 0.35, gain: 1.75,
     fire: 'even', pulse: 10, rough: 0.05, pipe: [6.4, 0.4], induct: 0.2 },
+  // ---- 1.17 Car Mastery (new cars)
+  // Scamp R: a buzzy little rally four — raspy, short sharp pulses, a small turbo chirp and anti-lag pops and bangs on
+  // every lift and shift; the short gears keep it near the top, so it sounds busy and quick to rev
+  scamp: { layout: 'I4 1.6 rally turbo, anti-lag', cyl: 4, tilt: 0.55, odd: 0.5, sub: 0.06, subRatio: 0.5, lope: 0.06, lopeRatio: 0.25,
+    cut: [950, 3800], q: 1.6, formants: [[700, 5, 2.2], [2400, 4, 2.4]], drive: 3.0, rasp: 0.48, raspHz: 2700, turbo: 0.45, turboHz: [2600, 4600], crackle: 0.95, gain: 1.2,
+    fire: 'even', pulse: 6, rough: 0.07, pipe: [3.6, 0.42], induct: 0.4 },
+  // Vandal SS: a big, lumpy cross-plane V8 on a long-duration cam — a deeper, rougher burble than the Ironhorse, a long
+  // ringing pipe and a hard bark when it is loaded off the line
+  vandal: { layout: 'V8 cross-plane, lumpy cam', cyl: 8, tilt: 1.05, odd: 0.22, sub: 0.42, subRatio: 0.5, lope: 0.55, lopeRatio: 0.125,
+    cut: [400, 1900], q: 1.9, formants: [[130, 6, 1.2], [400, 4, 1.4], [1300, 3, 1.2]], drive: 2.6, rasp: 0.12, raspHz: 650, crackle: 0.45, gain: 1.5,
+    fire: 'crossplane', banks: 2, pulse: 14, rough: 0.18, pipe: [7.8, 0.44], induct: 0.2 },
+  // Stiletto LT: a high-revving flat-plane V12 (each bank an even six) — a smooth, clean howl that keeps opening out to
+  // the top: glassy pulses, very little burble or crackle, no whine over it
+  stiletto: { layout: 'V12 flat-plane, high-rev', cyl: 12, tilt: 0.45, odd: 0.3, sub: 0.02, subRatio: 0.5, lope: 0, lopeRatio: 0.25,
+    cut: [1250, 5000], q: 1.0, formants: [[850, 4, 1.6], [3300, 3, 2]], drive: 1.9, rasp: 0.16, raspHz: 3600, crackle: 0.12, gain: 2.3,
+    fire: 'even', banks: 2, pulse: 4.5, rough: 0.015, pipe: [2.9, 0.38], induct: 0.45 },
 
   // ---- voices for the opponent-only cars (src/data/rivalCars.ts RIVAL_LOOKS → voice); pitch follows the rival's class
   // Pellet K-Van / Mote 660: a tiny buzzing kei triple

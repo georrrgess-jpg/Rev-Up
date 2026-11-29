@@ -1,5 +1,5 @@
 import {
-  ACTIVE_FAMILIES, CarId, Family, QUALITY_BONUS, STAT_SCALE, TIER_STAT, TUNE_STEP, carById,
+  ACTIVE_FAMILIES, CarId, FAMILY_SLOPE, Family, QUALITY_BONUS, STAT_SCALE, TIER_STAT, TUNE_STEP, carById,
 } from '../data/tables';
 import type { GameState, Part } from './state';
 import { buildMul } from './projects'; // Scrap & surplus
@@ -72,12 +72,26 @@ export const stockRuleLine = (cap: number) => `Stock class: parts capped at T${c
 export const stockRuleTag = (cap: number) => `Stock T${cap}`;
 
 export function statsFor(car: CarId, equipped: Partial<Record<Family, Part>>, cap = carById(car).cap) {
-  const cls = carById(car);
   const c = (f: Family) => (equipped[f] ? contributionOn(equipped[f]!, cap) : 0);
+  return statsFromContrib(car, c('engine'), c('tires'), c('turbo'), cap);
+}
+
+/** 1.17: a car's stats from its Engine / Tires / Turbo contributions (TIER_STAT units, quality included). Each step
+ *  below the cap (the car's own, or a stock-class race's) moves its stat FAMILY_SLOPE × STAT_SCALE (anchored at the cap, so a car built to its cap is
+ *  unchanged), and an Engine below the cap also pulls a little less (FAMILY_SLOPE.engineAccel). Never below 60% of the
+ *  car's base line (an empty slot on a big car). */
+export function statsFromContrib(car: CarId, engine: number, tires: number, turbo: number, cap = carById(car).cap) {
+  const cls = carById(car);
+  // anchored at the cap this race allows (a stock-class race's part cap, else the car's own): a car built to it, in a
+  // stock race too, is exactly as before
+  const A = TIER_STAT[Math.min(cap, cls.cap, TIER_STAT.length - 1)];
+  const S = FAMILY_SLOPE;
+  const ease = Math.max(0, Math.min(1, (cls.cap - S.fromCap) / (S.fullCap - S.fromCap)));
+  const at = (c: number, k: number) => A + (1 + (k - 1) * ease) * (c - A);
   return {
-    top: cls.base.top + c('engine') * STAT_SCALE.top,
-    accel: cls.base.accel + c('turbo') * STAT_SCALE.accel,
-    grip: cls.base.grip + c('tires') * STAT_SCALE.grip,
+    top: Math.max(cls.base.top * 0.6, cls.base.top + at(engine, S.top) * STAT_SCALE.top),
+    accel: Math.max(cls.base.accel * 0.6, cls.base.accel + (at(turbo, S.accel) + S.engineAccel * ease * (engine - A)) * STAT_SCALE.accel),
+    grip: Math.max(cls.base.grip * 0.6, cls.base.grip + at(tires, S.grip) * STAT_SCALE.grip),
   };
 }
 

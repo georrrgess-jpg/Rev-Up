@@ -8,6 +8,7 @@ import { sfx } from '../audio';
 import { previewFitted } from '../audio-api'; // hear the Tune-up
 import * as B from '../core/board';
 import { computeLoadout } from '../core/loadout';
+import { scrapUse } from '../core/scrapUse'; // 1.17 the main use of scrap
 import * as P from '../core/progression';
 import type { GameState, Part } from '../core/state';
 import { mph } from '../core/units';
@@ -42,7 +43,7 @@ const UPGRADE_LOOK: Record<UpgradeId, { icon: string; kind: string }> = {
   grid: { icon: '▦', kind: 'Bench space' },
   printer: { icon: '⎙', kind: 'Free crates' },
   crateTier: { icon: '⬆', kind: 'Crate quality' },
-  crew: { icon: '⚑', kind: 'Quick Race pay' },
+  crew: { icon: '⚑', kind: 'Crew run pay' }, // [raceflow 1.17] the crew's background race is the Crew run
   nitroTank: { icon: '⚡', kind: 'Race nitro' },
   lockup: { icon: '⌂', kind: 'Away earnings' },
   storage: { icon: '▤', kind: 'Storage' },
@@ -176,7 +177,7 @@ export function openShop(app: App, focusFamily?: Family, opts: ShopTab | ShopOpt
               h('div', { class: 'd' }, stage < TUNE_STAGES ? `${tuneGain(s)}. This car only; now +${stage * 2}%.` : `+${stage * 2}% speed, acceleration and grip`)),
             stage < TUNE_STAGES ? buyBtn(tPrice, `$${fmt(tPrice)}`, () => { game.buyTune(s.activeCar); previewFitted(game.state, s.activeCar); app.toast(`${car.model} tuned to stage ${stage + 1}`); }, `Tune-up stage ${stage + 1} for $${tPrice}`) : h('span', { class: 'd done' }, '✓')),
           h('div', { class: 'row scrap-link' }, h('span', { class: 'up-ico', 'aria-hidden': 'true' }, '♻'),
-            h('div', { class: 'grow' }, h('div', { class: 't' }, `Scrap · ${fmt(s.scrap)}`), h('div', { class: 'd' }, 'Race-day kits, Build Sheets, a chosen part or a polish — and sort your spares.')),
+            h('div', { class: 'grow' }, h('div', { class: 't' }, `Scrap · ${fmt(s.scrap)}`), h('div', { class: 'd' }, `Best use: ${scrapUse(s).text}. Also kits, Build Sheets and polish.`)),
             h('button', { class: 'btn sm', onclick: () => { tab = 'scrap'; build(); } }, 'Scrap tab')),
         ];
       };
@@ -236,7 +237,14 @@ export function openShop(app: App, focusFamily?: Family, opts: ShopTab | ShopOpt
             scrapBtn(pc, `${fmt(pc)} scrap`, () => { const ev = game.polishPart(c.part.id); if (ev.some((e) => e.type === 'polish')) app.toast(`T${c.part.t} ${FAMILIES[c.part.f].name} polished · −${pc} scrap`); }, `Polish the T${c.part.t} ${FAMILIES[c.part.f].name} for ${pc} scrap`));
         };
         const toRecycle = spares.filter((u) => u.verdict === 'recycle');
+        // 1.17: the one clear use for scrap now (core/scrapUse.ts), first and one tap
+        const use = scrapUse(s);
+        const useRow = h('div', { class: 'row up-row scrap-best' }, h('span', { class: 'up-ico', 'aria-hidden': 'true' }, '♻'),
+          h('div', { class: 'grow' }, h('div', { class: 't' }, `Best use · ${use.text}`), h('div', { class: 'd' }, use.why)),
+          use.kind === 'order' ? scrapBtn(use.cost, use.afford ? 'Order' : `${fmt(use.cost)}`, () => { const ev = game.scrapOrder(use.family, use.tier); if (ev.some((e) => e.type === 'place')) app.toast(`T${use.tier} ${FAMILIES[use.family].name} is on your bench · −${use.cost} scrap`); else if (!ev.some((e) => e.type === 'invalid')) app.toast(`T${use.tier} ${FAMILIES[use.family].name} is first in the crate queue — make room on the bench`); }, `${use.text} for ${use.cost} scrap`)
+            : use.kind === 'polish' ? scrapBtn(use.cost, 'Polish', () => { const ev = game.polishPart(use.partId); if (ev.some((e) => e.type === 'polish')) app.toast(`T${use.tier} ${FAMILIES[use.family].name} polished · −${use.cost} scrap`); }, `${use.text} for ${use.cost} scrap`) : null);
         return [
+          useRow,
           h('p', { class: 'd' }, `Scrap comes from recycling spare parts (you have ${fmt(s.scrap)}). It never turns into cash.`),
           // ---- Scrap & surplus: Build Sheets (spare parts → permanent car builds) and the Fab bench (scrap → race kits)
           h('div', { class: 'uses-strip' },

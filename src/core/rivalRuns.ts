@@ -6,7 +6,7 @@ import { CarId, FAMILIES, Family, RIVALS, TRACKS, TUNE_STAGES, carById, eventByI
 import { RIVAL_RUNS, RivalPrize, RivalRun, rivalRunById } from '../data/rivalRuns';
 import { firstFree, placeNew } from './board';
 import type { GameEvent } from './events';
-import { fillEmptyFromBench, fitCandidates, fitRecommended, fitted } from './install';
+import { fillEmptyFromBench, fitCandidates, fitRecommended, fitStoredOnArrival, fitted } from './install';
 import { computeLoadout, loadoutWith } from './loadout';
 import type { RaceOutcome, RaceSetup } from './race';
 import type { GameState, LastResult, RivalRunRecord } from './state';
@@ -273,6 +273,7 @@ export function grantCar(s: GameState, car: CarId, events: GameEvent[]) {
   s.stats.milestones[car] = Math.round(s.activeS);
   events.push({ type: 'unlock', car });
   events.push(...fitRecommended(s, car));
+  events.push(...fitStoredOnArrival(s, car)); // 1.17 (BALANCE): parts kept in Storage for it arrive fitted
   for (const other of s.owned) if (other !== car) events.push(...fillEmptyFromBench(s, other));
 }
 

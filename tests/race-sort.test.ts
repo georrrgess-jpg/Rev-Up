@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as P from '../src/core/progression';
 import { newGame, type GameState } from '../src/core/state';
 import { EVENTS, type RaceEvent } from '../src/data/tables';
-import { eventPay, sortEvents } from '../src/ui/raceSort';
+import { eventPay, quickPick, sortEvents } from '../src/ui/raceSort';
 
 /** A mid-game save: four cars, the first rival beaten, some wins. */
 function lateState(): GameState {
@@ -86,5 +86,33 @@ describe('Race menu sort', () => {
     expect(p.bonusLabel).toMatch(/first win/);
     s.events[e.id] = { wins: 1, starts: 1, bestPlace: 1, bestTime: 20 };
     expect(eventPay(s, e).bonus).toBe(0);
+  });
+
+  // 1.17 Quick Race: one tap, the best suitable race for the car you drive
+  it('Quick Race picks a plain race the active car can enter as it is', () => {
+    for (const [, make] of states) {
+      const s = make();
+      const e = quickPick(s)!;
+      expect(e).toBeTruthy();
+      const u = P.eventUnlocked(s, e);
+      expect(u.ok).toBe(true); // no car switch
+      expect(!!(e.knockout || e.weekend || e.roundOf || e.timeAttack || e.speedTrap || e.heatOf)).toBe(false);
+      // the Race menu's own recommendation when it qualifies
+      const rec = P.recommendedEvent(s);
+      if (!rec.knockout && !rec.timeAttack && !rec.speedTrap && !rec.weekend && P.eventUnlocked(s, rec).ok) expect(e.id).toBe(rec.id);
+    }
+  });
+
+  it('Quick Race never picks the race the crew is out on, and prefers a race the pinned goal can use', () => {
+    const s = lateState();
+    const first = quickPick(s)!;
+    s.pendingQuick = { id: 1, eventId: first.id, car: s.activeCar, startedAt: 0, endsAt: 1, outcome: {} as never };
+    const second = quickPick(s)!;
+    expect(second.id).not.toBe(first.id);
+    // with the recommendation out of reach, a race that advances the pinned goal comes first among fair fields
+    const target = EVENTS.find((e) => e.id !== second.id && e.id !== first.id && !e.heatOf && !e.knockout && !e.timeAttack && !e.speedTrap && !e.weekend && P.eventUnlocked(s, e).ok)!;
+    s.pendingQuick = { id: 1, eventId: P.recommendedEvent({ ...s, pendingQuick: null }).id, car: s.activeCar, startedAt: 0, endsAt: 1, outcome: {} as never };
+    const picked = quickPick(s, { advances: (e) => e.id === target.id });
+    if (P.recommendedEvent(s).id !== picked!.id) expect(picked!.id).toBe(target.id);
   });
 });

@@ -299,9 +299,10 @@ describe('cash steps: $5 up to $100, $10 up to $1,000, $50 above', () => {
     s.owned = ['junker', 'beater'];
     s.offline.lastSeenAt = T0;
     P.accrueOffline(s, T0 + 37 * 60_000);
-    // Pit Stop: 37 min of the 8 h garage budget (1.5 × the $120 Tapeback Trophy purse = $180): $13.88 → $10 on the step below
-    expect(P.offlineBudget(s)).toBe(180);
-    expect(s.offline.pendingCash).toBe(10);
+    // Pit Stop: 37 min of the 8 h garage budget, on the step below. 1.17: the budget is 24 × the $120 Tapeback Trophy
+    // purse ($2,880 → $2,850 on the step; was 1.5 × = $180): 37/480 of it is $219.69 → $210
+    expect(P.offlineBudget(s)).toBe(2850);
+    expect(s.offline.pendingCash).toBe(210);
     expect(onCashStep(P.claimOffline(s))).toBe(true);
   });
   it('the first race plus its merges affords a useful part (a T2 order)', () => {

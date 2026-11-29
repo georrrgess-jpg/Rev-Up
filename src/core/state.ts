@@ -3,6 +3,7 @@ import { sanitizeSurplus } from './projects'; // Scrap & surplus
 import { cleanGhosts } from './circuit'; // 1.9 Circuit ghosts
 import { cleanKit } from './style'; // 1.15 Sound & Style body kit
 import { cleanWeekends } from './weekend'; // 1.16 Race Weekends
+import { cleanMastery } from './mastery'; // 1.17 Car Mastery
 import {
   ACTIVE_FAMILIES, BOARD_BASE, CarId, Family, NITRO_CAP, Quality, STARTER_CRATES, TRAY_SLOTS,
 } from '../data/tables';
@@ -23,6 +24,11 @@ export interface CarMastery {
   /** highest speed reached, m/s (display converts to mph) */
   topSpeed: number;
 }
+
+/** 1.17 Car Mastery: per car, progress by step id (a count, or the best single-race score for a challenge), the events
+ *  already counted by an "at different events" step, and the steps done. */
+export interface MasteryCarRecord { p: Record<string, number>; ev?: Record<string, string[]>; done: string[] }
+export interface MasteryPathState { cars: Partial<Record<CarId, MasteryCarRecord>>; pin?: { car: CarId; step: string } | null }
 
 // ---- Rival Runs (Pit Stop): one record per run id. `claimed` is set in the same transaction that grants the prize.
 export interface RivalRunRecord { tries: number; best: number | null; bestGap: number | null; done: boolean; claimed: boolean }
@@ -200,6 +206,9 @@ export interface GameState {
   weekends?: Record<string, import('./weekend').WeekendRun>;
   /** 1.16 Workshop Orders filled (a count, for the board). Optional. */
   orders?: { done: number };
+  /** 1.17 Car Mastery (core/mastery.ts): progress per car and step, steps done (each reward paid once, in the same
+   *  transaction), and the one pinned goal. Optional: an older save starts every path at 0. */
+  masteryPath?: MasteryPathState;
   // ---- end Scrap & surplus
   settings: { muted: boolean; reducedMotion: boolean; nitroCue: boolean; /** 0..1, default 0.7 */ musicVol?: number; /** 0..1, default 1 */ sfxVol?: number; /** the intro has been seen once (repeat launches are quick) */ introSeen?: boolean; /** 1.13 the id of the last intro film watched (a new film plays once for every player) */ filmSeen?: string; /** 1.10 lighter race effects (fewer particles, no heat shimmer or streaks) */ lightFx?: boolean };
   stats: { fusions: number; races: number; wins: number; mints: number; polished: number; scrapped: number; milestones: Record<string, number>; earned?: number; spent?: number };
@@ -455,6 +464,9 @@ export function migrate(raw: unknown): GameState | null {
   if (wk) merged.weekends = wk; else delete merged.weekends;
   if (g.orders && typeof g.orders === 'object' && Number.isFinite((g.orders as { done?: unknown }).done)) merged.orders = { done: Math.max(0, Math.floor(g.orders.done)) };
   else delete merged.orders;
+  // ---- 1.17 Car Mastery: known cars and steps only, finite counts; malformed values dropped (never fatal)
+  const mp = cleanMastery(g.masteryPath);
+  if (mp) merged.masteryPath = mp; else delete merged.masteryPath;
   if (merged.lastResult && typeof merged.lastResult === 'object' && merged.lastResult.weekend !== undefined && (typeof merged.lastResult.weekend !== 'object' || merged.lastResult.weekend === null)) delete merged.lastResult.weekend;
   if (fromV1) { merged.v = SAVE_VERSION; installLegacyLoadout(merged); }
   return validateState(merged).length === 0 ? merged : null;

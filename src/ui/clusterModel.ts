@@ -27,6 +27,7 @@ const ACCENT: Partial<Record<CarId, string>> = {
   super: '#b98cff', gt: '#4fb8ff', proto: '#ff4fd8', vireo: '#9dff5c', mako: '#ff7a45', ardent: '#ffcf5c', meridian: '#7cc8ff',
   sovereign: '#f3cf7a', tempest: '#5ef2ff',
   wisp: '#9fe0c0', monsoon: '#f2b134', // 1.16
+  scamp: '#ff6a4d', vandal: '#ffbf3a', stiletto: '#a77bff', // 1.17 (new cars)
 };
 const TIER: Partial<Record<CarId, ClusterTier>> = {
   junker: 'starter', beater: 'starter', hothatch: 'starter',
@@ -34,6 +35,7 @@ const TIER: Partial<Record<CarId, ClusterTier>> = {
   super: 'pro', gt: 'pro', proto: 'pro', vireo: 'pro', mako: 'pro', ardent: 'pro', meridian: 'pro',
   sovereign: 'flagship', tempest: 'flagship',
   wisp: 'sport', monsoon: 'pro', // 1.16
+  scamp: 'starter', vandal: 'sport', stiletto: 'pro', // 1.17 (new cars)
 };
 
 /** How a car's cluster is dressed (the layout never changes). */

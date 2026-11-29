@@ -165,7 +165,7 @@ describe('race report and rivals', () => {
   }, 60_000);
 
   it('a grip tip needs the corner data: a lower grip stat alone, with equal exit speeds, suggests no tyres', () => {
-    const st = statsFor('ardent', { engine: { id: 1, f: 'engine', t: 8, q: 'std' }, tires: { id: 2, f: 'tires', t: 6, q: 'std' }, turbo: { id: 3, f: 'turbo', t: 8, q: 'std' } } as Partial<Record<Family, Part>>);
+    const st = statsFor('ardent', { engine: { id: 1, f: 'engine', t: 8, q: 'std' }, tires: { id: 2, f: 'tires', t: 5, q: 'std' }, turbo: { id: 3, f: 'turbo', t: 8, q: 'std' } } as Partial<Record<Family, Part>>); // (1.17 BALANCE: tyres T6 → T5, a tier below the cap costs less now)
     let tipped = 0, checked = 0;
     for (let seed = 101; seed < 112; seed++) {
       const sim = new RaceSim({ eventId: 'esplanade-gp', seed, player: { name: 'p', car: 'ardent', stats: st, paint: '#fff', perfectMul: carById('ardent').perfectMul }, nitroCharges: 2, shift: 'clean', rivalShift: rivalShiftFor(eventById('esplanade-gp')) });

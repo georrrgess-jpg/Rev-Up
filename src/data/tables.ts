@@ -197,8 +197,8 @@ export const UPGRADES: UpgradeDef[] = [
     ],
   },
   {
-    id: 'crew', name: 'Pit crew', about: 'Your crew runs Quick Races while you merge.', shows: 'quick', levels: [
-      { cost: 900, label: 'Quick Races pay 85% of the live purse (was 70%)' },
+    id: 'crew', name: 'Pit crew', about: 'Your crew races events you have won while you merge (Crew runs).' /* [raceflow 1.17] */, shows: 'quick', levels: [
+      { cost: 900, label: 'Crew runs pay 85% of the purse (was 70%)' }, // [raceflow 1.17]
     ],
   },
   {
@@ -209,7 +209,7 @@ export const UPGRADES: UpgradeDef[] = [
   },
   {
     id: 'lockup', name: 'Lock-up', about: 'Your cars earn while you are away.', shows: 'cars4', levels: [
-      { cost: 2500, label: 'Away earnings: a full claim is 2 race purses over 12 h (was 1.5 over 8 h)' },
+      { cost: 2500, label: 'Away earnings: a full claim is 32 race purses over 12 h (was 24 over 8 h)' },
     ],
   },
 ];
@@ -227,8 +227,14 @@ export const PERFECT_BONUS_SHARE = 0.1;
 export const OFFLINE_HOURS = [8, 12];
 /** Away earnings: one budget for the whole garage (owning more cars never adds to it). A full claim is worth this
  *  many win purses of your best open ordinary race, by Lock-up level, building evenly over OFFLINE_HOURS.
- *  1.5 purses funds the next part order or two without skipping the next car (README "Away earnings"). */
-export const OFFLINE_BUDGET_RACES = [1.5, 2];
+ *  1.17: was 1.5 / 2 purses — an 8 h night paid about half a minute of active play (tests/probe-balance.test.ts,
+ *  PROBE_PART=offline). 24 purses is about 11 minutes of winning your best race back to back (purse + Perfect
+ *  bonuses, ~30 s a race), nearer 20 minutes of ordinary play: a welcome boost (a Tune-up stage, a part order) that
+ *  never replaces the next goal — Rep, the keystone craft and the unlock race still come from racing, and
+ *  OFFLINE_BUY_CAP keeps a night well short of buying the next car. */
+export const OFFLINE_BUDGET_RACES = [24, 32];
+/** 1.17: once cars can be bought, a full away claim never pays more than this share of the next car's price. */
+export const OFFLINE_BUY_CAP = 0.3;
 /** Workshop scrap orders: a part of the family and tier you pick, for scrap. Twice its recycle value, so
  *  buy → recycle always loses and merging stays the cheaper route (two T(n) make a T(n+1)). */
 export const scrapOrderCost = (tier: number) => (SCRAP_VALUE[tier] ?? 0) * 2;
@@ -240,7 +246,7 @@ export const nitroCapFor = (tankLevel: number) => NITRO_CAP + tankLevel;
  *  car for players who don't land Perfect boosts; skilled players can save the money. Not used in the Stock Cup. */
 export const TUNE_STAGES = 3;
 export const TUNE_STEP = 0.02;
-export const TUNE_PRICE: Partial<Record<CarId, number>> = { junker: 120, beater: 260, hothatch: 600, muscle: 1300, tourer: 2200, tuner: 2200, super: 3600, rally: 4500, gt: 5500, proto: 7000, vireo: 8000, mako: 9000, sovereign: 11000, ardent: 7000, meridian: 9500, tempest: 12000, kestrelr: 8500, wisp: 4000, monsoon: 6000 };
+export const TUNE_PRICE: Partial<Record<CarId, number>> = { junker: 120, beater: 260, hothatch: 600, muscle: 1300, tourer: 2200, tuner: 2200, super: 3600, rally: 4500, gt: 5500, proto: 7000, vireo: 8000, mako: 9000, sovereign: 11000, ardent: 7000, meridian: 9500, tempest: 12000, kestrelr: 8500, wisp: 4000, monsoon: 6000, scamp: 900, vandal: 1800, stiletto: 10000 }; // 1.17: the three Car Mastery cars priced at their tier
 /** Stage 0→1, 1→2, 2→3: ×1, ×1.6, ×2.2 of the car's base, on a cash step (Tapeback $120 / $190 / $260). */
 export const tunePrice = (car: CarId, stage: number) => roundCash((TUNE_PRICE[car] ?? 1000) * (1 + stage * 0.6));
 
@@ -323,6 +329,9 @@ export interface CarClass {
   earnedBy?: 'redline' | 'weekend';
   /** 1.10: the roster car this one is a variant of (Showroom: "an R version of the Kestrel 1600"). */
   variantOf?: CarId;
+  /** 1.17: a side car off the main ladder (opens beside a main-line car through `unlock.after`): chaseable as a goal,
+   *  but never the recommended next car while a main-line car is left to chase. */
+  side?: true;
 }
 
 export type DistrictId = 'scrapyard' | 'suburbs' | 'meets' | 'trials' | 'downtown' | 'coastal' | 'riviera' | 'neon' | 'desert' | 'summit';
@@ -475,24 +484,32 @@ export const CARS: CarClass[] = [
     paint: '#2a3b5c', trim: '#f2b134', blurb: 'A wide, long-hooded turbo coupe with box flares, a big intercooler grin and a fat single exit.',
     offlineRate: 14, rev: { base: 75, peak: 300 }, handling: 'A wide turbo coupe: huge pull from mid-revs and the fastest car of its tier down a long straight (the Harbor Bridge, the Causeway); heavy and slow through hairpins.',
   },
-  // ---- 1.17 Car Mastery placeholders (enabled:false until the new-cars pass places them: stats, unlock, district, prices are theirs)
+  // ---- 1.17 Car Mastery: three new side cars, one in each stage of the game. Each is off the main ladder (its `after`
+  // opens it beside a main-line car, so the next main car never waits on it) and has a Rep + keystone + unlock-race
+  // requirement the bot meets on its own (tests/new-cars-mastery.test.ts). Measured with the race sim, full builds:
+  //   Scamp R (T4, beside the Ironhorse): 0-60 2.4 s (Vexa 3.3) on six short gears, ~1.4 s quicker than the Vexa
+  //     through the Cliffside Esses, slower on the Maple Highway (~100 mph flat out); a beat-late shift costs it the most.
+  //   Vandal SS (T6, beside the Altamar): 0-60 1.3 s, the hardest launch of its tier (Kestrel 1.5, Altamar 2.2) and the
+  //     quickest of them across the Harbor Bridge; the slowest of them through the Cliffside Esses and the Neon Mile.
+  //   Stiletto LT (T9, beside the Sovereign): the quickest T9 car over the Lagoon Causeway when shifted clean (beats the
+  //     Meridian LT); a beat late and the Meridian beats it; slower than the Vireo and the Mako in the hairpins.
   {
     id: 'scamp', name: 'Rally hatch', model: 'Scamp R', district: 'suburbs', cap: 4,
-    base: { top: 34, accel: 5.0, grip: 1.05 }, unlock: null, enabled: false,
+    base: { top: 33, accel: 5.4, grip: 1.12 }, unlock: { rep: 1000, family: 'tires', tier: 4, event: 'hatch-trial', after: 'hothatch' }, side: true, enabled: true,
     paint: '#f2f0e6', trim: '#d6402b', blurb: 'A tiny, stubby rally hatch on mud flaps and spotlights: short gears, a light tail and a buzzing four that begs for quick shifts.',
-    offlineRate: 6, rev: { base: 120, peak: 380 }, handling: 'A light rally hatch with short gears: rewards quick, clean shifts and darts through bends.',
+    offlineRate: 4, rev: { base: 120, peak: 380 }, handling: 'Six short gears and a light tail: darts through tight bends and loves quick, clean shifts; runs out of top end on highways (~100 mph).',
   },
   {
     id: 'vandal', name: 'Street coupe', model: 'Vandal SS', district: 'downtown', cap: 6,
-    base: { top: 42, accel: 6.4, grip: 1.0 }, unlock: null, enabled: false,
+    base: { top: 43, accel: 5.0, grip: 0.82 }, unlock: { rep: 2000, family: 'turbo', tier: 6, event: 'stoplight-drag', after: 'muscle' }, side: true, enabled: true,
     paint: '#1d1d22', trim: '#e8b23a', blurb: 'A broad-shouldered street coupe with a shaker scoop and fat rear tyres. It squats, it shoves, it leaves a cloud.',
-    offlineRate: 10, rev: { base: 65, peak: 260 }, handling: 'A big-torque street coupe: the most forceful launch of its tier; heavy in tight bends.',
+    offlineRate: 7, rev: { base: 65, peak: 260 }, handling: 'A big-torque V8 on four long gears: the hardest launch of its tier and few shifts; heavy and slow through tight bends.',
   },
   {
     id: 'stiletto', name: 'Long-tail supercar', model: 'Stiletto LT', district: 'riviera', cap: 9,
-    base: { top: 55, accel: 7.4, grip: 1.45 }, unlock: null, enabled: false,
+    base: { top: 56, accel: 7.0, grip: 1.3 }, unlock: { rep: 24000, family: 'engine', tier: 9, event: 'boulevard-run', after: 'meridian' }, side: true, enabled: true,
     paint: '#e7e9ee', trim: '#7a3cf0', blurb: 'A low, needle-nosed long-tail supercar with a narrow canopy and a tail that runs on forever. Built for precision at speed.',
-    offlineRate: 17, rev: { base: 100, peak: 360 }, handling: 'A long-tailed supercar with tall, close-ratio gears: rewards precise shifts at high speed.',
+    offlineRate: 17, rev: { base: 100, peak: 360 }, handling: 'Five tall, close gears and a narrow green: shifted clean, the fastest T9 car on a long road; a late shift costs it more than any other supercar. Heavy in hairpins.',
   },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];
@@ -513,12 +530,18 @@ export const STAGE_LINKS: Partial<Record<CarId, { id: string; label: string; win
 /** 1.16 Night Shift: the longest stretches between two car unlocks (measured on the clean bot's playthrough:
  *  3.4–5.6 minutes with nothing paid) get one more Rep milestone at this share of the stretch, paying a visible
  *  cosmetic for every car: a rim set from the shop (its cash price if you already bought it). */
-export const STAGE_REP_EXTRA: Partial<Record<CarId, { at: number; style: string }[]>> = {
+export const STAGE_REP_EXTRA: Partial<Record<CarId, { at: number; style?: string; tune?: true }[]>> = {
   rally: [{ at: 0.8, style: 'wheel:gravel' }],
   gt: [{ at: 0.8, style: 'wheel:race' }],
   proto: [{ at: 0.8, style: 'wheel:disc' }],
-  mako: [{ at: 0.25, style: 'wheel:aero' }],
+  // 1.17 (tests/probe-gaps.test.ts, clean and mixed bots): the longest waits left between two usable rewards were the
+  // Mako's stretch right after the Vireo (4.0 min), the Tempest's last Rep (3.3), the Ironhorse's last Rep after the
+  // Scamp (3.3) and the Ardent's start (3.8, mixed player): one more milestone in each
+  mako: [{ at: 0.1, tune: true }, { at: 0.25, style: 'wheel:aero' }],
   sovereign: [{ at: 0.8, style: 'wheel:wire' }],
+  muscle: [{ at: 0.8, style: 'wheel:dish' }],
+  ardent: [{ at: 0.25, style: 'wheel:fan' }],
+  tempest: [{ at: 0.8, tune: true }],
 };
 export const SIGNATURE_FINISHES: Partial<Record<CarId, { name: string; paint: string; stripe: string }>> = {
   junker: { name: 'Petrol Blue', paint: '#237481', stripe: '#e6b366' },
@@ -540,6 +563,7 @@ export const SIGNATURE_FINISHES: Partial<Record<CarId, { name: string; paint: st
   kestrelr: { name: 'Redline Graphite', paint: '#2a2d33', stripe: '#e0202e' },
   wisp: { name: 'Mint Racer', paint: '#9fe0c0', stripe: '#1b1d21' }, // 1.16
   monsoon: { name: 'Typhoon Amber', paint: '#e0901f', stripe: '#16233a' }, // 1.16
+  scamp: { name: 'Stage Blue', paint: '#1f4fa8', stripe: '#f2f0e6' }, vandal: { name: 'Burnout Red', paint: '#8e1616', stripe: '#e8b23a' }, stiletto: { name: 'Violet Needle', paint: '#3a1f7a', stripe: '#e7e9ee' }, // 1.17
 };
 
 export const RAY_FINISH = { name: 'Ray’s Rust-Red', paint: '#a8432a' };
@@ -571,6 +595,13 @@ export const carById = (id: CarId): CarClass => {
 
 /** Effective stat mapping from summed part contribution to physics. */
 export const STAT_SCALE = { top: 0.12, accel: 0.034, grip: 0.0055 };
+/** 1.17 Car Mastery balance: how far one part tier below the car's cap moves each stat, as a multiple of STAT_SCALE.
+ *  Anchored at the cap, so a car fully built to its cap (and every rival) is exactly as before; below the cap each
+ *  family's tier is worth about the same in a race (measured in tests/probe-balance.test.ts: before 1.17 one Tires tier
+ *  cost 0.6–1.0 s a race and one Engine tier 0.03–0.2 s). `engineAccel`: an Engine also pulls harder (power), as a
+ *  share of a Turbo step's acceleration. The first cars ease in (`fromCap`: the Tapeback keeps the old steps, the
+ *  Corsa takes half, the Vexa GTi and later cars all of it), so the opening races are unchanged. */
+export const FAMILY_SLOPE = { top: 1, engineAccel: 0, accel: 1, grip: 0.75, fromCap: 2, fullCap: 4 };
 
 // ---------------- Tracks ----------------
 export type SegmentType = 'launch' | 'straight' | 'bend' | 'highway' | 'hwbend';
@@ -1184,6 +1215,46 @@ export const EVENTS: RaceEvent[] = [
     requires: { car: 'monsoon' },
     blurb: 'Half a kilometre of harbour bridge against the Summit GT teams. Their aero is no use here: the Monsoon’s turbo pulls all the way to the gate.',
   },
+  // ---- 1.17 Car Mastery: each new car's unlock race (any car; opens with the main-line car it sits beside). New races,
+  // so a save from before 1.17 has not won them already: the new cars are earned, never granted (and never switch a
+  // returning player's car) on load.
+  {
+    id: 'hatch-trial', name: 'Hatch Trial', district: 'suburbs', track: 'foundry', rivals: ['zoe', 'rafa', 'kit'],
+    payout: { cash: [230, 160, 120, 90], rep: [40, 28, 20, 15], crates: [2, 1, 1, 0] }, firstClear: { cash: 260, crates: 3 },
+    requires: { car: 'hothatch' },
+    blurb: 'Three rally-school hatches on the Foundry’s two tight bends. Win it for the road to the Scamp R.',
+  },
+  {
+    id: 'stoplight-drag', name: 'Stoplight Drag', district: 'coastal', track: 'harbor', rivals: ['mara', 'dane', 'lux'],
+    payout: { cash: [320, 220, 170, 130], rep: [46, 32, 24, 18], crates: [2, 1, 1, 0] }, firstClear: { cash: 360, crates: 3 },
+    requires: { car: 'muscle' },
+    blurb: 'Midnight on the harbour front: a long standing start, one bend, one sprint. Win it for the road to the Vandal SS.',
+  },
+  {
+    id: 'boulevard-run', name: 'Boulevard Run', district: 'riviera', track: 'grand', rivals: ['teo2', 'aurelia2', 'lorne'],
+    payout: { cash: [1850, 1300, 930, 700], rep: [152, 106, 76, 57], crates: [5, 3, 2, 1] }, firstClear: { cash: 2200, crates: 5 },
+    requires: { car: 'meridian' },
+    blurb: 'Three long straights along the sea against a Mako, a Sovereign and a Meridian. Win it for the road to the Stiletto LT.',
+  },
+  // ---- 1.17 Car Mastery: one race for each new car, on the kind of course it was built for (tests/new-cars-mastery.test.ts)
+  {
+    id: 'cliffside-flick', name: 'Cliffside Flick', district: 'meets', track: 'cliffs', rivals: ['zoe', 'rafa', 'kit'], carOnly: 'scamp',
+    payout: { cash: [280, 200, 150, 110], rep: [36, 26, 19, 14], crates: [2, 1, 1, 0] }, firstClear: { cash: 360, crates: 3 },
+    requires: { car: 'scamp' }, partCap: 4,
+    blurb: 'Scamp R only: three tight bends above the sea, every part capped at T4. Short gears and quick, clean shifts flick it from one bend to the next.',
+  },
+  {
+    id: 'smoke-show', name: 'Smoke Show', district: 'meets', track: 'bridge', rivals: ['rhea', 'mina', 'kai'], carOnly: 'vandal',
+    payout: { cash: [440, 310, 230, 170], rep: [60, 42, 30, 22], crates: [2, 2, 1, 0] }, firstClear: { cash: 520, crates: 3 },
+    requires: { car: 'vandal' },
+    blurb: 'Vandal SS only: a standing start across the harbour bridge at midnight. The first hundred metres decide it, so leave on a cloud.',
+  },
+  {
+    id: 'long-tail-run', name: 'Long Tail Run', district: 'meets', track: 'causeway' as Track['id'], rivals: ['teo2', 'aurelia2', 'lorne'], carOnly: 'stiletto',
+    payout: { cash: [1900, 1300, 950, 710], rep: [155, 108, 77, 58], crates: [5, 3, 2, 1] }, firstClear: { cash: 2300, crates: 5 },
+    requires: { car: 'stiletto' },
+    blurb: 'Stiletto LT only: a kilometre over the lagoon in tall gears. Every shift lands past 150 mph; hit each one on the green and it runs away.',
+  },
   ...CIRCUIT_EVENTS, // 1.9 Circuit events (src/data/circuit.ts)
 ];
 
@@ -1241,6 +1312,9 @@ export const RIVAL_PACE: Record<string, number> = {
   'launch-final': 1.03,
   'featherweight-esses': 1.179, // 1.16 (tests/new-cars.test.ts): a clean Wisp S wins, a Lumen RS or a Kestrel does not
   'bridge-boost': 1.21, // 1.16: a Monsoon GT-T shifting clean wins; a sloppy one, or a Corvo, Strata or Ardent, does not
+  // 1.17 one-make races (tests/new-cars-mastery.test.ts): the car shifted on time wins, missed shifts lose, three Tune-ups rescue a missed-shift driver
+  'hatch-trial': 1.005, 'stoplight-drag': 0.92, 'boulevard-run': 1.043, // 1.17 unlock races: tuned like the opening races of their stretch
+  'cliffside-flick': 1.094, 'smoke-show': 1.123, 'long-tail-run': 0.99,
 };
 const scaleStats = (st: Rival['stats'], k: number) => ({ top: +(st.top * k).toFixed(3), accel: +(st.accel * k).toFixed(3), grip: +(st.grip * k).toFixed(4) });
 for (const e of EVENTS) {

@@ -31,6 +31,7 @@ function stage(last: string): GameState {
   s.stars = { 'neon-mile': 7, 'skyline-run': 7, 'stock-cup': 7 };
   for (let k = 0; k < 8; k++) for (const e of EVENTS) {
     if (e.heatOf || s.events[e.id]) continue;
+    if (e.id === 'hatch-trial' || e.id === 'stoplight-drag' || e.id === 'boulevard-run') continue; // 1.17: side cars' unlock races (those cars are not in this ladder slice)
     if (!P.eventUnlocked({ ...s, activeCar: e.carOnly ?? s.activeCar }, e).ok) continue;
     s.events[e.id] = { wins: 1, starts: 1, bestPlace: 1, bestTime: 20 };
     if (e.boss) s.bosses.push(e.boss.rival);
@@ -44,11 +45,13 @@ describe('the ladder: branches and the three Circuit supercars', () => {
   it('the Ardent opens beside the Halcyon, the Meridian beside the Sovereign, the Tempest last', () => {
     // 1.16: the two Race Weekend side cars (Wisp S after the Lumen RS, Monsoon GT-T after the Corvo) stay open to
     // chase beside the ladder until they are won, so they are listed after the ladder's own branches
-    const side = ['wisp', 'monsoon'];
+    // (1.17: the Car Mastery side cars too: the Scamp R after the Vexa, the Vandal SS after the Ironhorse, the
+    // Stiletto LT after the Meridian; they are never recommended while a main-line car is left — tests/new-cars-mastery)
+    const side = ['wisp', 'monsoon', 'scamp', 'vandal'];
     expect(P.chaseableCars(stage('gt')).map((c) => c.id)).toEqual(['ardent', 'proto', ...side]);
     expect(P.chaseableCars(stage('mako')).map((c) => c.id)).toEqual(['meridian', 'sovereign', ...side]);
     const sov = stage('sovereign');
-    expect(P.chaseableCars(sov).map((c) => c.id)).toEqual(['tempest', ...side]);
+    expect(P.chaseableCars(sov).map((c) => c.id)).toEqual(['tempest', ...side, 'stiletto']);
     for (const id of ['ardent', 'meridian', 'tempest'] as const) {
       const c = carById(id);
       expect(c.enabled).toBe(true);

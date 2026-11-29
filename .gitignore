@@ -5,3 +5,4 @@ dist/
 .DS_Store
 .smoke/
 .claude/worktrees/
+.race-menu-shots/

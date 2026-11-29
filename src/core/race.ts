@@ -180,9 +180,15 @@ export interface ShiftAttempt {
   graceUntil: number;
   /** The window was measured for a possible boost (a charge was left when it opened). */
   boost: boolean;
+  /** 1.17: sim time of the last step this attempt showed green (-1: not yet), for the tap's latency allowance
+   *  (SHIFT.latencyS), and when its "soon" cue began (-1: not showing), for the cue's hysteresis. */
+  greenT?: number;
+  soonT?: number;
 }
 
-export interface ShiftRecord { t: number; into: number; grade: ShiftGrade; rpm: number; cost: number }
+export interface ShiftRecord { t: number; into: number; grade: ShiftGrade; rpm: number; cost: number;
+  /** 1.17 Car Mastery telemetry (additive): road speed at the shift, m/s. */
+  v?: number }
 
 export interface Coach { kind: 'shift' | 'boost' | 'build'; text: string; lost: number }
 
@@ -218,6 +224,8 @@ export interface RaceOutcome {
   launchControl?: boolean;
   /** The player's distance every GHOST_STEPS sim steps, in decimetres (a personal-best ghost is saved from this). */
   trace?: number[];
+  /** 1.17 Car Mastery telemetry (additive, read only by src/core/mastery.ts): each nitro tap's speed (m/s) and grade. */
+  boosts?: { t: number; v: number; perfect: boolean }[];
 }
 
 /** Sim steps between ghost samples (0.25 s at 60 Hz). */
@@ -264,6 +272,11 @@ export function fullTop(car: CarId): number {
  *  profile instead); `brakeEps` / `slowA`, the speed over the limit (m/s) and the deceleration (m/s²) that count as
  *  braking; `nitroOutS`, a boost's thrust lets off over its last this-many seconds. */
 export const SMOOTH = { jerk: 180, gain: 30, brakeEps: 0.05, slowA: 0.3, nitroOutS: 0.25 };
+
+/** 1.17 Car Mastery balance: a boost fired outside a boost zone (or a second one in the same zone) pushes this share
+ *  of a normal boost; a Perfect boost (inside a fresh zone) pushes the car's perfectMul. Boost timing is a readable
+ *  margin, not a rounding error (tests/probe-balance.test.ts). */
+export const NITRO = { offZoneMul: 1 };
 
 /** Shift tuning (race workstream). */
 export const SHIFT = {
@@ -327,6 +340,13 @@ export const SHIFT = {
   minWindowS: 0.45,
   /** The window never opens below this fraction of the redline. */
   floorLo: 0.55,
+  /** 1.17: a phone's touch latency plus a frame: a tap that arrives within this long of the last green it showed
+   *  (same attempt) is judged on that green — clean — even if the window closed or braking began in between. */
+  latencyS: 0.09,
+  /** 1.17: once "soon" shows it stays until the revs fall this far below where it began (or SHIFT.soonMinS has
+   *  passed), so lifting for a bend never blinks the cue on and off. */
+  soonHyst: 0.05,
+  soonMinS: 0.15,
 };
 
 /** Share of a racer's acceleration stat that its Turbo part supplies (0 for a stock car; rivals: against the car's
@@ -378,6 +398,8 @@ export class RaceSim {
   shiftLog: ShiftRecord[] = [];
   /** Step indices of the player's nitro taps (replayed by the counterfactual runs). */
   nitroTaps: number[] = [];
+  /** 1.17 Car Mastery telemetry: speed and grade of each nitro tap (no effect on the race). */
+  boostLog: { t: number; v: number; perfect: boolean }[] = [];
   private pendingCost = 0;
   private lastShiftT = -1;
   /** The last tap made before the green window (a fumble: no gear change). */
@@ -455,6 +477,7 @@ export class RaceSim {
     c.usedWindows = new Set(this.usedWindows);
     c.shiftLog = this.shiftLog.map((s) => ({ ...s }));
     c.nitroTaps = [...this.nitroTaps];
+    c.boostLog = this.boostLog.map((b) => ({ ...b })); // 1.17 telemetry
     c.attempt = { ...this.attempt, band: [...this.attempt.band] as [number, number] };
     c.lastDown = this.lastDown ? { ...this.lastDown } : null;
     c.gearEvents = this.gearEvents.map((e) => ({ ...e }));
@@ -598,7 +621,15 @@ export class RaceSim {
     if (grace) a.cue = 'green';
     else if (hold) a.cue = 'hold';
     else if (this.topGear(p) || p.cut > 0 || p.finishTime !== null || p.v < 2 || this.boostZoneNear()) a.cue = 'off';
-    else a.cue = f > hi ? 'late' : f >= lo ? 'green' : f >= lo - 0.12 ? 'soon' : 'off';
+    else {
+      const raw = f > hi ? 'late' : f >= lo ? 'green' : f >= lo - 0.12 ? 'soon' : 'off';
+      // 1.17: "soon" holds a little hysteresis (no on-off blink while the revs hover at its edge or dip for a bend)
+      const keepSoon = raw === 'off' && a.cue === 'soon' && (a.soonT ?? -1) >= 0 && (f >= lo - 0.12 - SHIFT.soonHyst || this.t - a.soonT! < SHIFT.soonMinS);
+      a.cue = keepSoon ? 'soon' : raw;
+    }
+    if (a.cue === 'green') a.greenT = this.t;
+    if (a.cue !== 'soon') a.soonT = -1;
+    else if ((a.soonT ?? -1) < 0) a.soonT = this.t;
   }
 
   private openAttempt(keepBand?: [number, number]) {
@@ -608,6 +639,8 @@ export class RaceSim {
     a.gear = this.player.gear;
     a.band = keepBand ? [keepBand[0], keepBand[1]] : this.shiftWindow(this.player);
     a.graceUntil = -1;
+    a.greenT = -1;
+    a.soonT = -1;
     a.boost = this.charges > 0 || this.player.nitroLeft > 0;
   }
 
@@ -623,9 +656,10 @@ export class RaceSim {
     const perfect = !!active && !this.usedWindows.has(active.segIndex);
     if (active) this.usedWindows.add(active.segIndex);
     p.nitroLeft = RACE.nitroDurationS;
-    p.nitroMul = perfect ? this.perfectMul : 1;
+    p.nitroMul = perfect ? this.perfectMul : NITRO.offZoneMul;
     if (perfect) this.perfects++;
     this.boostStart = { gap: p.x - this.ghost.x, perfect };
+    this.boostLog.push({ t: this.t, v: p.v, perfect }); // 1.17 Car Mastery telemetry
     this.lastBoostGain = null;
     return perfect ? 'perfect' : 'boost';
   }
@@ -638,19 +672,21 @@ export class RaceSim {
     const a = this.attempt;
     if (this.done || p.finishTime !== null || p.cut > 0 || p.v < 1 || this.t - this.lastShiftT < SHIFT.debounce || this.t - this.fumbleT < SHIFT.fumbleGuard) return 'busy';
     if (this.topGear(p)) return 'top';
-    if (a.cue === 'hold') return 'hold';
+    // 1.17: a tap that left the player's thumb on a green it saw (within SHIFT.latencyS) is judged on that green
+    const recent = (a.greenT ?? -1) >= 0 && this.t - a.greenT! <= SHIFT.latencyS + 1e-9 && p.gear === a.gear && a.f >= SHIFT.minTap;
+    if (a.cue === 'hold' && !recent) return 'hold';
     const f = a.f;
     const [lo, hi] = a.band;
     // Nothing shifts before the green window opens: a tap while the light is off or still filling ("soon") is a
     // fumble, not a gear change. It also arms a short guard (fumbleGuard), so mashing SHIFT can't catch the opening green
     // any sooner than a player who waits for it.
     // (the launch holds the revs inside the band before the first window opens: only the cue decides, not the rpm)
-    if (f < SHIFT.minTap || (a.cue !== 'green' && a.cue !== 'late')) {
+    if (!recent && (f < SHIFT.minTap || (a.cue !== 'green' && a.cue !== 'late'))) {
       this.fumbleT = this.t;
       return 'wait';
     }
     // the green the player sees is clean to tap (including a green caught by braking, inside its grace)
-    const grade: ShiftGrade = a.cue === 'green' || (f >= lo && f <= hi) ? 'clean' : f < lo ? 'early' : 'late';
+    const grade: ShiftGrade = a.cue === 'green' || recent || (f >= lo && f <= hi) ? 'clean' : f < lo ? 'early' : 'late';
     this.upshift(p, grade);
     // the new gear's attempt opens now, not at the next step: a frame drawn before the sim steps again never shows the
     // new gear with the old window (or a stale green)
@@ -680,7 +716,7 @@ export class RaceSim {
     if (!r.isPlayer) return;
     // the double-tap guard follows the player's own taps only: after an automatic shift the next green is live at once
     if (grade !== 'missed' && grade !== 'assist') this.lastShiftT = this.t;
-    const rec: ShiftRecord = { t: this.t, into: r.gear, grade, rpm: f, cost: this.pendingCost + r.cut - cleanS };
+    const rec: ShiftRecord = { t: this.t, into: r.gear, grade, rpm: f, cost: this.pendingCost + r.cut - cleanS, v: r.v }; // v: 1.17 telemetry
     this.pendingCost = 0;
     this.shiftLog.push(rec);
     this.lastShift = rec;
@@ -974,6 +1010,7 @@ export class RaceSim {
       shifts: counted.length, shiftsClean: counted.filter((s) => s.grade === 'clean').length, shiftLog: this.shiftLog.map((s) => ({ ...s })),
       topSpeed: p.peak, shiftLoss: null, boostLoss: null, coach: null,
       eventId: this.setup.eventId, perfectLaunch: this.perfectLaunch(), launchControl: !!p.lc, trace: [...this.trace],
+      boosts: this.boostLog.map((b) => ({ ...b })), // 1.17 Car Mastery telemetry
     };
     if (this.setup.analysis !== false && p.finishTime !== null) this.analyse(out, place > 1 ? st[place - 2] : null);
     return out;

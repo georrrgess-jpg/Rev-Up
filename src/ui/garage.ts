@@ -773,7 +773,7 @@ export class GarageView implements View {
       }
       if (e.type === 'quickDone') {
         const r = this.app.game.quickResult;
-        if (r) this.app.toast(`Quick Race ${r.place === 1 ? 'won' : `finished ${['', '1st', '2nd', '3rd', '4th'][r.place]}`}: +$${r.cash}, +${r.rep} Rep${r.crates ? `, ${r.crates} crate${r.crates > 1 ? 's' : ''}` : ''}`);
+        if (r) this.app.toast(`Crew run ${r.place === 1 ? 'won' : `finished ${['', '1st', '2nd', '3rd', '4th'][r.place]}`}: +$${r.cash}, +${r.rep} Rep${r.crates ? `, ${r.crates} crate${r.crates > 1 ? 's' : ''}` : ''}`);
       }
     }
     // what changed: "T3 Engine → T4 Engine" (single merges and cascades; Merge All reports a total instead)

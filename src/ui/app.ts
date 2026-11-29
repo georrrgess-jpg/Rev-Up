@@ -56,6 +56,10 @@ export class App {
   /** 1.16: the race the player picked and the car picked for it. It survives Garage / Showroom trips, sheets
    *  opened from the result card and reloads, so coming back lands on the same race. */
   raceCtx: RaceContext | null = readRaceCtx();
+  /** 1.17: the race id started from the Quick Race button (its label shows at the start, in the HUD and on the result;
+   *  a rematch keeps it). A named event raced from the Events list keeps its own name. */
+  quickRaceId: number | null = null;
+  isQuickRace(raceId: number | null | undefined) { return raceId != null && raceId === this.quickRaceId; }
 
   constructor(public game: Game, mount: HTMLElement) {
     this.root = mount;
@@ -122,19 +126,25 @@ export class App {
   }
 
   /** Remember the race (and car) the player picked. */
-  setRaceContext(eventId: string, car: CarId = this.game.state.activeCar) {
-    if (this.raceCtx?.eventId === eventId && this.raceCtx.car === car) return;
-    this.raceCtx = { eventId, car };
+  setRaceContext(eventId: string, car: CarId = this.game.state.activeCar, view: RaceContext['view'] = this.raceCtx?.view) {
+    if (this.raceCtx?.eventId === eventId && this.raceCtx.car === car && this.raceCtx.view === view) return;
+    this.raceCtx = { eventId, car, ...(view ? { view } : {}) };
     try { localStorage.setItem(RACE_CTX_KEY, JSON.stringify(this.raceCtx)); } catch { /* private mode: kept for this visit only */ }
   }
+  /** 1.17: which Race menu page the player is on (the two choices, or the Events list), kept with the race pick. */
+  setRaceView(view: 'home' | 'events') {
+    if (this.raceCtx) this.setRaceContext(this.raceCtx.eventId, this.raceCtx.car, view);
+    else { this.raceCtx = { eventId: '', car: this.game.state.activeCar, view }; try { localStorage.setItem(RACE_CTX_KEY, JSON.stringify(this.raceCtx)); } catch { /* kept for this visit */ } }
+  }
 
-  /** Back to the picked race: the Race tab, that race selected, opened and in view (one tap from Race). */
-  returnToRace(eventId = this.raceCtx?.eventId) {
+  /** Back to the picked race: the Race tab, that race selected, opened and in view (one tap from Race). 1.17: `events`
+   *  opens it in the Events list (sort, scroll and the open card as the player left them). */
+  returnToRace(eventId = this.raceCtx?.eventId, opts: { events?: boolean } = {}) {
     if (this.busy) return;
-    if (eventId) this.setRaceContext(eventId, this.raceCtx?.eventId === eventId ? this.raceCtx.car : undefined);
+    if (eventId) this.setRaceContext(eventId, this.raceCtx?.eventId === eventId ? this.raceCtx.car : undefined, opts.events ? 'events' : this.raceCtx?.view);
     if (this.route !== 'race') this.go('race');
-    const race = this.views.race as unknown as { focusEvent?(id: string): void };
-    if (eventId) race.focusEvent?.(eventId);
+    const race = this.views.race as unknown as { focusEvent?(id: string, opts?: { events?: boolean }): void };
+    if (eventId) race.focusEvent?.(eventId, opts);
   }
 
   /** True while the title screen is up: no reveal, away claim or coach marks start underneath it. */
@@ -410,15 +420,15 @@ export class App {
 
 const ROUTES: Route[] = ['garage', 'race', 'showroom'];
 
-export interface RaceContext { eventId: string; car: CarId }
+export interface RaceContext { eventId: string; car: CarId; view?: 'home' | 'events' }
 const RACE_CTX_KEY = 'revup:raceCtx';
 /** The saved race pick (a per-device convenience: unknown events and cars are dropped). */
 function readRaceCtx(): RaceContext | null {
   try {
     const v = JSON.parse(localStorage.getItem(RACE_CTX_KEY) ?? 'null') as Partial<RaceContext> | null;
     if (!v || typeof v.eventId !== 'string' || typeof v.car !== 'string') return null;
-    eventById(v.eventId); carById(v.car as CarId); // throw on ids this build does not know
-    return { eventId: v.eventId, car: v.car as CarId };
+    if (v.eventId) eventById(v.eventId); carById(v.car as CarId); // throw on ids this build does not know
+    return { eventId: v.eventId, car: v.car as CarId, ...(v.view === 'events' || v.view === 'home' ? { view: v.view } : {}) };
   } catch { return null; }
 }
 

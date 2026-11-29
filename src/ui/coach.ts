@@ -154,7 +154,7 @@ const SEL = {
   nitro: '.view.on .actions .race .nitro-badge',
   raceLive: '.view.on [data-coach="race-live"]',
   raceFit: '.view.on [data-coach="race-fit"]',
-  raceQuick: '.view.on [data-coach="race-quick"], .view.on .btn.quick:not(.off)',
+  raceQuick: '.view.on [data-coach="race-crew"]:not(.off)', // [raceflow 1.17] the crew run's button
   shopPick: '.sheet [data-coach="shop-pick"]',
   fitRecommended: '.sheet [data-coach="fit-recommended"], .sheet .fit-confirm .btn.primary:not(.off)',
 };
@@ -299,7 +299,7 @@ export class GuideCoach {
     // Race menu, first met: live vs Quick Race.
     if (!sheet && app.route === 'race' && !s.tips.quickRace) {
       const q = this.find(SEL.raceQuick);
-      if (q) return one('quickRace', q, 'Quick Race: your crew drives this event for you while you keep merging. It pays less than a live race and has no bonuses — race live to earn the most.', true);
+      if (q) return one('quickRace', q, 'Crew run: your crew races this event for you while you keep merging. It pays a share and no bonuses — drive it yourself to earn the most.', true);
     }
     // Job Board, once it opens (after the first few races): introduced on the pill (Garage) or the board (Race menu)
     if (!sheet && !s.tips.jobs && jobsUnlocked(s)) {

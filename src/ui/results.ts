@@ -1,4 +1,8 @@
 // Race result card. Owned by the mobile UX workstream; the race screen passes extra rows (e.g. shift telemetry).
+// 1.17: every result gives a reason to race again: the headline says what decided the finish from the race's own data
+// (core/circuit explainFinish: "Lost by 0.12 s · Late shift into 4th"), the earnings sit in one compact row, the
+// mastery lines follow (core/mastery masteryResultLines), then one next useful action, an obvious Rematch (same
+// event, same mode: a Quick Race stays a Quick Race) and Back to events (the list as the player left it).
 // Cash (spending money) and Rep (earned progress, never spent) are shown apart: what this race paid, where Rep
 // now stands against the next threshold, and — separately — any craft or race win the next car still needs.
 import * as P from '../core/progression';
@@ -19,6 +23,9 @@ import type { RaceView } from './raceMenu';
 import { openRivalBrief } from './rivalRuns';
 import { jobsResultBlock } from './jobs';
 import { currentGoal, explainFinish, hintFor, type GoalAction } from './contracts';
+import { explainFinish as finishReason, type FinishExplanation as FinishWhy } from '../core/circuit';
+import { masteryResultLines } from '../core/mastery';
+import type { RaceOutcome } from '../core/race';
 import { runGoalAction } from './goalCard';
 import { icon } from './icons';
 
@@ -31,6 +38,20 @@ export interface ResultOpts {
   onRetry: (eventId: string) => void;
   /** Extra rows from the race screen (shift timing, speed), placed above the standings. */
   extras?: HTMLElement[];
+  /** 1.17: the race's own outcome, for what decided the finish and the mastery lines. */
+  outcome?: RaceOutcome;
+}
+
+const GEAR = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
+/** What a rematch would fix, from the finish's cause (short: it sits under the Rematch button). */
+function rematchHint(x: FinishWhy | null, place: number): string {
+  const c = place > 1 || (x?.margin ?? 0) > 0 || !x?.foe ? x?.cause : null; // a win's cause is what went right
+  if (c?.kind === 'shift') return c.gear !== undefined ? `Shift into ${GEAR[c.gear] ?? 'gear'} on the green` : 'Shift on the green';
+  if (c?.kind === 'shifts') return 'Every shift on the green';
+  if (c?.kind === 'boost') return 'Fire nitro inside the zone';
+  if (c?.kind === 'launch') return 'Tap LAUNCH right on GO';
+  if (place > 1 && x?.marginText) return `${x.marginText} to find`;
+  return place === 1 ? 'Win it again, quicker' : 'Same race, same car';
 }
 
 export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement {
@@ -95,12 +116,13 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
   if (r.nextMedal) notes.push(h('p', {}, (r.trapMph ?? r.trapKmh) ? `${r.nextMedal.name} at ${r.nextMedal.target} mph — ${Math.max(0, Math.round(r.nextMedal.gap))} mph to find.` : `${r.nextMedal.name} at ${r.nextMedal.target.toFixed(2)} s${r.time ? ` — ${Math.max(0, r.nextMedal.gap).toFixed(2)} s to find` : ''}.`));
   if (r.breakdown && r.breakdown.length > 1) notes.push(h('div', { class: 'breakdown', 'aria-label': 'Cash breakdown' },
     ...r.breakdown.map((b) => h('div', { class: `bd ${b.kind}` }, h('span', {}, b.label), h('span', { class: 'num' }, `+$${b.cash}`)))));
-  if (r.firstClear) notes.push(h('p', { class: 'quick-open' }, 'Quick Race is now open for this event: your crew can race it while you merge.'));
+  if (r.firstClear) notes.push(h('p', { class: 'quick-open' }, 'Crew run is open for this event: your crew can race it while you merge.'));
   if (other.length) notes.push(h('div', { class: 'still-needed' }, h('small', {}, `Also needed for the ${g!.car.model}`), ...other.map((t) => h('div', {}, t))));
   if (s.stats.races <= 2) notes.push(h('p', {}, 'Cash is spending money for the Shop. Rep is never spent: it builds up and opens new races and cars.'));
   const realNotes = notes.filter((x): x is HTMLElement => !!x);
-  const rewards = h('div', { class: 'rewards' },
-    h('div', { class: 'pays' }, ...chips),
+  // 1.17: what was earned, compactly (the chips) above the buttons; Rep progress and the details under them
+  const rewards = h('div', { class: 'rewards res-earned' }, h('div', { class: 'pays' }, ...chips));
+  const rewardsMore = h('div', { class: 'rewards res-progress' },
     repBlock,
     realNotes.length ? h('details', { class: 'reward-more' }, h('summary', {}, 'Reward details'), ...realNotes) : null);
 
@@ -108,9 +130,16 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
   // race that just opened, a purchase this race paid for, the next Weekend round), each one tap away; closing that
   // screen lands back on this race in the Race menu (App.raceCtx).
   const why = explainFinish(r);
+  // 1.17 what decided it, from the race's own data (the shared contracts hook stays as the fallback)
+  let fin: FinishWhy | null = null;
+  if (o.outcome && o.outcome.standings.some((x) => x.isPlayer)) { try { fin = finishReason(o.outcome, s); } catch (err) { console.warn('explainFinish failed', err); } }
+  const quick = app.isQuickRace(r.raceId);
+  const base = ev.heatOf ?? ev.id;
+  let mastery: { text: string; done?: boolean }[] = [];
+  if (o.outcome) { try { mastery = masteryResultLines(s, o.outcome); } catch (err) { console.warn('masteryResultLines failed', err); } }
   let next: { label: string; sub?: string; run: () => void } | null = null;
   const close = () => o.onClose();
-  const backTo = () => app.returnToRace(ev.heatOf ?? ev.id);
+  const backTo = () => app.returnToRace(base, { events: !quick });
   const uses = rewardUses(app, r, backTo);
   let wk: ReturnType<typeof weekendResult> = null;
   try { wk = weekendResult(app, r.eventId); } catch (err) { console.warn('weekendResult failed', err); }
@@ -120,6 +149,11 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
   else if (wk?.action) { const a = wk.action; next = { label: a.label, run: () => { close(); a.run(); } }; }
   else if (fresh.length) next = useIt(fresh[0]);
   else if (why?.suggestion.action) { const a = why.suggestion.action; next = { label: a.label, run: () => { close(); runGoalAction(app, a); } }; }
+  else if (fin?.suggestion.action && (fin.suggestion.action.kind === 'fit' || fin.suggestion.action.kind === 'upgrade') && fin.suggestion.action.family) {
+    // the build lost it: the part that closes the gap, one tap away
+    const fam = fin.suggestion.action.family;
+    next = { label: `Fit ${FAMILIES[fam].name}`, sub: fin.cause?.label, run: () => { close(); openFitParts(app, s.activeCar, fam, { onClose: backTo }); } };
+  }
   else if (canFit) next = { label: 'Fit parts', sub: fs.empty.length ? `${fs.empty.length} empty slot${fs.empty.length > 1 ? 's' : ''}` : `better ${fs.better.map((f) => FAMILIES[f].name).join(' and ')} waiting`, run: () => { close(); openFitParts(app, s.activeCar, undefined, { onClose: backTo }); } };
   else if (uses.length) next = useIt(uses[0]);
   else {
@@ -142,26 +176,44 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
   const coached = !why && !s.pendingReveal && !!o.extras?.some((x) => x.classList.contains('race-coach') || x.classList.contains('cx-why') || !!x.querySelector?.('.race-coach, .cx-why'));
   const advice = why ? why.suggestion.text : s.pendingReveal ? nextText : r.advice || hintFor(s, 'results')?.text || nextText;
 
-  const card = h('div', { class: `card${tierCls}`, role: 'dialog', 'aria-label': 'Race result' },
+  // 1.17 one primary: after a loss (or a close finish) with no fresh reward to use, the Rematch; else the next step
+  const rematchFirst = !s.pendingReveal && !wk?.action && !fresh.length && (r.place > 1 || !!fin?.close || !next);
+  const hint = rematchHint(fin, r.place);
+  const headline = fin?.headline ?? why?.headline ?? r.gapText;
+  const rematch = () => o.onRetry(r.eventId);
+  const hasWhyRow = !!o.extras?.some((x) => x.classList.contains('cx-why'));
+  const card = h('div', { class: `card${tierCls}${quick ? ' quick' : ''}`, role: 'dialog', 'aria-label': `${quick ? 'Quick Race' : ev.name} result` },
+    h('div', { class: `res-kicker${quick ? ' quick' : ''}` }, quick ? 'Quick Race' : eventById(base).name),
     h('div', { class: `place${r.place === 1 ? ' p1' : ''}` }, ev.speedTrap ? (r.medal ? `${MEDAL_NAMES[r.medal]} run` : 'Run complete') : ev.timeAttack ? (r.medal ? `${MEDAL_NAMES[r.medal]} time` : 'Run complete') : r.place === 1 ? 'You won!' : `${ordinal(r.place)} place`),
-    h('div', { class: 'gap' }, h('span', { class: 'gap-main' }, why?.headline ?? r.gapText), h('span', { class: 'gap-sub' }, `${ev.name}${r.time ? ` · ${r.time.toFixed(2)} s` : ''}${why?.headline ? ` · ${r.gapText}` : ''}`)),
+    h('div', { class: 'gap' }, h('span', { class: 'gap-main res-why' }, headline),
+      h('span', { class: 'gap-sub' }, `${quick || base !== ev.id ? `${ev.name} · ` : ''}${r.time ? `${r.time.toFixed(2)} s` : ''}${fin ? '' : why?.headline ? ` · ${r.gapText}` : ''}`)),
     (r.trapMph ?? r.trapKmh) ? h('div', { class: 'trap' }, h('span', { class: 'num' }, `${r.trapMph ?? Math.round((r.trapKmh ?? 0) / 1.609344)}`), h('small', {}, 'mph through the gate')) : null,
     r.heat ? h('div', { class: `heat-result${r.heat.champion ? ' champ' : r.heat.advanced ? ' through' : ' out'}` },
       r.heat.champion ? `Main Event champion!` : r.heat.advanced ? `Through! Next: ${r.heat.next}` : `Knocked out in ${r.heat.name}. Change cars, build, and start again from heat 1.`) : null,
     rewards,
+    // 1.17 Car Mastery progress this race made (empty until the mastery rules report some)
+    mastery.length ? h('ul', { class: 'res-mastery', 'aria-label': 'Mastery' }, ...mastery.slice(0, 3).map((m) => h('li', { class: m.done ? 'done' : '' }, h('span', { class: 'mi', 'aria-hidden': 'true' }, m.done ? '✓' : '◆'), m.text))) : null,
+    // the one next step and the ways out, right under the payoff (in reach without scrolling)
+    next ? h('button', { class: `btn ${rematchFirst ? 'secondary' : 'primary'} wide next-act`, onclick: next.run }, h('span', { class: 'stack' }, next.label, next.sub ? h('small', {}, next.sub) : null)) : null,
+    h('div', { class: 'btns res-btns' },
+      !s.pendingReveal ? h('button', { class: `btn res-rematch${rematchFirst ? ' primary' : ''}`, 'aria-label': `Rematch: race ${quick ? 'this Quick Race' : ev.name} again. ${hint}`, onclick: rematch },
+        icon('flag'), h('span', { class: 'stack' }, 'Rematch', h('small', {}, hint))) : null,
+      s.pendingReveal ? null : h('button', { class: 'btn res-back', 'aria-label': quick ? 'Back to the Race menu' : 'Back to events, where you left the list', onclick: () => { close(); app.returnToRace(base, { events: !quick }); } },
+        icon('race'), quick ? 'Race menu' : 'Back to events'),
+      s.pendingReveal ? null : h('button', { class: 'btn link res-garage', 'aria-label': 'Back to Garage', onclick: () => { close(); app.go('garage'); } }, icon('garage'), 'Garage')),
+    // what the reward can do (a second use), then Rep progress and the reward details
     useBlock,
-    // the one next step and the two ways out, right under the payoff (in reach without scrolling)
-    next ? h('button', { class: 'btn primary wide next-act', onclick: next.run }, h('span', { class: 'stack' }, next.label, next.sub ? h('small', {}, next.sub) : null)) : null,
-    h('div', { class: 'btns' },
-      s.pendingReveal ? null : h('button', { class: `btn${next ? '' : ' primary'}`, 'aria-label': 'Back to Garage', onclick: () => { close(); app.go('garage'); } }, icon('garage'), 'Back to Garage'),
-      !s.pendingReveal ? h('button', { class: 'btn', 'aria-label': 'Race again', onclick: () => o.onRetry(r.eventId) }, icon('flag'), 'Race again') : null),
+    rewardsMore,
     // the advice, when no button above already carries it
-    coached || next ? null : h('div', { class: 'next' }, h('small', {}, nextLabel), advice),
+    coached || next || fin ? null : h('div', { class: 'next' }, h('small', {}, nextLabel), advice),
     // why it went that way, telemetry, jobs and the standings: one tap away
     raceMore(
-      why?.reasons.length ? h('ul', { class: 'why-list' }, ...why.reasons.slice(0, 3).map((t) => h('li', {}, t))) : null,
+      // (the race screen's own "why" row carries the reasons, the tip and its Fit / Test buttons: only its headline,
+      // already on top of the card, is dropped)
+      fin?.reasons.length && !hasWhyRow ? h('ul', { class: 'why-list' }, ...fin.reasons.slice(0, 3).map((t) => h('li', {}, t)), h('li', { class: 'why-tip' }, fin.suggestion.text))
+        : !fin && why?.reasons.length ? h('ul', { class: 'why-list' }, ...why.reasons.slice(0, 3).map((t) => h('li', {}, t))) : null,
       coached || !next ? null : h('div', { class: 'next' }, h('small', {}, nextLabel), advice),
-      o.extras?.length ? h('div', { class: 'extras' }, ...o.extras) : null,
+      o.extras?.length ? h('div', { class: 'extras' }, ...o.extras.map((x) => { if (fin && x.classList.contains('cx-why')) x.querySelector('.cx-head')?.remove(); return x; })) : null,
       jobsResultBlock(app, r.raceId),
       h('div', { class: 'standing' }, ...r.standings.map((st, i) => h('div', { class: st.isPlayer ? 'me' : '' }, `${i + 1}. ${st.name}${st.time ? ` — ${st.time.toFixed(2)} s` : ''}`)))),
   );

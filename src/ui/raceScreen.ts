@@ -20,6 +20,7 @@ import { RaceCamera } from './raceCamera';
 import type { LastResult } from '../core/state';
 import { CarId, Family, RACE, RIVALS, carById, eventById, finishStripe, trackLength } from '../data/tables';
 import { CarStyle, carLengthM, drawCar, fitCanvas } from '../render/car';
+import { PoseRig } from '../render/carPose'; // [pose] 1.17 launch squat, shift settle, nitro surge
 import { artOf, rivalLook } from '../data/rivalCars';
 import type { Racer } from '../core/race';
 import type { App } from './app';
@@ -189,6 +190,7 @@ export class RaceScreen {
   private closed = false;
   private look: Look;
   private fx: RaceFx;
+  private poses = new PoseRig(); // [pose]
   private gearSeq = 0;
   private countdown0: number;
   /** Time trial: the personal-best ghost raced, its HUD delta and progress-bar dot. */
@@ -275,10 +277,14 @@ export class RaceScreen {
     this.gradeEl = h('div', { class: 'shiftgrade', role: 'status', 'aria-live': 'polite' });
     this.gauge = new Gauge(setup.player.car, this.reduced, this.sim.band(), gaugeRange(setup.player.car, setup.player.stats, this.sim.perfectMul));
     const pauseBtn = h('button', { class: 'iconbtn pausebtn', 'aria-label': 'Pause', onclick: () => this.setPaused(true) }, icon('pause'));
-    this.el = h('div', { class: 'racescreen', role: 'dialog', 'aria-label': `Race: ${this.eventName}` },
+    // [raceflow 1.17] the race's label: "Quick Race" for a race started from the Quick Race button (a rematch keeps it),
+    // else the named event (label only)
+    const quickRace = !this.test && app.isQuickRace(raceId);
+    const modeLabel = this.test ? null : h('div', { class: `hud-mode${quickRace ? ' quick' : ''}` }, quickRace ? 'Quick Race' : this.eventName);
+    this.el = h('div', { class: 'racescreen', role: 'dialog', 'aria-label': `${quickRace ? 'Quick Race' : 'Race'}: ${this.eventName}` },
       this.canvas,
       h('div', { class: 'hud' },
-        h('div', { class: 'row1' }, h('div', {}, this.posEl, this.standEl), h('div', {}, this.timeEl, this.ghostEl, h('div', { style: 'margin-top:6px;text-align:right' }, pauseBtn))),
+        h('div', { class: 'row1' }, h('div', {}, this.posEl, this.standEl), h('div', {}, modeLabel /* [raceflow] */, this.timeEl, this.ghostEl, h('div', { style: 'margin-top:6px;text-align:right' }, pauseBtn))),
         this.progEl,
         // the ticker flows under the progress bar, so a long line wraps there instead of covering the standings
         this.ticker),
@@ -304,6 +310,7 @@ export class RaceScreen {
     this.updateHud(true);
     this.showCallout('3', 'countdown');
     if (teachLaunch) this.tick('⚡ Launch control: tap LAUNCH right on GO', 'gold');
+    else if (quickRace) this.tick(`Quick Race · ${this.eventName} — ${this.sim.track.course}`, 'gold'); // [raceflow] the start says it
     else if (!this.test && this.sim.track.course) this.tick(`${this.sim.track.course} — ${this.sim.track.favours}`); // 1.10: what this course asks for
     sfx.countdown(false);
     // [onboard] first-run race coaching hook (src/ui/firstRun.ts): SHIFT first, then NITRO in a boost zone
@@ -581,6 +588,7 @@ export class RaceScreen {
     this.drawInterpolated(this.paused ? null : () => {
       this.stepParticles(dt);
       this.fx.update(dt, this.sim, Math.max(0, this.countdown), this.quality, (r) => carLengthM(artOf(r)), (r) => this.laneOf(r));
+      if (!this.reduced) this.poses.update(dt, this.sim, (r) => this.fx.nitro.flame(r)); // [pose] body only, never the HUD
     });
     this.shiftHud(t);
     this.frCoach?.frame(this.countdown, this.finished); // [onboard] first-run race coaching hook
@@ -699,7 +707,7 @@ export class RaceScreen {
     this.hum.stop();
     music.play('results', { won: this.outcome?.place === 1 });
     if (!r) { this.close(); return; }
-    const card = resultCard(this.app, r, { onClose: () => this.close(), onRetry: (id) => this.retry(id), extras: this.resultExtras() });
+    const card = resultCard(this.app, r, { onClose: () => this.close(), onRetry: (id) => this.retry(id), extras: this.resultExtras(), outcome: this.outcome ?? undefined /* [raceflow] finish reason */ });
     const wrap = h('div', { class: 'result' }, card);
     this.el.append(wrap);
     (card.querySelector('.btn.primary') as HTMLButtonElement).focus({ preventScroll: true });
@@ -735,7 +743,7 @@ export class RaceScreen {
     const app = this.app;
     this.close();
     if (app.game.state.pendingReveal) return; // reveal takes priority
-    (app.views.race as RaceView).startLive(eventById(eventId).heatOf ?? eventId); // a knockout heat restarts through its event
+    (app.views.race as RaceView).rematch(eventById(eventId).heatOf ?? eventId); // a knockout heat restarts through its event; [raceflow] same mode (Quick Race stays Quick Race)
   }
 
   private updateHud(force = false) {
@@ -1028,6 +1036,7 @@ export class RaceScreen {
         blur: this.reduced ? 0 : Math.max(0, Math.min(1, (r.v - 7) / 10)), brake: braking,
         livery: b.livery, detail: false, cache: true,
         nitro: this.fx.nitro.flame(r), nitroPerfect: this.fx.nitro.perfectOf(r), headlights: sceneLights(theme), // [nitro]
+        pose: this.reduced || !r.isPlayer ? undefined : this.poses.of(r), // [pose] the player's car (the thumbs' car)
       });
       this.fx.nitro.drawOver(ctx, r, sx, gy, len, this.dpr); // [nitro] ignition bloom, rim light, arcs, embers
       if (this.passTag && this.passTag.id === r.id && this.passTag.t > 0) this.drawPassTag(ctx, sx + len * 0.5, gy - (len / carLengthM(b.art)) * 1.75, this.passTag);

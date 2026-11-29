@@ -1,4 +1,4 @@
-import { goalStatus, offlineMaxS, offlinePayout, stagePurse } from '../core/progression';
+import { goalStatus, offlineBuyCap, offlineMaxS, offlinePayout, stagePurse } from '../core/progression';
 import { OFFLINE_BUDGET_RACES, eventById } from '../data/tables';
 import type { App } from './app';
 import { durationText, fmt, h } from './dom';
@@ -22,6 +22,9 @@ export function maybeOfflineClaim(app: App) {
     return;
   }
   const yard = stagePurse(s);
+  // 1.17: once cars can be bought, a claim is capped at a share of the next car's price
+  const buyCap = offlineBuyCap(s);
+  const capped8 = buyCap !== null && buyCap < yard.cash * OFFLINE_BUDGET_RACES[Math.min(s.upgrades.lockup ?? 0, OFFLINE_BUDGET_RACES.length - 1)];
   const goal = goalStatus(s);
   open = true;
   app.sheet((close) => h('div', { class: 'offline-claim' },
@@ -30,7 +33,7 @@ export function maybeOfflineClaim(app: App) {
     h('ul', { class: 'facts' },
       h('li', {}, `Return bonus: $${fmt(cash)}${honoured ? ' (earned before this update, paid in full)' : ''}`),
       h('li', {}, capped ? `Cap reached: ${durationText(offlineMaxS(s))} counted of ${durationText(away)} — the most a claim pays is $${fmt(full)}` : `${durationText(counted)} counted · a full ${durationText(offlineMaxS(s))} claim pays $${fmt(full)}`),
-      h('li', {}, `One budget for the garage: ${OFFLINE_BUDGET_RACES[Math.min(s.upgrades.lockup ?? 0, OFFLINE_BUDGET_RACES.length - 1)]}× the $${fmt(yard.cash)} win purse at ${yard.event.name}, your best open race. More cars don't add to it.`)),
+      h('li', {}, `One budget for the garage: ${OFFLINE_BUDGET_RACES[Math.min(s.upgrades.lockup ?? 0, OFFLINE_BUDGET_RACES.length - 1)]}× the $${fmt(yard.cash)} win purse at ${yard.event.name}, your best open race${capped8 ? `, up to $${fmt(buyCap!)} (a share of the next car's price)` : ''}. More cars don't add to it.`)),
     h('div', { class: 'left-off' },
       h('div', { class: 't' }, 'Where you left off'),
       s.lastResult ? h('div', {}, `Last race: ${['1st', '2nd', '3rd', '4th'][s.lastResult.place - 1]} in ${eventById(s.lastResult.eventId).name}`) : null,

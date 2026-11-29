@@ -198,6 +198,29 @@ export function fitRecommended(s: GameState, car: CarId): GameEvent[] {
   return events;
 }
 
+/**
+ * 1.17: parts kept in Parts Storage for a car are fitted the moment it arrives. For each slot, the stored part that
+ * scores best on the new car is fitted when it beats what the car got from the bench (the part it replaces goes into
+ * Storage in its place, so nothing needs room and nothing is lost). "Store for the Halcyon" now means pre-fitted.
+ */
+export function fitStoredOnArrival(s: GameState, car: CarId): GameEvent[] {
+  const events: GameEvent[] = [];
+  const cap = carById(car).cap;
+  for (const f of ACTIVE_FAMILIES) {
+    const list = (s.shelf ?? []).filter(Boolean) as Part[];
+    const have = fitted(s, car)[f];
+    let best: Part | null = null;
+    for (const p of list) if (p.f === f && (!best || fitScore(p, cap) > fitScore(best, cap))) best = p;
+    if (!best || (have && fitScore(best, cap) <= fitScore(have, cap) + 1e-9)) continue;
+    const slots = ((s.installed ??= {})[car] ??= {});
+    s.shelf = list.filter((x) => x.id !== best!.id);
+    if (have) s.shelf.push(have);
+    slots[f] = best;
+    events.push({ type: 'install', car, family: f, partId: best.id, from: { zone: 'tray', i: -1 }, outgoingId: null });
+  }
+  return events;
+}
+
 /** Fill this car's empty slots from the bench only (never from another car): used when a new car takes parts. */
 export function fillEmptyFromBench(s: GameState, car: CarId): GameEvent[] {
   const events: GameEvent[] = [];

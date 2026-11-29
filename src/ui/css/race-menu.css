@@ -99,3 +99,104 @@
   .race-view .rm-lead .feat-reward { padding: 6px 10px; margin-bottom: 8px; }
   .race-view .rm-pay.big .rm-cash, .race-view .rm-pay.big .rm-rep { font-size: var(--fs-lg); }
 }
+
+/* =====================================================================================================================
+   1.17 Race menu: two choices (Quick Race · Events), the Events page (sticky sort header, compact cards), the race
+   label in the HUD and the result card's reason / mastery / Rematch · Back to events.
+   ===================================================================================================================== */
+.race-view .rm-events:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.race-view .rm-events .racelist { flex: 1; min-height: 0; }
+.race-view .rm-choices { display: grid; gap: 10px; margin: 0 0 12px; }
+
+/* ---- Quick Race: the screen's one primary */
+.race-view .rm-quick { padding: 12px; border-radius: var(--r-lg, 16px); border: 1px solid var(--amber); background: linear-gradient(160deg, rgba(255,206,135,.13), var(--surface-1, var(--panel)) 55%); }
+.race-view .rm-quick-go { width: 100%; min-height: 64px; flex-direction: row; justify-content: center; gap: 12px; border-radius: var(--r-md, 12px); }
+.race-view .rm-quick-go .ico-svg { width: 28px; height: 28px; }
+.race-view .rm-quick-go .stack { align-items: flex-start; font-size: var(--fs-xl); font-weight: var(--w-heavy); line-height: 1.05; }
+.race-view .rm-quick-go small { font-size: var(--fs-2xs); font-weight: var(--w-strong); }
+.race-view .rm-qmeta { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.race-view .rm-qmeta .grow { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.race-view .rm-qname { font-size: var(--fs-md); font-weight: var(--w-heavy); line-height: var(--lh-tight); overflow-wrap: break-word; }
+.race-view .rm-qsub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--fs-xs); color: var(--muted); }
+.race-view .rm-qpay { flex: none; display: grid; justify-items: end; gap: 1px; }
+.race-view .rm-qpay > small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.race-view .rm-qpay .rm-pay, .race-view .rm-side .rm-pay { flex-direction: column; align-items: flex-end; gap: 0; }
+.race-view .rm-qnote { margin: 6px 0 0; font-size: var(--fs-2xs); color: var(--muted); }
+
+/* ---- Events: the second choice, its own page */
+.race-view .rm-events-go { width: 100%; min-height: 58px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 8px 14px; border-radius: var(--r-md, 12px); text-align: left; }
+.race-view .rm-events-go .ico-svg { width: 24px; height: 24px; flex: none; }
+.race-view .rm-events-go .stack { flex: 1; min-width: 0; align-items: flex-start; font-size: var(--fs-lg); font-weight: var(--w-heavy); }
+.race-view .rm-events-go small { font-size: var(--fs-2xs); font-weight: var(--w-strong); color: var(--muted); white-space: normal; text-align: left; }
+.race-view .rm-chev { flex: none; width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); margin-right: 4px; }
+.race-view .rm-evhead { display: grid; gap: 8px; padding: 2px 0 8px; }
+.race-view .rm-evtitle { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.race-view .rm-evtitle h2 { margin: 0; font-size: var(--fs-lg); font-weight: var(--w-heavy); }
+.race-view .rm-evtitle .rm-basis { margin-left: auto; text-align: right; }
+.race-view .rm-back { min-height: 44px; gap: 6px; padding-inline: 10px 12px; }
+.race-view .rm-backchev { width: 9px; height: 9px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-left: 3px; }
+.race-view .rm-evhead .race-filter { justify-self: start; }
+
+/* ---- compact event cards: name, badges, type · rule on the left; 1st-place cash over Rep on the right */
+.race-view .rm-row .rm-head { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; min-height: 52px; padding: 8px 10px 8px 12px; }
+.race-view .rm-row .rm-head > .rm-side { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+.race-view .rm-row .rm-head .rm-pay { margin-top: 0; font-size: var(--fs-sm); }
+.race-view .rm-row .rm-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.race-view .rm-row .rm-tags:empty { display: none; }
+.race-view .rm-row .rm-tags .win-badge { margin: 0; }
+.race-view .rm-row .rm-type { margin-top: 0; }
+.race-view .rm-row .tag.pick { margin-left: 0; }
+.race-view .rm-row .rm-once { margin-top: -4px; }
+.race-view .tag.mastery { display: inline-flex; align-items: center; max-width: 100%; margin: 0; padding: 1px 6px; border-radius: 6px; font-size: var(--fs-2xs); font-weight: var(--w-heavy);
+  background: rgba(185,166,255,.16); color: #cbbcff; text-transform: none; white-space: normal; overflow-wrap: anywhere; }
+.race-view .rm-row .row-btns .crew { min-width: 0; }
+.race-view .rm-row .row-btns .crew small { display: block; font-size: var(--fs-2xs); opacity: .8; }
+.race-view .rm-locked .rm-row .rm-head { grid-template-columns: minmax(0, 1fr) auto; }
+.race-view .rm-locked .rm-row .rm-head > .rm-why { grid-column: 1 / -1; }
+@media (max-width: 359px) {
+  .race-view .rm-quick { padding: 10px; }
+  .race-view .rm-evtitle .rm-basis { display: none; }
+  .race-view .rm-row .rm-head .rm-pay { font-size: var(--fs-xs); }
+}
+@media (max-height: 640px) {
+  .race-view .rm-quick-go { min-height: 56px; }
+  .race-view .rm-events-go { min-height: 52px; }
+  .race-view .rm-qnote { display: none; }
+}
+
+/* ---- race HUD: the race's label (Quick Race, or the event's name) */
+.racescreen .hud .hud-mode { margin: 0 0 4px auto; max-width: 46vw; width: fit-content; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.45); color: var(--text);
+  font-size: var(--fs-2xs); font-weight: var(--w-heavy); line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.racescreen .hud .hud-mode.quick { background: var(--amber2); color: var(--amber-ink); text-transform: uppercase; letter-spacing: .06em; }
+
+/* ---- result card: label, what decided it, mastery lines, Rematch · Back to events · Garage */
+.result .res-kicker { display: inline-block; margin: 0 0 6px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.result .res-kicker.quick { padding: 2px 8px; border-radius: 999px; background: var(--amber2); color: var(--amber-ink); }
+.result .gap .res-why { font-weight: var(--w-heavy); }
+.result .res-mastery { list-style: none; margin: -2px 0 10px; padding: 8px 10px; border-radius: 12px; background: rgba(185,166,255,.09); border: 1px solid rgba(185,166,255,.35); display: grid; gap: 4px; }
+.result .res-mastery li { display: flex; gap: 8px; font-size: var(--fs-sm); line-height: 1.35; }
+.result .res-mastery .mi { color: #cbbcff; flex: none; }
+.result .res-mastery li.done { color: var(--gold); }
+.result .res-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.result .res-btns .btn { min-width: 0; }
+.result .res-btns .res-rematch { min-width: 0; padding-inline: 8px; }
+.result .res-btns .res-rematch .stack { align-items: center; min-width: 0; max-width: 100%; }
+.result .res-btns .res-rematch small { display: block; max-width: 100%; font-size: var(--fs-2xs); font-weight: var(--w-strong); opacity: .85; white-space: normal; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.result .res-btns .res-garage { grid-column: 1 / -1; min-height: 40px; background: none; border-color: transparent; color: var(--muted); }
+.result .next-act.secondary { min-height: 48px; }
+@media (max-width: 359px) {
+  .result .res-btns .res-back .ico-svg, .result .res-btns .res-rematch .ico-svg { display: none; }
+}
+
+/* 1.17 Events header, compact: back · title · filter on one line, the sort under it, the payout basis in small print */
+.race-view .rm-evtitle .race-filter { margin-left: auto; }
+.race-view .rm-evtitle .race-filter .chip { min-height: 40px; padding-inline: 10px; font-size: var(--fs-xs); }
+.race-view .rm-evhead > .rm-basis { margin-top: -4px; }
+.race-view .rm-row .row-btns .crew { flex: 1 1 auto; white-space: nowrap; }
+.race-view .rm-row .row-btns .rm-go { flex: 1 1 120px; }
+@media (max-width: 359px) {
+  .race-view .rm-evtitle { gap: 6px; }
+  .race-view .rm-evtitle h2 { font-size: var(--fs-md); }
+  .race-view .rm-evtitle .race-filter .chip { padding-inline: 7px; }
+  .race-view .rm-sort .chip { min-height: 36px; }
+}

@@ -50,6 +50,8 @@ export type GameEvent =
   // ---- end Scrap & surplus
   // ---- 1.16 Race Weekends (core/weekend.ts) and Workshop Orders (core/orders.ts)
   | { type: 'weekend'; id: string; round: number; points: number; counted: boolean; done: boolean; champion: boolean; reward?: string }
-  | { type: 'order'; id: string; used: number[]; reward: string };
+  | { type: 'order'; id: string; used: number[]; reward: string }
+  // ---- 1.17 Car Mastery (core/mastery.ts): a step done and its reward paid; `signature`: the car's Signature look is complete
+  | { type: 'mastery'; car: CarId; step: string; title: string; reward: string; signature: boolean };
 
 export const sameRef = (a: SlotRef, b: SlotRef) => a.zone === b.zone && a.i === b.i;

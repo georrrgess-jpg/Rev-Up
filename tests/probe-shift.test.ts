@@ -11,17 +11,18 @@
 import { describe, it } from 'vitest';
 import { RaceSim, ShiftPolicy } from '../src/core/race';
 import { mph } from '../src/core/units';
-import { CarId, EVENTS, RaceEvent, STAT_SCALE, TIER_STAT, TUNE_STEP, carById } from '../src/data/tables';
+import { CarId, EVENTS, RaceEvent, TIER_STAT, TUNE_STEP, carById } from '../src/data/tables';
+import { statsFromContrib } from '../src/core/loadout';
 
 type Nitro = 'none' | 'ordinary' | 'perfect';
 const SHIFTS: ShiftPolicy[] = ['missed', 'ordinary', 'clean'];
 const NITROS: Nitro[] = ['none', 'ordinary', 'perfect'];
 
 const statsFor = (car: CarId, tier: number, tune: number) => {
-  const c = carById(car);
-  const add = TIER_STAT[Math.min(tier, TIER_STAT.length - 1)];
+  const add = TIER_STAT[Math.min(tier, TIER_STAT.length - 1, carById(car).cap)];
   const k = 1 + tune * TUNE_STEP;
-  return { top: (c.base.top + add * STAT_SCALE.top) * k, accel: (c.base.accel + add * STAT_SCALE.accel) * k, grip: (c.base.grip + add * STAT_SCALE.grip) * k };
+  const st = statsFromContrib(car, add, add, add); // (1.17: the game's own stat rule)
+  return { top: st.top * k, accel: st.accel * k, grip: st.grip * k };
 };
 
 /** The cars an event is meant for (its class, its required car, or the cars of its district). */

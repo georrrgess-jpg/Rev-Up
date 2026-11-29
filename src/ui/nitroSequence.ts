@@ -35,6 +35,9 @@ export const NITRO_STYLE: Record<string, NitroStyle> = {
   meridian: { family: 'flame', glow: [120, 175, 255], sound: 'roar', pitch: 0.7 },
   wisp: { family: 'flame', glow: [150, 255, 200], sound: 'roar', pitch: 1.45 }, // 1.16
   monsoon: { family: 'flame', glow: [255, 180, 70], sound: 'roar', pitch: 0.8 }, // 1.16
+  scamp: { family: 'flame', glow: [255, 140, 90], sound: 'roar', pitch: 1.4 }, // 1.17: a rally hatch's popping flame
+  vandal: { family: 'flame', glow: [255, 200, 90], sound: 'roar', pitch: 0.6 }, // 1.17: a fat V8 flame, the lowest roar
+  stiletto: { family: 'trail', glow: [170, 130, 255], sound: 'jet', pitch: 1.25 }, // 1.17: violet light trails
   super: { family: 'trail', glow: [190, 140, 255], sound: 'jet', pitch: 1 },
   proto: { family: 'trail', glow: [90, 255, 230], sound: 'jet', pitch: 1.15 },
   sovereign: { family: 'trail', glow: [255, 214, 160], sound: 'jet', pitch: 0.85 },

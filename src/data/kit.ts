@@ -3,6 +3,7 @@
 // tint, underglow, decals and (supercars) a light signature. Bought once with cash, fitted per car, never change
 // performance. Rims themselves are wheel sets in STYLE_ITEMS (kind 'wheel'). Drawn by src/render/carKit.ts.
 import type { CarId } from './tables';
+import { MASTERY } from './mastery'; // 1.17 Car Mastery: signature pieces
 
 export type KitSlot = 'rimfin' | 'caliper' | 'spoiler' | 'front' | 'arches' | 'skirts' | 'hood' | 'exhaust' | 'tint' | 'underglow' | 'decal' | 'leds';
 /** The kit fitted to one car: one value per slot (missing = the factory part). */
@@ -40,6 +41,9 @@ export interface KitItem {
   only?: 'super';
   /** A colour chip for the button. */
   swatch?: string;
+  /** 1.17 Car Mastery: a signature piece that belongs to this car alone, earned on its mastery path (never sold). */
+  car?: CarId;
+  earned?: 'mastery';
 }
 
 const K = (slot: KitSlot, value: string, name: string, price: number, opens: number, blurb: string, extra: Partial<KitItem> = {}): KitItem =>
@@ -125,18 +129,31 @@ export const KIT_ITEMS: readonly KitItem[] = [
   K('leds', 'gold', 'Gold blades', 2500, 7, 'Gold LED blades. Supercars only.', { only: 'super', swatch: '#ffc857' }),
 ];
 
-export const kitItem = (id: string) => KIT_ITEMS.find((i) => i.id === id);
-export const kitItemFor = (slot: KitSlot, value: string) => KIT_ITEMS.find((i) => i.slot === slot && i.value === value);
+// ---- 1.17 Car Mastery: each car's signature underglow, callipers and (supercars) LED blades, in the car's own colours
+// (src/data/mastery.ts). Drawn by the colour slots like any kit part; only that car can wear them; never sold.
+export const SIGNATURE_KIT: readonly KitItem[] = Object.entries(MASTERY).flatMap(([car, p]) => {
+  const sig = p!.sig, extra = { car: car as CarId, earned: 'mastery' as const };
+  return [
+    K('underglow', `m-${car}`, `${sig.name} glow`, 0, 1, `Signature underglow. Earned on its mastery path.`, { ...extra, swatch: sig.glow }),
+    K('caliper', `m-${car}`, `${sig.name} callipers`, 0, 1, `Signature callipers. Earned on its mastery path.`, { ...extra, swatch: sig.caliper }),
+    ...(sig.leds ? [K('leds', `m-${car}`, `${sig.name} blades`, 0, 1, `Signature LED blades. Earned on its mastery path.`, { ...extra, swatch: sig.leds, only: 'super' as const })] : []),
+  ];
+});
+const ALL_KIT: readonly KitItem[] = [...KIT_ITEMS, ...SIGNATURE_KIT];
+
+export const kitItem = (id: string) => ALL_KIT.find((i) => i.id === id);
+export const kitItemFor = (slot: KitSlot, value: string) => ALL_KIT.find((i) => i.slot === slot && i.value === value);
 export const KIT_SLOT_IDS: readonly KitSlot[] = KIT_SLOTS.map((s) => s.id);
 
 /** Why this car cannot wear the item (null = it fits). Keeps each car's identity: supercar-only aero and light
  *  signatures, no exhaust on the electric Tempest. */
 export function kitFitBlock(item: KitItem, car: CarId): string | null {
+  if (item.car && item.car !== car) return 'Signature piece: its own car only'; // 1.17 Car Mastery
   if (item.only === 'super' && !isSuperLook(car)) return 'Supercars only';
   if (item.slot === 'exhaust' && car === 'tempest') return 'Electric: no exhaust';
   return null;
 }
 
 /** Colours of the colour slots, by value (the renderer reads these). */
-export const KIT_COLOURS: Record<string, string> = Object.fromEntries(KIT_ITEMS.filter((i) => i.swatch).map((i) => [`${i.slot}:${i.value}`, i.swatch!]));
+export const KIT_COLOURS: Record<string, string> = Object.fromEntries(ALL_KIT.filter((i) => i.swatch).map((i) => [`${i.slot}:${i.value}`, i.swatch!]));
 export const kitColour = (slot: KitSlot, value: string | undefined) => (value ? KIT_COLOURS[`${slot}:${value}`] : undefined);

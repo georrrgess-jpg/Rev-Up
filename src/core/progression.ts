@@ -1,16 +1,17 @@
 import {
   ACTIVE_FAMILIES, ACTIVE_IDLE_CUTOFF_MS, CATCHUP_EFFORT_THRESHOLD, CarClass, CarId, ENABLED_CARS, EVENTS, FAMILIES, Family,
   MAX_TIER, MERGE_ALL_UNLOCK_ACTIVE_S, MERGE_ALL_UNLOCK_RACES, OFFLINE_MIN_S, PRECISION_BONUS_PER_PERFECT,
-  PRINTER_INTERVAL_S, RACE_EFFORT, roundCash, floorCash, STYLE_ITEMS, DistrictId, MEDALS, MEDAL_REWARDS, CREW_NITRO, FRESH_ROUTE_AFTER_RACES, FRESH_ROUTE_BONUS, RaceEvent, SIGNATURE_FINISHES, UPGRADES, carById, eventById, UpgradeId, QUICK_PAY_SHARE, PERFECT_BONUS_SHARE, RIVALS, OFFLINE_HOURS, OFFLINE_BUDGET_RACES, SCRAP_VALUE, UpgradeDef, CRATE_TIER_ODDS, nitroCapFor, TUNE_STAGES, tunePrice,
+  PRINTER_INTERVAL_S, RACE_EFFORT, roundCash, floorCash, STYLE_ITEMS, DistrictId, MEDALS, MEDAL_REWARDS, CREW_NITRO, FRESH_ROUTE_AFTER_RACES, FRESH_ROUTE_BONUS, RaceEvent, SIGNATURE_FINISHES, UPGRADES, carById, eventById, UpgradeId, QUICK_PAY_SHARE, PERFECT_BONUS_SHARE, RIVALS, OFFLINE_HOURS, OFFLINE_BUDGET_RACES, OFFLINE_BUY_CAP, SCRAP_VALUE, UpgradeDef, CRATE_TIER_ODDS, nitroCapFor, TUNE_STAGES, tunePrice,
   STAGE_LINKS, STAGE_REP_EXTRA, styleItem, SHELF_SLOTS, ORDER_DISCOUNT, TRADE_RATE, POLISHED_ORDER_MUL, AUTO_SHELF_RANK, SHELF_SORT_RANK, BATCH_MERGE_RANK,
   CHAIN_BENCH_RANK, POLISHED_ORDER_RANK } from '../data/tables';
 import { allParts, craftedTier, expandBoard, openCrates } from './board';
-import { fillEmptyFromBench, fitRecommended, fitted } from './install';
+import { fillEmptyFromBench, fitRecommended, fitStoredOnArrival, fitted } from './install';
 import type { GameEvent } from './events';
 import { computeLoadout, fitScore } from './loadout';
 import { overSteps, overbuiltText } from './overbuilt'; // Parts Progression
 import type { CarMastery, EventRecord, GameState, LastResult, LeanOutcome, Part } from './state';
 import { mph } from './units';
+import { CAR_PRICE, buyOpen, nextBuyable } from './buyCar'; // 1.17 away-claim cap
 import * as WK from './weekend'; // 1.16 Race Weekends
 
 export const PRINTER_BANK_CAP = 10; // printer pauses with this many unopened printer crates
@@ -68,7 +69,11 @@ export function nextCar(s: GameState): CarClass | null {
 /** The car the game recommends when you have not picked one: the first chaseable car in ladder order, unless the
  *  other car at a branch is clearly closer (a quarter of the way further along). */
 export function recommendedCar(s: GameState): CarClass | null {
-  const list = chaseableCars(s);
+  // [newcars 1.17] a `side` car (the Scamp R, Vandal SS, Stiletto LT) is recommended only when no main-line car is
+  // left to chase (picking it in Next Goal still works), so the main ladder's goal never drifts to a side car
+  const all = chaseableCars(s);
+  const main = all.filter((c) => !c.side);
+  const list = main.length ? main : all;
   if (list.length <= 1) return list[0] ?? null;
   const pr = list.map((c) => goalStatus(s, c)?.progress ?? 0);
   let best = 0;
@@ -126,7 +131,8 @@ export function carStages(c: CarClass): StageDef[] {
     const add = (id: string, label: string, test: StageTest, reward: StageReward) => out.push({ key: `${c.id}:${id}`, id, car: c.id, label, test, reward });
     // 1.16 extra Rep milestones in the longest stretches (a rim set), in Rep order around the halfway stage
     const extra = (STAGE_REP_EXTRA[c.id] ?? []).map((x) => ({ ...x, rep: roundRep(prevRep + (u.rep - prevRep) * x.at) }));
-    const addExtra = (early: boolean) => { for (const x of extra) if ((x.at < 0.5) === early) add(`rep${Math.round(x.at * 100)}`, `Reach ${x.rep.toLocaleString('en-US')} Rep`, { rep: x.rep }, { style: x.style }); };
+    // (1.17: a milestone may pay a Tune-up stage instead of a rim set)
+    const addExtra = (early: boolean) => { for (const x of extra) if ((x.at < 0.5) === early) add(`rep${Math.round(x.at * 100)}`, `Reach ${x.rep.toLocaleString('en-US')} Rep`, { rep: x.rep }, x.tune ? { tune: true } : { style: x.style }); };
     addExtra(true);
     add('half', `Reach ${half.toLocaleString('en-US')} Rep`, { rep: half }, { part: { family: u.family, tier: Math.max(1, u.tier - 2) } });
     addExtra(false);
@@ -265,6 +271,7 @@ export function checkUnlocks(s: GameState, events: GameEvent[], stages = true) {
       // a new car arrives with your best parts fitted (bench first; another car's part only when strictly better),
       // so the unlock is an upgrade the moment it is revealed — swaps stay possible in Fit Parts
       events.push(...fitRecommended(s, car.id));
+      events.push(...fitStoredOnArrival(s, car.id)); // 1.17: parts kept in Storage for it arrive fitted
       // a car that gave up a part gets the best bench part back in that slot, so older cars stay raceable
       for (const other of s.owned) if (other !== car.id) events.push(...fillEmptyFromBench(s, other));
     }
@@ -499,7 +506,7 @@ export function upgradeEffect(s: GameState, id: UpgradeId): { now: string; next:
   switch (id) {
     case 'printer': return { now: `Crate every ${PRINTER_INTERVAL_S[lvl]} s`, next: `every ${PRINTER_INTERVAL_S[lvl + 1] ?? PRINTER_INTERVAL_S[lvl]} s` };
     case 'crateTier': return { now: odds(lvl), next: odds(lvl + 1) };
-    case 'crew': return { now: `Quick Races pay ${Math.round(QUICK_PAY_SHARE[Math.min(lvl, QUICK_PAY_SHARE.length - 1)] * 100)}%`, next: `${Math.round(QUICK_PAY_SHARE[Math.min(lvl + 1, QUICK_PAY_SHARE.length - 1)] * 100)}% of the live purse` };
+    case 'crew': return { now: `Crew runs pay ${Math.round(QUICK_PAY_SHARE[Math.min(lvl, QUICK_PAY_SHARE.length - 1)] * 100)}%`, next: `${Math.round(QUICK_PAY_SHARE[Math.min(lvl + 1, QUICK_PAY_SHARE.length - 1)] * 100)}% of the live purse` };
     case 'nitroTank': return { now: `Bank ${nitroCapFor(lvl)} nitro`, next: `${nitroCapFor(lvl + 1)} nitro` };
     case 'lockup': {
       const hrs = (l: number) => OFFLINE_HOURS[Math.min(l, OFFLINE_HOURS.length - 1)];
@@ -975,7 +982,15 @@ export function stagePurse(s: GameState): { cash: number; event: RaceEvent } {
 /** A full away claim (cash), by Lock-up level: one budget for the whole garage, never per car. */
 export function offlineBudget(s: GameState, lockup = s.upgrades.lockup ?? 0): number {
   const races = OFFLINE_BUDGET_RACES[Math.min(lockup, OFFLINE_BUDGET_RACES.length - 1)];
-  return floorCash(stagePurse(s).cash * races);
+  const cap = offlineBuyCap(s);
+  return floorCash(Math.min(stagePurse(s).cash * races, cap ?? Infinity));
+}
+
+/** 1.17: the most one away claim pays once cars can be bought (OFFLINE_BUY_CAP of the next car's price), or null. */
+export function offlineBuyCap(s: GameState): number | null {
+  const next = buyOpen(s) ? nextBuyable(s) : null;
+  const price = next ? CAR_PRICE[next.id] : undefined;
+  return price ? floorCash(price * OFFLINE_BUY_CAP) : null;
 }
 
 /** The one payout rule for away time: cash for `seconds` counted (linear up to the cap), on a cash step, never more

@@ -16,7 +16,7 @@ export function openGuide(app: App) {
         h('ol', {},
           h('li', {}, 'Merge two matching parts (same family and tier) into the next tier.'),
           h('li', {}, 'Fit parts to your car: Engine = top speed, Tires = grip, Turbo = acceleration.'),
-          h('li', {}, 'Race: tap SHIFT on green, then NITRO in the amber boost zone. A live race with every shift clean (at least 3) pays +10% of the win purse; Quick Races never do.'),
+          h('li', {}, 'Race: tap SHIFT on green, then NITRO in the amber boost zone. A live race with every shift clean (at least 3) pays +10% of the win purse; crew runs never do.' /* [raceflow 1.17] */),
           h('li', {}, 'Rep opens cars and is never spent. Cash buys parts. Scrap orders exact parts.'),
           h('li', {}, 'The goal card names the next car, what it still needs, and has the button to it.')),
         h('button', { class: 'btn wide', onclick: () => {
@@ -40,10 +40,10 @@ export function openGuide(app: App) {
         'Shift has its own button: shift on the cue to keep full acceleration. Too early or late costs a little speed; miss it and the car shifts itself on the limiter.',
         `Every live race includes ${CREW_NITRO} free crew nitro. Three quick merges in a row bank another charge (up to ${NITRO_CAP}).`,
         'Tap NITRO inside a boost zone (amber on the road) for a Perfect boost — 1.5× stronger. A tap anywhere else still helps a little.',
-        'Quick Race lets your crew repeat an event you have won while you keep merging. It pays the base reward.'),
+        'Quick Race (top of the Race menu) puts you straight into the best race for the car you drive: full purse. A Crew run lets your crew repeat an event you have won while you keep merging: it pays a share and no bonuses.'), // [raceflow 1.17]
       sec('Cash, Rep and scrap',
         'Cash is spending money: parts from the Shop (a known family and tier), tune-ups, garage upgrades, and looks in the Paint shop. Rep is earned progress: every race adds it, nothing spends it, and thresholds open races and cars (tap Rep in the top bar to see the next one). Scrap, from parts you recycle, orders the exact part you pick in the Workshop, or polishes one.',
-        'Every live place pays. Before a race you see each place’s purse, the Perfect bonus and any first-win money; after it, where every dollar came from. Quick Races pay your crew 70% of the purse (85% with the Pit crew).',
+        'Every live place pays. Before a race you see each place’s purse, the Perfect bonus and any first-win money; after it, where every dollar came from. Crew runs pay your crew 70% of the purse (85% with the Pit crew).' /* [raceflow 1.17] */,
         'Paint shop (Showroom → a car): colours and wheel sets fit every car once bought; premium paint is per car; the Tapeback can be restored in three stages. Looks only — never performance.'),
       sec('Words',
         'Next car: needs Rep plus one part you craft yourself (crate drops don’t count); some also need a race win. Tap the Next car card for exactly what is left.',

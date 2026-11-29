@@ -97,3 +97,25 @@ export function eligibility(e: RaceEvent, stockTag: (cap: number) => string): st
   if (e.partCap) parts.push(stockTag(e.partCap));
   return parts.length ? parts.join(' · ') : null;
 }
+
+/**
+ * 1.17 Quick Race: the best suitable event for the car you drive, raced at once (a normal live race: you drive, the
+ * event's own purse and bonuses). Suitable: open to the active car as it is (no car switch), a plain race (not a
+ * knockout, a Weekend round, a time trial or a speed trap) and not the one your crew is out on. The Race menu's
+ * recommendation when it qualifies; else a race the pinned mastery goal can use, then one still to win, then the
+ * best-paying, each only where the field is no more than Even for your build (else the closest field).
+ */
+export function quickPick(s: GameState, opts: { rate?: (e: RaceEvent) => number; advances?: (e: RaceEvent) => boolean } = {}): RaceEvent | null {
+  const busy = s.pendingQuick?.eventId;
+  const ok = listEvents().filter((e) => !e.knockout && !e.weekend && !e.roundOf && !e.timeAttack && !e.speedTrap && e.id !== busy
+    && P.eventUnlocked(s, e).ok && (!e.carOnly || e.carOnly === s.activeCar));
+  if (!ok.length) return null;
+  const rec = P.recommendedEvent(s);
+  if (ok.some((e) => e.id === rec.id)) return rec;
+  // rate: >= 0.97 is an even field or better (the Race menu's difficulty ratio); without a rater every race counts
+  const rate = opts.rate ?? (() => 1);
+  const fair = ok.filter((e) => rate(e) >= 0.97);
+  const pool = fair.length ? fair : [...ok].sort((a, b) => rate(b) - rate(a)).slice(0, 1);
+  const score = (e: RaceEvent) => (opts.advances?.(e) ? 2 : 0) + (stillToWin(s, e) ? 1 : 0);
+  return [...pool].sort((a, b) => score(b) - score(a) || eventPay(s, b).cash - eventPay(s, a).cash || EVENTS.indexOf(a) - EVENTS.indexOf(b))[0];
+}

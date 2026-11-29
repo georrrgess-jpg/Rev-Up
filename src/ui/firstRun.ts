@@ -180,7 +180,7 @@ export class RaceCoach {
       // one primary action here; the card's own Back to Garage and Race again stay right under it (never a dead end)
       act ? h('div', { class: 'fr-acts' }, h('button', { class: 'btn primary', onclick: act.run }, h('span', { class: 'stack' }, act.label, act.sub ? h('small', {}, act.sub) : null))) : null);
     // "Race again" from this card is a coached practice run too
-    const again = this.cardBtn(/again/i);
+    const again = this.cardBtn(/again|rematch/i); // [raceflow 1.17] the result card's Rematch
     if (again) { again.textContent = 'Practise again'; again.setAttribute('aria-label', `Practise ${eventById(r.eventId).name} again, coached`); again.addEventListener('click', () => this.markPractice(), { capture: true }); }
     const rewards = card.querySelector('.rewards');
     if (rewards) rewards.after(block); else card.prepend(block);

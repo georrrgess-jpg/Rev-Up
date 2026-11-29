@@ -135,7 +135,8 @@ export function earliestCarText(s: GameState, part: Pick<Part, 't'> & Partial<Pi
     const mine = ENABLED_CARS.find((x) => x.cap >= part.t && s.owned.includes(x.id));
     return `Runs at full strength on your ${mine?.model ?? c.model}${mine && mine.id !== c.id ? ` (from the ${c.model})` : ''}${onActive}`;
   }
-  return `Runs at full strength from the ${c.model} (not yours yet)${onActive || ` — on your cars it runs at T${best}`}`;
+  // (1.17: a stored part is fitted to a new car the moment it arrives, when it beats what that car would get)
+  return `Runs at full strength from the ${c.model} (not yours yet; kept in Storage, it arrives fitted)${onActive || ` — on your cars it runs at T${best}`}`;
 }
 
 /** Parts Progression: the next car up the ladder that raises the best cap you own (the goal that opens an over-cap

@@ -10,7 +10,9 @@ import { STYLE_ITEMS, StyleItem, BLUEPRINT_FINISHES, CarId, DISTRICTS, ENABLED_C
 import * as RR from '../core/rivalRuns'; // 1.10 Redline Series: the earned car's card
 import { FACTORY_LOOKS, LIVERIES, PLATFORM_CARS, drawCar, drawCarGlow, fitCanvas } from '../render/car';
 import { kitColour } from '../data/kit'; // 1.15 Sound & Style
-import { openCustomize } from './customize'; // 1.15 Sound & Style
+import { openCustomize } from './customize';
+import * as MA from '../core/mastery'; // 1.17 Car Mastery
+import { openMastery } from './mastery'; // 1.15 Sound & Style
 import { mph } from '../core/units';
 import { openFitParts } from './fit';
 import type { App, View } from './app';
@@ -51,6 +53,10 @@ const STAGES: Record<string, { wall: [string, string, string, string]; light: st
   // 1.16 Night Shift (content): the two new cars' stages
   wisp: { wall: ['#050c08', '#1a4a35', '#0d281c', '#030805'], light: '#e8fff050', floor: 'rgba(159,224,192,0.18)' },
   monsoon: { wall: ['#04060e', '#16234a', '#0b1328', '#030409'], light: '#ffe2aa50', floor: 'rgba(242,177,52,0.18)' },
+  // 1.17 Car Mastery (new cars): their Showroom stages
+  scamp: { wall: ['#120706', '#43201a', '#22100c', '#0a0403'], light: '#fff0e650', floor: 'rgba(214,64,43,0.16)' },
+  vandal: { wall: ['#0c0a06', '#30260f', '#181308', '#070503'], light: '#ffd69650', floor: 'rgba(232,178,58,0.16)' },
+  stiletto: { wall: ['#06040f', '#24164d', '#120b28', '#040209'], light: '#ece6ff55', floor: 'rgba(122,60,240,0.2)' },
 };
 /** Factory look; the new cars use their art palette until the tables give them their own. */
 /** 1.10: how each rival / series paint is earned (shown on its locked swatch; tap previews it on the car). */
@@ -296,6 +302,17 @@ export class ShowroomView implements View {
     return { text: m.races ? `${m.wins} win${m.wins === 1 ? '' : 's'} in ${m.races} race${m.races === 1 ? '' : 's'} — take it out again` : 'Not raced yet — its first live podium earns its signature finish', eventId: null };
   }
 
+  /** 1.17 Car Mastery: one button to the car's Mastery sheet, with its progress and next step. */
+  private masteryRow(id: CarId): HTMLElement | null {
+    const s = this.app.game.state;
+    if (!MA.pathFor(id)) return null;
+    const p = MA.carProgress(s, id);
+    const nx = MA.nextStep(s, id);
+    return h('button', { class: 'btn hero-mastery', 'aria-label': `Mastery for the ${carById(id).model}: ${p.done} of ${p.total} steps${nx ? `. Next: ${nx.step.title}, ${MA.progressText(nx)}` : ''}`, onclick: () => openMastery(this.app, id, { onClose: () => { if (this.visible) this.renderHero(); } }) },
+      icon('trophy'), h('span', { class: 'stack' }, h('span', {}, 'Mastery ', h('span', { class: 'ms-badge num' }, `${p.done}/${p.total}`)),
+        h('small', {}, nx ? `${nx.step.title} · ${MA.progressText(nx)}` : `${MA.pathFor(id)!.sig.name} look earned`)));
+  }
+
   /** The next thing to collect for this car: its signature finish, Concours stages, or the collection's next item. */
   private nextCollectible(id: CarId): string {
     const s = this.app.game.state;
@@ -339,6 +356,7 @@ export class ShowroomView implements View {
           this.app.go('race');
           if (why.eventId) requestAnimationFrame(() => race.jumpToEvent?.(why.eventId!));
         } }, icon('flag'), h('span', { class: 'stack' }, active ? 'Race it' : 'Race', h('small', {}, why.eventId ? 'see the race' : 'Race menu')))),
+      this.masteryRow(id), // 1.17 Car Mastery: the car's path, progress and next step
       // 1.16: one clear action (Race it) up front; the best race, the next finish, Compare and Fit parts behind one tap
       this.heroDetails(h('div', { class: 'hero-lines' },
         h('p', {}, h('small', {}, 'Best race'), why.text),

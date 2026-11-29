@@ -75,6 +75,8 @@ describe('timed shifting', () => {
     expect(sim.player.gear).toBe(g);
     for (let k = 0; k < 12; k++) sim.step(); // past the fumble guard
     while (sim.shiftCue() !== 'late') sim.step();
+    // 1.17: a tap within SHIFT.latencyS of the last green is judged on that green (touch latency); past it, late
+    while (sim.t - (sim.attempt.greenT ?? -1) <= SHIFT.latencyS) sim.step();
     expect(sim.tapShift()).toBe('late');
   });
 

@@ -3,7 +3,7 @@ import { CarId, STYLE_ITEMS, StyleItem, styleItem } from '../data/tables';
 import type { GameEvent } from './events';
 import type { GameState } from './state';
 import type { CarStyle, PaintMaterial, WheelSetId } from '../render/car';
-import { KIT_ITEMS, KIT_SLOT_IDS, type Kit, type KitItem, type KitSlot, kitFitBlock, kitItem, kitItemFor } from '../data/kit';
+import { KIT_ITEMS, KIT_SLOT_IDS, SIGNATURE_KIT, type Kit, type KitItem, type KitSlot, kitFitBlock, kitItem, kitItemFor } from '../data/kit';
 
 /** The cosmetic style a car is drawn with, everywhere it appears. */
 export function carStyle(s: GameState, car: CarId): CarStyle {
@@ -79,11 +79,13 @@ const ordinalCar = (n: number) => (n === 1 ? 'first' : n === 2 ? '2nd' : n === 3
  *  why the car cannot wear it (shown, not hidden, so the player sees what the supercars get). */
 export function kitItems(s: GameState, car: CarId, slot: KitSlot): { item: KitItem; owned: boolean; on: boolean; locked: string | null; block: string | null }[] {
   const cur = s.style[car]?.kit?.[slot];
-  return KIT_ITEMS.filter((i) => i.slot === slot).map((item) => {
+  // 1.17 Car Mastery: this car's own signature pieces come first (other cars' are not listed)
+  const sig = SIGNATURE_KIT.filter((i) => i.slot === slot && i.car === car);
+  return [...sig, ...KIT_ITEMS.filter((i) => i.slot === slot)].map((item) => {
     const own = kitOwned(s, item);
     return {
       item, owned: own, on: cur === item.value,
-      locked: !own && s.owned.length < item.opens ? `Opens with your ${ordinalCar(item.opens)} car` : null,
+      locked: !own && item.earned ? 'Car Mastery reward' : !own && s.owned.length < item.opens ? `Opens with your ${ordinalCar(item.opens)} car` : null,
       block: kitFitBlock(item, car),
     };
   });
@@ -96,6 +98,7 @@ export function buyKit(s: GameState, itemId: string, car: CarId): GameEvent[] {
   const block = kitFitBlock(item, car);
   if (block) return [{ type: 'invalid', reason: block }];
   if (kitOwned(s, item)) return applyKit(s, car, item.slot, item.value);
+  if (item.earned) return [{ type: 'invalid', reason: 'Earned on this car’s mastery path' }]; // 1.17 Car Mastery
   if (s.owned.length < item.opens) return [{ type: 'invalid', reason: 'Not available yet' }];
   if (s.cash < item.price) return [{ type: 'invalid', reason: `Need $${item.price - s.cash} more` }];
   s.cash -= item.price;

@@ -214,8 +214,8 @@
     const ctx = size(REVEAL_SIGNATURE_CARS.length * RH);
     REVEAL_SIGNATURE_CARS.map(look).forEach((car, i) => {
       const y0 = i * RH; ctx.fillStyle = '#07080b'; ctx.fillRect(0, y0, W, RH);
-      [['lights', 0.15], ['lights', 0.5], ['turn', 0.8]].forEach(([ph, t], k) => {
-        const x = 20 + k * (W / 3), y = y0 + RH - 40, cw = W / 3 - 60;
+      [['lights', 0.15], ['lights', 0.5], ['turn', 0.2], ['turn', 0.8]].forEach(([ph, t], k) => {
+        const x = 20 + k * (W / 4), y = y0 + RH - 40, cw = W / 4 - 50;
         drawCar(ctx, car.id, x, y, cw, { paint: car.paint, trim: car.trim, detail: true, light: 0.7, headlights: 0.85 });
         drawRevealSignature(ctx, car.id, x, y, cw, ph, t, red);
         ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${car.id} · ${ph} ${t}s${red ? ' · reduced' : ''}`, x, y0 + 16);
@@ -256,6 +256,61 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(off, rl + 80, 440, (off.width / dpr) * 3, (off.height / dpr) * 3);
     ctx.imageSmoothingEnabled = true;
+  } else if (sheet === 'racesize') {
+    // 1.17 Car Mastery: every car at the size a phone race shows it (60 / 100 / 140 css px, cached sprites, dpr 2) on
+    // three real road colours, then the 100 px sprite magnified 2x with no smoothing (judge the pixels). &cars=a,b
+    const ids = q.get('cars')?.split(',') ?? [...new Set([...CARS.filter((x) => x.enabled).map((x) => x.id), 'wisp', 'monsoon', 'kestrelr', 'scamp', 'vandal', 'stiletto'])];
+    const roads = ['night', 'desert', 'suburb'];
+    const PW = 330, ZW = 360, RH = 116;
+    c.width = (PW * roads.length + ZW) * 2; c.height = ids.length * RH * 2; c.style.width = c.width / 2 + 'px'; c.style.height = c.height / 2 + 'px';
+    const ctx = c.getContext('2d'); ctx.scale(2, 2);
+    ids.map(look).forEach((car, i) => {
+      const y0 = i * RH;
+      roads.forEach((th, k) => {
+        const x0 = k * PW, rc = roadColors(th);
+        ctx.fillStyle = th === 'night' ? '#0d1424' : th === 'desert' ? '#e7b27a' : '#9cc6e8'; ctx.fillRect(x0, y0, PW, RH * 0.32);
+        ctx.fillStyle = rc.road; ctx.fillRect(x0, y0 + RH * 0.32, PW, RH * 0.68);
+        ctx.fillStyle = 'rgba(255,240,200,0.55)'; for (let x = x0; x < x0 + PW; x += 40) ctx.fillRect(x, y0 + RH * 0.55, 20, 2);
+        const lit = th === 'night' ? 1 : 0.3;
+        [60, 100, 140].forEach((len, n) => {
+          const x = x0 + 6 + [0, 68, 176][n];
+          drawCar(ctx, car.id, x, y0 + RH - 12, len, { paint: car.paint, trim: car.trim, cache: true, detail: false, wheelAngle: 1 + i, blur: 0.6, headlights: lit, brake: n === 2 && k === 0 });
+        });
+      });
+      // the 100 px sprite in device pixels, magnified 2x
+      const x0 = PW * roads.length;
+      const off = document.createElement('canvas'); off.width = 350; off.height = 112;
+      const o = off.getContext('2d'); o.fillStyle = roadColors('suburb').road; o.fillRect(0, 0, off.width, off.height);
+      o.fillStyle = '#9cc6e8'; o.fillRect(0, 0, off.width, 24);
+      drawCar(o, car.id, 10, off.height - 8, 100 * 2, { paint: car.paint, trim: car.trim, cache: true, detail: false, wheelAngle: 1 + i, blur: 0.6, headlights: 0.3 });
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(off, x0 + 4, y0 + 2, 350, 112); ctx.imageSmoothingEnabled = true;
+      ctx.fillStyle = '#fff'; ctx.font = '700 11px system-ui'; ctx.fillText(`${car.model ?? car.id} (${car.id})`, 6, y0 + 13);
+    });
+  } else if (sheet === 'pose') {
+    // 1.17: the race body pose at race size: rest, launch squat, upshift dip, nitro surge (with the flame)
+    const ids = q.get('cars')?.split(',') ?? ['hothatch', 'muscle', 'rally', 'meridian', 'scamp', 'vandal', 'stiletto'];
+    const poses = [['rest', null], ['launch', { pitch: 0.058, lift: -0.02, stretch: 0, load: 1 }], ['shift dip', { pitch: -0.018, lift: -0.006, stretch: 0, load: 0 }], ['nitro', { pitch: 0.047, lift: -0.016, stretch: 0.028, load: 1 }]];
+    const RH = 110, CW = 300;
+    const ctx = size(ids.length * RH + 20);
+    bg(ctx, 0, ids.length * RH + 20);
+    ids.map(look).forEach((car, i) => poses.forEach(([name, p], k) => {
+      const x = 12 + k * CW, y = 90 + i * RH;
+      ctx.fillStyle = '#2b3038'; ctx.fillRect(x - 6, y - 70, CW - 12, 84);
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.moveTo(x - 6, y - 0.5); ctx.lineTo(x + CW - 18, y - 0.5); ctx.stroke();
+      drawCar(ctx, car.id, x + 60, y, 140, { paint: car.paint, trim: car.trim, cache: true, detail: false, wheelAngle: 1, blur: 0.7, pose: p ?? undefined, nitro: name === 'nitro' ? 1 : 0 });
+      ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${car.id} · ${name}`, x, y - 56);
+    }));
+  } else if (sheet === 'drawbench') {
+    // 1.17: cost of one cached race drawCar call (µs), warm sprites, with and without a pose. window.__drawbench
+    const ids = ['junker', 'muscle', 'rally', 'gt', 'meridian', 'tempest', 'wisp', 'monsoon'];
+    const cv = document.createElement('canvas'); cv.width = 780; cv.height = 400; const cx = cv.getContext('2d');
+    const P = { pitch: 0.03, lift: -0.01, stretch: 0.015, load: 0.6 };
+    const run = (pose, n) => { const t0 = performance.now(); for (let i = 0; i < n; i++) { const id = ids[i % ids.length], car = look(id); drawCar(cx, id, 40 + (i % 7), 300, 260, { paint: car.paint, trim: car.trim, cache: true, detail: false, wheelAngle: i * 0.3, blur: 0.8, headlights: 0.4, nitro: i % 3 ? 0 : 1, brake: i % 5 === 0, pose: pose ? P : undefined }); } return ((performance.now() - t0) * 1000) / n; };
+    run(false, 200); run(true, 200);
+    const res = { plainUs: 0, poseUs: 0 };
+    for (let r = 0; r < 5; r++) { res.plainUs += run(false, 2000) / 5; res.poseUs += run(true, 2000) / 5; }
+    window.__drawbench = { plainUs: +res.plainUs.toFixed(1), poseUs: +res.poseUs.toFixed(1) };
+    document.body.append(JSON.stringify(window.__drawbench));
   } else if (sheet === 'bench') {
     // race-frame benchmark: 4 lanes of cached cars at phone race size (390 css px × dpr 2) with blur, nitro, brakes and
     // headlights, the camera zooming slowly. Reports window.__bench = { coldMs, avgMs, p95Ms } (used by the perf scripts).

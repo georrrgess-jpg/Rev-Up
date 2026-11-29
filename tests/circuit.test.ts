@@ -284,16 +284,17 @@ describe('competition summary and finish explanations', () => {
 
   it('explainFinish names the zone, the stat and a useful change', () => {
     // short of tyres on the grip course: the bends are where it goes, with the grip numbers, and Tires is the fix
-    const grip = race('esplanade-gp', B('ardent', [8, 6, 8]), { shift: 'clean', nitro: 'perfect' });
+    const grip = race('esplanade-gp', B('ardent', [8, 5, 8]), { shift: 'clean', nitro: 'perfect' }); // (1.17 BALANCE: was [8, 6, 8]; a Tires tier below the cap costs less now, FAMILY_SLOPE)
     const x = explainFinish(grip);
     expect(grip.place).toBeGreaterThan(1);
-    expect(x.headline).toMatch(/behind/);
+    expect(x.headline).toMatch(/^(Lost by|\d\.\d+ s behind \d)/); // 1.17: margin · cause
     expect(x.reasons.join(' ')).toMatch(/hairpins: grip \d\.\d\d vs/);
     expect(x.suggestion.action?.family).toBe('tires');
     // missed shifts with a good build: shifting is the reason and the fix
     const miss = race('esplanade-gp', B('ardent', [8, 8, 8]), { shift: 'missed', nitro: 'perfect' });
     const y = explainFinish(miss);
-    expect(y.reasons[0]).toMatch(/Shifting cost/);
+    expect(y.cause?.kind).toMatch(/^shifts?$/); // 1.17: the cause leads the reasons
+    expect(y.reasons.join(" ")).toMatch(/Shifting cost|shifts off the green|shift into/);
     expect(y.suggestion.action?.kind).toBe('shift');
     // a win explains the margin
     const win = race('esplanade-gp', B('ardent', [8, 8, 8]), { shift: 'clean', nitro: 'perfect' });

@@ -44,6 +44,7 @@ export const BENCHMARK_MPH: Partial<Record<CarId, number>> = {
   junker: 85, beater: 105, hothatch: 130, muscle: 150, tourer: 165, tuner: 140, super: 205, rally: 150, gt: 190, proto: 225, vireo: 230, mako: 240, sovereign: 255, ardent: 200, meridian: 250, tempest: 270,
   kestrelr: 210, // 1.10 Redline (Progression): the Kestrel 1600 R, the lowest top end of the late cars
   wisp: 130, monsoon: 215, // 1.16 Night Shift: the featherweight runs out of top end early; the turbo coupe keeps pulling
+  scamp: 98, vandal: 141, stiletto: 258, // 1.17 Car Mastery: a low-geared rally hatch, a launch-first V8, a long-legged long tail
 };
 
 export const DRIVETRAINS: Record<CarId, Drivetrain> = {
@@ -96,10 +97,17 @@ export const DRIVETRAINS: Record<CarId, Drivetrain> = {
   // (bogs if you short-shift), a quick sequential box. Top speed is deliberately the lowest of the late cars.
   kestrelr: { gears: [0.33, 0.47, 0.6, 0.73, 0.87, 1.28], idle: 1200, redline: 10500, band: [0.86, 0.975], windowS: 0.45, shiftS: 0.016, autoS: 0.32, lowPull: 0.7, gaugeMph: 220, topScale: 1.1, accelScale: 0.95, pullExp: 2.3 },
   // ---- end 1.10 Redline
-  // 1.17 placeholders (the new-cars pass tunes them)
-  scamp: { gears: [0.38, 0.55, 0.71, 0.86, 1.3], idle: 1100, redline: 8200, band: [0.82, 0.96], shiftS: 0.03, gaugeMph: 130, topScale: 0.85, accelScale: 1.15 },
-  vandal: { gears: [0.33, 0.52, 0.72, 0.9, 1.3], idle: 800, redline: 6600, band: [0.62, 0.92], shiftS: 0.04, lowPull: 0.95, gaugeMph: 180, topScale: 1.05, accelScale: 1.1, pullExp: 2.0 },
-  stiletto: { gears: [0.36, 0.5, 0.62, 0.73, 0.84, 0.94, 1.3], idle: 1100, redline: 9400, band: [0.86, 0.97], windowS: 0.42, shiftS: 0.02, gaugeMph: 260, topScale: 1.45, accelScale: 0.9, pullExp: 2.4 },
+  // ---- 1.17 Car Mastery (new cars). Scamp R: a little rally four on six short, close gears and a quick dog box: a
+  // shift about every second, cheap when clean (shiftS 0.016), a short limiter grace (autoS 0.3), and it bogs if you
+  // short-shift (lowPull 0.7); a low top end (~100 mph). Vandal SS: a big lumpy V8 on four long gears with the widest,
+  // lowest band of its tier and pull everywhere below it (lowPull 0.95); accelScale 1.8 lifts its pull and its launch
+  // traction alike (the hardest launch of its tier), while pullExp 1.2 fades it early (a tired top end, ~140 mph).
+  // Stiletto LT: a flat-plane V12 on five tall, close-ratio gears (first runs past 100 mph): a narrow, high band, an
+  // unforgiving box on a poor shift (poorShift 2, like the Tempest's) and a long, slow-fading top end (pullExp 3.6):
+  // precise shifts at speed win long courses.
+  scamp: { poorShift: 1.15, gears: [0.34, 0.48, 0.61, 0.73, 0.86, 1.3], idle: 1100, redline: 8600, band: [0.8, 0.96], windowS: 0.45, shiftS: 0.016, autoS: 0.3, lowPull: 0.7, gaugeMph: 120, topScale: 0.82, accelScale: 1.15, pullExp: 2.2 },
+  vandal: { gears: [0.34, 0.56, 0.8, 1.3], idle: 750, redline: 6400, band: [0.62, 0.93], shiftS: 0.04, lowPull: 0.95, gaugeMph: 160, topScale: 0.97, accelScale: 1.8, pullExp: 1.2 },
+  stiletto: { poorShift: 2, gears: [0.36, 0.45, 0.54, 0.66, 1.3], idle: 1200, redline: 9600, band: [0.87, 0.975], windowS: 0.42, shiftS: 0.016, lowPull: 0.72, gaugeMph: 280, topScale: 1.6, accelScale: 0.9, pullExp: 3.6 },
   // ---- 1.16 Night Shift (content): the Wisp S, a featherweight with a screaming little four: six short, close gears,
   // a 9,800 rpm redline and a high, narrow band; light enough that grip, not power, decides its corners (~130 mph flat
   // out). The Monsoon GT-T, a wide turbo six: a low redline, the widest band of its tier and strong pull below it

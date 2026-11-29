@@ -1,9 +1,10 @@
 // Shared deterministic race comparisons for balance tests and probes: a given car and build on an event, raced on
 // fixed seeds against that event's rivals (with the event's rival shift quality), with a shift and a nitro policy.
 import { rivalShiftFor } from '../src/core/progression';
+import { statsFromContrib } from '../src/core/loadout';
 import { RaceSim, ShiftPolicy } from '../src/core/race';
 import { mph } from '../src/core/units';
-import { CarId, STAT_SCALE, TIER_STAT, TUNE_STEP, carById, eventById } from '../src/data/tables';
+import { CarId, TIER_STAT, TUNE_STEP, carById, eventById } from '../src/data/tables';
 
 export type Nitro = 'none' | 'late' | 'perfect';
 export const SHIFTS: ShiftPolicy[] = ['missed', 'ordinary', 'clean'];
@@ -17,7 +18,8 @@ export function buildStats(b: Build, partCap?: number) {
   const cap = Math.min(c.cap, partCap ?? 99);
   const add = (t: number) => TIER_STAT[Math.min(t, cap)];
   const k = 1 + (b.tune ?? 0) * TUNE_STEP; // (1.14: Tune-ups count in stock-class races too)
-  return { top: (c.base.top + add(b.tiers[0]) * STAT_SCALE.top) * k, grip: (c.base.grip + add(b.tiers[1]) * STAT_SCALE.grip) * k, accel: (c.base.accel + add(b.tiers[2]) * STAT_SCALE.accel) * k };
+  const st = statsFromContrib(b.car, add(b.tiers[0]), add(b.tiers[1]), add(b.tiers[2]), cap); // (1.17: the game's own stat rule)
+  return { top: st.top * k, grip: st.grip * k, accel: st.accel * k };
 }
 
 export function probeEvent(eventId: string, b: Build, shift: ShiftPolicy, nitro: Nitro, seeds: number, charges = 2) {
