@@ -5,12 +5,14 @@ import type { CarId } from './data/tables';
 import { busVolumes, isMuted, live, newEngine, noise, onAudioReady, setBusVolumes, setMuted, tone, unlockAudio } from './audio';
 import { runScript, showcaseRev, type EngineVoice, type PartLike, type PartQuality } from './audio-engine';
 import { MusicPlayer, type MusicScene } from './audio-music';
+import { playTracks, setTrackIntensity, stopTracks, tracksActive } from './audio-tracks';
 
 export type { MusicScene } from './audio-music';
 
 let player: MusicPlayer | null = null;
 let pending: { scene: MusicScene; won?: boolean } | null = null;
 let intensity = 0.4;
+let lastScene: MusicScene = 'off';
 const sceneLog: string[] = [];
 
 function ensurePlayer(): MusicPlayer | null {
@@ -31,9 +33,9 @@ function ensurePlayer(): MusicPlayer | null {
 
 onAudioReady(() => {
   if (!pending) return;
-  const p = ensurePlayer();
-  if (p) { p.setIntensity(intensity); p.play(pending.scene, undefined, { won: pending.won }); }
+  const { scene, won } = pending;
   pending = null;
+  music.play(scene, { won });
 });
 
 /** Original soundtrack: one hook shared by every arrangement; scenes cross-fade on the same tempo grid. */
@@ -41,19 +43,23 @@ export const music = {
   /** Switch arrangement (cross-fades; calling with the current scene is a no-op). `won` picks the results sting. */
   play(scene: MusicScene, opts: { won?: boolean } = {}) {
     if (import.meta.env.DEV) sceneLog.push(scene);
-    const p = ensurePlayer();
-    if (!p) { pending = { scene, won: opts.won }; return; }
-    p.play(scene, undefined, opts);
+    if (!live()) { pending = { scene, won: opts.won }; return; }
+    // the recorded soundtrack first; the synthesized score only if a track can't play
+    const synth = () => { const p = ensurePlayer(); if (p) { p.setIntensity(intensity); p.play(scene, undefined, opts); } };
+    lastScene = scene;
+    if (playTracks(scene, opts, synth)) { if (player && player.scene !== 'off') player.play('off'); return; }
+    synth();
   },
   /** Race layer intensity 0..1 (e.g. from position / final lap / nitro). */
   setIntensity(x: number) {
     if (!Number.isFinite(x)) return;
     intensity = Math.max(0, Math.min(1, x));
     player?.setIntensity(intensity);
+    setTrackIntensity(intensity);
   },
-  stop() { pending = null; player?.stop(); },
+  stop() { pending = null; lastScene = 'off'; player?.stop(); stopTracks(); },
   /** The current scene ('off' before sound is unlocked). */
-  get scene(): MusicScene { return player?.scene ?? pending?.scene ?? 'off'; },
+  get scene(): MusicScene { return tracksActive() || (player && player.scene !== 'off') ? lastScene : pending?.scene ?? 'off'; },
 };
 
 /** 0..1 bus volumes, persisted by the caller in settings (musicVol / sfxVol). */
@@ -158,7 +164,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
   void import('./audio').then((A) => {
     (window as unknown as { __revAudio?: unknown }).__revAudio = () => {
       const l = A.live();
-      return { ctx: l ? l.ctx.state : 'none', scene: music.scene, engines: A.liveEngineCount(), vols: A.busVolumes(), muted: A.isMuted(), musicNotes: player?.liveSources ?? 0, log: sceneLog.slice(-6), pscene: player?.scene };
+      return { ctx: l ? l.ctx.state : 'none', scene: music.scene, engines: A.liveEngineCount(), vols: A.busVolumes(), muted: A.isMuted(), musicNotes: player?.liveSources ?? 0, track: tracksActive(), log: sceneLog.slice(-6), pscene: player?.scene };
     };
   });
 }
