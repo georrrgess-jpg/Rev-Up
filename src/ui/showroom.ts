@@ -340,13 +340,14 @@ export class ShowroomView implements View {
   }
 
   /** A car's stage as a still at the stage's size, from the cache (drawn once per car, look and size). */
-  private heroImage(id: CarId): HTMLCanvasElement | null {
+  private heroImage(id: CarId, onlyCached = false): HTMLCanvasElement | null {
     const box = this.heroBox;
     if (box.w < 2 || box.h < 2) return null;
     const s = this.app.game.state;
     const style = carStyle(s, id);
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const key = [id, s.paints[id] ?? '', JSON.stringify(style ?? null), box.w, box.h, dpr].join('|');
+    if (onlyCached && !this.heroArt.has(key)) return null;
     return this.heroArt.get(key, Math.round(box.w * dpr), Math.round(box.h * dpr), (ctx) => studio(ctx.canvas, id, s.paints[id], 0, false, false, style, 1, -1, box));
   }
   private warmHero(...ids: (CarId | undefined)[]) {
@@ -431,8 +432,11 @@ export class ShowroomView implements View {
     if (!id || !this.visible) return;
     const s = this.app.game.state;
     // a still stage is copied from the cache (1.15 smoothness); an animated one draws live below
-    const still = !(PLATFORM_CARS.includes(id) && !s.settings.reducedMotion) ? this.heroImage(id) : null;
+    // (not cached yet: drawn straight onto the stage as before, and kept as a still in idle time)
+    const animated = PLATFORM_CARS.includes(id) && !s.settings.reducedMotion;
+    const still = !animated ? this.heroImage(id, true) : null;
     if (still) { blit(this.heroCanvas, still); return; }
+    if (!animated) onIdle(() => { if (this.visible) this.heroImage(id); }, { timeout: 1500 });
     studio(this.heroCanvas, id, s.paints[id], 0, false, false, carStyle(s, id), 1, PLATFORM_CARS.includes(id) && !s.settings.reducedMotion ? performance.now() : -1);
     // 1.15: a supercar on stage breathes its light signature (~30 fps while the Showroom is open)
     cancelAnimationFrame(this.heroRaf); this.heroRaf = 0;
