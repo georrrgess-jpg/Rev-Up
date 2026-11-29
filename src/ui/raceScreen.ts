@@ -628,12 +628,11 @@ export class RaceScreen {
         const before = this.lastOrder.split('|');
         const now = order.split('|');
         const me = now.indexOf('player'), was = before.indexOf('player');
-        if (me < was) this.tick(`Passed ${this.sim.racers.find((r) => r.id === before[me])?.name ?? 'a rival'} · ${ordinal(me + 1)}`, 'gold');
-        else if (me > was) this.tick(`${this.sim.racers.find((r) => r.id === now[me - 1])?.name ?? 'A rival'} passed you · ${ordinal(me + 1)}`);
+        // (1.16: one call-out per pass: the tag over the car says it with your new place; no second banner on top of it)
         // a pass involving the player: the camera closes in on the two cars for a moment
         if (me !== was) {
           this.dramaT = 1.4; this.dramaFoe = me < was ? before[me] : now[me - 1];
-          this.passTag = { id: this.dramaFoe, text: me < was ? 'PASSED' : 'PASSES YOU', t: 1.1, good: me < was };
+          this.passTag = { id: this.dramaFoe, text: `${me < was ? 'PASSED' : 'PASSES YOU'} · ${ordinal(me + 1).toUpperCase()}`, t: 1.3, good: me < was };
         }
       }
       this.lastOrder = order;
