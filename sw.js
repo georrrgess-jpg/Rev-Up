@@ -1,11 +1,11 @@
 /* Rev Up service worker — generated at build time from src/sw/sw-template.js.
  * Precaches one immutable revision of the app. Updates wait until the page asks
  * (after saving, on a safe screen), so HTML and hashed assets never mix versions. */
-const VERSION = '3009477adf17';
+const VERSION = '35ab27aa8926';
 const SCOPE = '/Rev-Up/';
 const PREFIX = 'revup:' + SCOPE + ':';
 const CACHE = PREFIX + VERSION;
-const ASSETS = ["./","assets/barlow-latin-400-normal-qiz4-Cze.woff2","assets/barlow-latin-600-normal-DILqtrty.woff2","assets/barlow-latin-800-normal-s1sAMnoV.woff2","assets/index-BUdBW8Xx.css","assets/index-Cot6BDdo.js","assets/intro-1LpLwKDc.css","assets/intro-CNfLLdsW.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","manifest.webmanifest","media/reveal-stage.jpg","media/reveal-stage.mp4","media/reveal-stage.webm","index.html"];
+const ASSETS = ["./","assets/barlow-latin-400-normal-qiz4-Cze.woff2","assets/barlow-latin-600-normal-DILqtrty.woff2","assets/barlow-latin-800-normal-s1sAMnoV.woff2","assets/index-B-89e4F1.css","assets/index-qfcUsiSp.js","assets/intro-1LpLwKDc.css","assets/intro-CETQEFvH.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","manifest.webmanifest","media/music/garage.mp3","media/music/race.mp3","media/music/show.mp3","media/reveal-stage.jpg","media/reveal-stage.mp4","media/reveal-stage.webm","index.html"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
