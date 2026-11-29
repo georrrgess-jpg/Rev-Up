@@ -89,7 +89,7 @@ export function openRivalBrief(app: App, runId: string, start: StartRun, pick?: 
       const rv = RIVALS[run.rival];
       const cars = run.cars.map((c) => {
         const own = s.owned.includes(c);
-        const lo = own ? computeLoadout(s, c, undefined, run.partCap).stats : null;
+        const lo = own ? computeLoadout(s, c, undefined, run.partCap, !!run.partCap).stats : null;
         return h('button', {
           class: `rr-car${c === chosen ? ' on' : ''}${own ? '' : ' off'}`, disabled: !own, 'aria-pressed': c === chosen ? 'true' : 'false',
           onclick: () => { chosen = c; build(); },

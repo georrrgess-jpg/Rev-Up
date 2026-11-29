@@ -19,7 +19,7 @@ const setup = (eventId: string, car: CarId, shift: ShiftPolicy = 'manual', extra
 /** Bend-heavy events with braking downshifts, across five cars. */
 const BENDY: [string, CarId][] = [['foundry-final', 'muscle'], ['canyon-stage', 'rally'], ['canyon-stage', 'gt'], ['cliff-esses', 'super'], ['cliff-esses', 'hothatch']];
 
-interface Frame { t: number; gear: number; cue: string; id: number; band: string; f: number; braking: boolean }
+interface Frame { t: number; gear: number; cue: string; id: number; band: string; f: number; braking: boolean; grace: boolean }
 
 /**
  * Drive a live race the way the screen does: a frame of `fps` steps the sim, then the HUD reads the attempt, then a
@@ -35,7 +35,7 @@ function drive(eventId: string, car: CarId, fps: number, tapOn: (cue: string, pr
     acc += 1 / fps;
     while (acc >= RACE.dt - 1e-9) { sim.step(); acc -= RACE.dt; }
     const a = sim.attempt;
-    frames.push({ t: sim.t, gear: sim.player.gear, cue: a.cue, id: a.id, band: a.band.join('-'), f: a.f, braking: sim.player.braking });
+    frames.push({ t: sim.t, gear: sim.player.gear, cue: a.cue, id: a.id, band: a.band.join('-'), f: a.f, braking: sim.player.braking, grace: a.graceUntil >= 0 });
     if (tapOn(a.cue, prev)) {
       const seen = { f: a.f, band: [...a.band] as [number, number], cue: a.cue, braking: sim.player.braking, gearBefore: sim.player.gear };
       const r = sim.tapShift();
@@ -75,8 +75,10 @@ describe('shift attempt: one state for the cue and the tap', () => {
         const f = frames[i];
         if (f.braking && !frames[i - 1].braking) { brakeStart = f.t; greenAtBrake = frames[i - 1].cue === 'green'; }
         if (!f.braking || f.cue !== 'green') continue;
-        // a green while braking is only ever the grace of a green the braking caught
-        expect(greenAtBrake, `${ev} ${car} ${fps}fps t=${f.t.toFixed(2)}`).toBe(true);
+        // a green while braking is only ever the grace of a green the braking caught (1.14: braking now builds in, so
+        // it starts a step or two earlier; at 8 fps a green can open and be caught between two frames — the attempt's
+        // own grace marks that, at sim-step resolution)
+        expect(greenAtBrake || f.grace, `${ev} ${car} ${fps}fps t=${f.t.toFixed(2)}`).toBe(true);
         const [lo, hi] = f.band.split('-').map(Number);
         if (f.f < lo || f.f > hi) expect(f.t - brakeStart).toBeLessThanOrEqual(SHIFT.brakeGraceS + 2 / fps + 1e-6);
         graces++;

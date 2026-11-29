@@ -93,9 +93,15 @@ export interface Racer {
   craft?: RivalCraft;
   /** 1.14: the acceleration applied last step (m/s²); it changes at most SMOOTH.jerk per second. */
   acc?: number;
-  /** 1.14: sim times of the last upshift and the last braking downshift, and the speed this braking zone began at. */
-  upT?: number; downT?: number; zoneV0?: number;
-  /** 1.14: this braking zone began too soon after a gear change to change down (unless the gear would lug). */
+  /** 1.14: the current shift's torque dip (see dipAt): seconds since the shift, the cut's length, the bump depth. */
+  dip?: { age: number; T: number; d: number; hard?: boolean };
+  /** 1.14: the share of the engine's pull it had last step (0 on the limiter). */
+  pullK?: number;
+  /** 1.14: how much of the engine's pull the braking (or a bend's limit) is taking away, m/s² (it ramps). */
+  hold?: number;
+  /** 1.14: sim time of the last braking downshift, and the speed this braking zone began at. */
+  downT?: number; zoneV0?: number;
+  /** 1.14: this braking zone began too soon after the last downshift to change down (unless the gear would lug). */
   zoneHold?: boolean;
   /** Defending: seconds left of the push, and the segment it was used on (once per straight). */
   defendT?: number;
@@ -253,9 +259,11 @@ export function fullTop(car: CarId): number {
   return v;
 }
 
-/** 1.14 Smooth Racing: how fast the car's acceleration may change (m/s³), and how firmly it eases onto a speed limit
- *  (1/s: the share of the speed still to lose that it brakes, or still to gain that it pulls, per second). */
-export const SMOOTH = { jerk: 100, gain: 9, brakeEps: 0.05, slowA: 0.3 };
+/** 1.14 Smooth Racing: `jerk`, how fast the car's acceleration may change near a speed limit (m/s³); `gain`, how firmly
+ *  it brakes down onto a limit from above (1/s of the speed still to lose; below a limit the pull eases off on the jerk
+ *  profile instead); `brakeEps` / `slowA`, the speed over the limit (m/s) and the deceleration (m/s²) that count as
+ *  braking; `nitroOutS`, a boost's thrust lets off over its last this-many seconds. */
+export const SMOOTH = { jerk: 180, gain: 30, brakeEps: 0.05, slowA: 0.3, nitroOutS: 0.25 };
 
 /** Shift tuning (race workstream). */
 export const SHIFT = {
@@ -273,6 +281,10 @@ export const SHIFT = {
   bogRev: 0.12,
   /** ...or after this many seconds at most (a bog never outlasts a bend). */
   bogS: 1.2,
+  /** 1.14 Smooth Racing: the bog fades in over this long after the cut, and the cut's pull is taken away and given back
+   *  over this long (s) at each end, with the same area as the cut. */
+  bogIn: 0.05,
+  dipS: 0.12,
   /** Seconds on the limiter (no pull, needle red) before the box shifts itself: the forgiving fallback, slow on purpose. */
   autoDelay: 0.43,
   /** `ordinary` shifting: this long on the limiter, then a late shift. */
@@ -298,10 +310,8 @@ export const SHIFT = {
   downPerZone: 2,
   /** A braking zone ends after this long without braking. */
   zoneGapS: 0.3,
-  /** 1.14 Smooth Racing: no braking downshift within this long of an upshift (a gear just taken is not dropped again
-   *  straight away: the box holds it through the bend and pulls out of it a little lower in the revs)... */
-  downAfterUpS: 1.3,
-  /** ...nor within this long of the last braking downshift (a run of bends is not a run of gear changes)... */
+  /** 1.14 Smooth Racing: no braking downshift within this long of the last one (a run of bends is not a run of gear
+   *  changes)... */
   downSpacingS: 2.5,
   /** ...nor for a braking zone that loses less than this share of its entry speed... */
   downMinDrop: 0.25,
@@ -324,6 +334,21 @@ export const SHIFT = {
 export function turboShare(r: { car: CarId; stats: RacerStats }): number {
   const base = carById(r.car).base.accel;
   return Math.max(0, Math.min(0.8, 1 - base / Math.max(1e-6, r.stats.accel)));
+}
+
+/** 1.14: how much of the pull a shift's torque cut takes `age` seconds after the shift — a cut of `T` seconds as a
+ *  smooth dip of the same area: in over SHIFT.dipS, all of it, out over SHIFT.dipS (a cut shorter than that is a raised
+ *  bump of depth `d` = T / dipS, 2 × dipS wide; `hard`: off the limiter, where the pull is already gone). */
+export function dipAt(age: number, T: number, d: number, hard = false): number {
+  const r = SHIFT.dipS;
+  if (age <= 0) return hard ? 1 : 0;
+  // a hard start (off the limiter): all of the pull at once, easing back over dipS from T − dipS/2 (same area)
+  if (hard) { const e = Math.max(0, T - r / 2); return age < e ? 1 : age < e + r ? (1 + Math.cos((Math.PI * (age - e)) / r)) / 2 : 0; }
+  if (T < r) return age >= 2 * r ? 0 : (d * (1 - Math.cos((Math.PI * age) / r))) / 2;
+  if (age < r) return (1 - Math.cos((Math.PI * age) / r)) / 2;
+  if (age < T) return 1;
+  if (age < T + r) return (1 + Math.cos((Math.PI * (age - T)) / r)) / 2;
+  return 0;
 }
 
 /** Engine pull at a fraction of the redline: lugs low, full in the power band, nothing on the limiter. */
@@ -424,7 +449,7 @@ export class RaceSim {
   clone(): RaceSim {
     const c = Object.create(RaceSim.prototype) as RaceSim;
     Object.assign(c, this);
-    const cp = (r: Racer): Racer => ({ ...r, stats: { ...r.stats }, splits: [...r.splits], splitV: [...(r.splitV ?? [])] });
+    const cp = (r: Racer): Racer => ({ ...r, stats: { ...r.stats }, splits: [...r.splits], splitV: [...(r.splitV ?? [])], dip: r.dip ? { ...r.dip } : undefined });
     (c as unknown as { racers: Racer[] }).racers = this.racers.map(cp);
     (c as unknown as { ghost: Racer }).ghost = cp(this.ghost);
     c.usedWindows = new Set(this.usedWindows);
@@ -641,6 +666,10 @@ export class RaceSim {
     const harsh = (d.poorShift ?? 1) * gb.poor;
     const cleanS = d.shiftS * gb.shift;
     r.cut = cleanS + SHIFT.cutExtra[grade] * harsh;
+    // 1.14: the cut's pull is taken as a smooth dip of the same area: eased in and out over SHIFT.dipS (a short cut is a
+    // shallower bump SHIFT.dipS wide)
+    // (off the limiter the pull is already gone: the dip starts in full and only eases back, still with the cut's area)
+    r.dip = { age: 0, T: r.cut, d: Math.min(1, r.cut / SHIFT.dipS), hard: (r.pullK ?? 1) < 0.5 };
     r.limiterT = 0;
     const bog = SHIFT.bog[grade] * harsh;
     r.bogT = bog > 0 ? SHIFT.bogS : 0;
@@ -648,7 +677,6 @@ export class RaceSim {
     // Parts Progression: an Overbuilt Turbo spools back faster, so a poor shift bogs less (core/overbuilt.ts)
     r.bogDepth = bog > 0 ? Math.min(0.85, bog + SHIFT.bogTurbo * turboShare(r)) * overbuiltEffects(r.stats.over).bog : 0;
     r.gearT = this.t;
-    r.upT = this.t;
     if (!r.isPlayer) return;
     // the double-tap guard follows the player's own taps only: after an automatic shift the next green is live at once
     if (grade !== 'missed' && grade !== 'assist') this.lastShiftT = this.t;
@@ -669,8 +697,8 @@ export class RaceSim {
     return g;
   }
 
-  /** 1.14: whether this braking zone should change down at all. A big slow-down always does; a small one, a zone right
-   *  after an upshift, or one soon after the last downshift only does when the bend would leave the gear lugging. */
+  /** 1.14: whether this braking zone should change down at all. A small slow-down, or a zone soon after the last
+   *  downshift, only does when the bend would leave the gear lugging. */
   private downshiftWanted(r: Racer): boolean {
     const lugging = r.brakeTo / (this.gearTop(r) * drivetrainFor(r.car).gears[r.gear]) < SHIFT.lugBelow;
     if (lugging) return true;
@@ -754,8 +782,10 @@ export class RaceSim {
     const engine = st.accel * d.accelScale;
     let accel = engine;
     if (r.nitroLeft > 0) {
-      accel += RACE.nitroAccel * r.nitroMul;
-      top *= 1 + RACE.nitroTopMul * r.nitroMul;
+      // 1.14: the thrust lets off over the boost's last SMOOTH.nitroOutS (no backwards jolt as it ends)
+      const fade = Math.min(1, r.nitroLeft / SMOOTH.nitroOutS);
+      accel += RACE.nitroAccel * r.nitroMul * fade;
+      top *= 1 + RACE.nitroTopMul * r.nitroMul * fade;
       r.nitroLeft = Math.max(0, r.nitroLeft - dt);
     }
     // a defender's push: once per straight, when the player closes right behind it
@@ -782,36 +812,52 @@ export class RaceSim {
     // (nitro thrust keeps pushing through a shift, so a boost is never wasted by one)
     const share = engine / accel;
     const f = this.rpmFrac(r);
-    let pull: number;
-    if (r.cut > 0) { pull = 0; r.cut = Math.max(0, r.cut - dt); }
-    else {
-      pull = torqueAt(f, d.band[1], d.lowPull);
-      // Parts Progression: an Overbuilt Engine pulls harder low in each gear (below the power band)
-      if (st.over?.engine && f < d.band[0]) pull *= overbuiltEffects(st.over).lowPull;
-      // skill-first: a poor shift's bog, recovering as the revs build in the new gear
-      if ((r.bogT ?? 0) > 0) {
-        const lift = Math.max(1 - r.bogT! / SHIFT.bogS, (f - (r.bogF0 ?? f)) / SHIFT.bogRev);
-        if (lift >= 1) r.bogT = 0;
-        else { pull *= 1 - (r.bogDepth ?? 0) * (1 - Math.max(0, lift)); r.bogT = Math.max(0, r.bogT! - dt); }
+    const base = torqueAt(f, d.band[1], d.lowPull) * (st.over?.engine && f < d.band[0] ? overbuiltEffects(st.over).lowPull : 1); // + an Overbuilt Engine pulls harder low in each gear (Parts Progression)
+    let pull = base;
+    const inCut = r.cut > 0;
+    if (inCut) r.cut = Math.max(0, r.cut - dt);
+    // skill-first: a poor shift's bog, recovering as the revs build in the new gear (from the end of the cut; 1.14: it
+    // fades in over SHIFT.bogIn instead of landing in one step)
+    else if ((r.bogT ?? 0) > 0) {
+      const lift = Math.max(1 - r.bogT! / SHIFT.bogS, (f - (r.bogF0 ?? f)) / SHIFT.bogRev);
+      if (lift >= 1) r.bogT = 0;
+      else {
+        const onset = Math.min(1, (SHIFT.bogS - r.bogT! + dt) / SHIFT.bogIn);
+        pull *= 1 - (r.bogDepth ?? 0) * (1 - Math.max(0, lift)) * onset;
+        r.bogT = Math.max(0, r.bogT! - dt);
       }
     }
     if (f >= 0.999 && !this.topGear(r)) r.limiterT += dt;
     else r.limiterT = 0;
-    if (r.isPlayer && pull < 1 && a > 0) {
+    if (r.isPlayer && pull < 1 && a > 0 && !inCut) {
       // seconds of lost pull, charged to the shift that caused it (limiter time goes to the shift that ends it)
       const lost = (1 - pull) * share * dt;
       if (r.limiterT > 0) this.pendingCost += lost;
-      else if (r.cut <= 0 && this.shiftLog.length) this.shiftLog[this.shiftLog.length - 1].cost += lost;
+      else if (this.shiftLog.length) this.shiftLog[this.shiftLog.length - 1].cost += lost;
     }
+    // 1.14: the shift's torque cut, as a smooth dip that takes exactly as much pull as the old all-or-nothing cut (its
+    // cost per grade is unchanged; taken off the full pull, on top of any bog) but never drops or returns it in one step
+    if (r.dip) {
+      const k = dipAt(r.dip.age + dt / 2, r.dip.T, r.dip.d, r.dip.hard);
+      pull = Math.max(0, pull - base * k);
+      r.dip.age += dt;
+      if (r.dip.age >= Math.max(r.dip.T, SHIFT.dipS) + SHIFT.dipS) r.dip = undefined;
+    } else if (inCut) pull = 0; // (a cut with no dip: a state from before 1.14)
+    // (the revs the engine itself builds inside the cut's dip don't count toward lifting the bog: it lifts as it did
+    // when the cut took all the pull)
+    if (inCut && (r.bogT ?? 0) > 0 && r.bogF0 !== undefined) r.bogF0 += (a * share * pull * dt) / (this.gearTop(r) * d.gears[r.gear]);
+    r.pullK = base > 0 ? pull / base : 0;
+    if (f >= 1) r.pullK = 0;
     a *= share * pull + (1 - share);
     // a late braker brakes harder and later, and carries a touch less through the bend
     const late = !!r.craft?.late;
     const brake = st.grip * 9.81 * 0.9 * (late ? CRAFT.lateBrake : 1);
     const capMul = late ? CRAFT.lateCap : 1;
-    // 1.14 Smooth Racing: the car's acceleration changes at a bounded rate (SMOOTH.jerk) — braking builds in and lets
-    // off, a shift's torque cut and its bog fade in and out, nitro and the bend exits ramp — instead of jumping from
-    // full throttle to full brake in one step. Braking starts a little earlier to cover the brake building up, and the
-    // car eases onto each limit (a bend's speed, the braking curve) instead of hitting it, so it never has to snap.
+    // 1.14 Smooth Racing: braking builds in and lets off at a bounded rate (SMOOTH.jerk) instead of jumping from full
+    // throttle to full brake in one step, and the bend exits feed the pull back in the same way. Braking starts a little
+    // earlier to cover the brake building up, and the car eases onto each limit (a bend's speed, the braking curve)
+    // instead of hitting it, so it never has to snap. (The engine side — the shift's torque cut and the bog — is shaped
+    // above, with its cost unchanged.)
     const acc = r.acc ?? 0;
     const bendV = seg.radius ? bendCap(st.grip, seg.radius) * capMul : Infinity;
     let cap = bendV;
@@ -824,10 +870,15 @@ export class RaceSim {
       cap = Math.min(cap, Math.sqrt(vc * vc + 2 * brake * Math.max(0, dd - lead)));
     }
     const over = r.v > cap + SMOOTH.brakeEps;
-    // wanted: the engine's pull, eased off near a limit (proportional), at most full braking
-    const want = Math.max(-brake, Math.min(a, (cap - r.v) * SMOOTH.gain));
+    // wanted: the engine's pull, eased off near a limit (proportional), at most full braking. While a limit holds the car
+    // back (and until the pull has fully returned) the whole acceleration moves at most SMOOTH.jerk per second; on the
+    // open road the engine's own changes pass straight through.
+    // (below a limit the pull eases off just early enough to reach it with no acceleration left at the jerk limit)
+    const room = cap - r.v;
+    const want = Math.max(-brake, Math.min(a, room >= 0 ? Math.max(0, Math.sqrt(2 * SMOOTH.jerk * room) - SMOOTH.jerk * dt) : room * SMOOTH.gain));
     const step = SMOOTH.jerk * dt;
-    const applied = Math.max(acc - step, Math.min(acc + step, want));
+    const applied = want >= a && (r.hold ?? 0) <= 0 ? a : Math.max(acc - step, Math.min(acc + step, want));
+    r.hold = Math.max(0, a - applied);
     // (no speed is ever gained above a bend's grip limit; the lead above keeps the car from arriving with speed to lose)
     const vNew = Math.max(0, Math.min(r.v + applied * dt, Math.max(bendV, r.v)));
     r.acc = (vNew - r.v) / dt;
@@ -836,8 +887,8 @@ export class RaceSim {
     // not braking)
     r.braking = over || r.acc < -SMOOTH.slowA;
     if (r.braking) {
-      // a new braking zone: its entry speed, and whether it comes too soon after an upshift or the last downshift
-      if (this.t - r.brakeT > SHIFT.zoneGapS) { r.zoneV0 = r.v; r.zoneHold = this.t - (r.upT ?? -9) < SHIFT.downAfterUpS || this.t - (r.downT ?? -9) < SHIFT.downSpacingS; }
+      // a new braking zone: its entry speed, and whether it comes too soon after the last downshift
+      if (this.t - r.brakeT > SHIFT.zoneGapS) { r.zoneV0 = r.v; r.zoneHold = this.t - (r.downT ?? -9) < SHIFT.downSpacingS; }
       r.brakeT = this.t; r.brakeTo = Math.min(bendV, nextSeg?.radius ? bendCap(st.grip, nextSeg.radius) * capMul : Infinity);
     }
     // cornering load: a bend taken near its grip limit squeals (0 on straights)

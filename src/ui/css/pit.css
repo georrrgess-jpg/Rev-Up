@@ -86,3 +86,7 @@
 .pit .btn.pit-mech .stack { display: flex; flex-direction: column; min-width: 0; }
 .pit .btn.pit-mech small { font-weight: var(--w-strong); color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .pit > .btn.close { margin-right: 0; }
+
+/* 1.14: a stock-class race says what it limits (and that Tune-ups count) */
+.pit .pit-stock { margin: -2px 0 10px; padding: 8px 10px; border-radius: 10px; background: rgba(242, 179, 61, 0.12); border: 1px solid rgba(242, 179, 61, 0.35); font-size: var(--fs-sm, 13px); line-height: 1.35; }
+.pit .pit-stock small { opacity: 0.85; }

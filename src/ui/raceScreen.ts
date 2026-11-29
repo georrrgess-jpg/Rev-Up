@@ -16,6 +16,7 @@ import type { TestProbe } from '../core/testDrive';
 import { RunChanges, RunSummary, compareRuns, summarize } from '../core/runReport';
 import { competitionSummary } from '../core/circuit';
 import { Gauge, ShiftCue, gaugeRange } from './raceGauge';
+import { RaceCamera } from './raceCamera';
 import type { LastResult } from '../core/state';
 import { CarId, Family, RACE, RIVALS, carById, eventById, finishStripe, trackLength } from '../data/tables';
 import { CarStyle, carLengthM, drawCar, fitCanvas } from '../render/car';
@@ -155,9 +156,11 @@ export class RaceScreen {
   private frameTimes: number[] = [];
   private dpr = 1;
   private reduced: boolean;
-  private zoom = 0;
-  private zoomTarget = 0;
-  private lookT = 0;
+  /** 1.14 Smooth Racing: the race camera (critically damped; src/ui/raceCamera.ts), and each racer's position at the
+   *  previous sim step: frames draw between the last two steps, so the world scrolls evenly at any frame rate. */
+  private cam = new RaceCamera();
+  private prevX: number[] = [];
+  private alpha = 1;
   private ticker!: HTMLElement;
   private flash!: HTMLElement;
   private tickerTimer = 0;
@@ -166,7 +169,6 @@ export class RaceScreen {
   private kick = 0;
   private finishHold = 0; // real seconds shown after the player crosses the line
   private result: LastResult | null = null;
-  private prevV: number[] = [];
   private slowWindows = 0;
   private gainShown: object | null = null;
   private eventName: string;
@@ -200,7 +202,6 @@ export class RaceScreen {
   private momentSeq = 0;
   private defendTold = false;
   private frameNo = 0;
-  private finishLock = 0;
   private curtain: HTMLElement;
   /** Car sprites still to render ahead of the GO zoom (one per countdown frame, off the input path). */
   private warmQueue: (() => void)[] | null = null;
@@ -541,6 +542,7 @@ export class RaceScreen {
       } else if (!this.finished) {
         this.acc += dt;
         while (this.acc >= RACE.dt && !this.finished) {
+          this.prevX = this.sim.racers.map((r) => r.x);
           this.sim.step(RACE.dt);
           this.test?.probe.observe(this.sim);
           this.acc -= RACE.dt;
@@ -552,7 +554,7 @@ export class RaceScreen {
       } else if (this.finishHold > 0) {
         // rivals keep driving across the line while the result settles
         this.acc += dt;
-        while (this.acc >= RACE.dt) { this.sim.step(RACE.dt); this.acc -= RACE.dt; }
+        while (this.acc >= RACE.dt) { this.prevX = this.sim.racers.map((r) => r.x); this.sim.step(RACE.dt); this.acc -= RACE.dt; }
         this.finishHold -= dt;
         if (this.finishHold <= 0) {
           if (this.test) { const t = this.test, o = this.outcome; this.test = null; t.onDone(o, this.sim); this.close(); }
@@ -565,10 +567,14 @@ export class RaceScreen {
       if (this.passTag) { this.passTag.t -= dt; if (this.passTag.t <= 0) this.passTag = null; }
       // render the GO zoom's car sprites now, one per frame, so the launch never waits for them
       if (this.countdown > 0 && this.warmQueue?.length) this.warmQueue.shift()!();
+    }
+    // draw between the last two sim steps (a frame that ran two steps and one that ran none no longer judder); the
+    // effects advance on the same positions, so smoke and flames stay on the car
+    if (!this.paused) this.alpha = this.countdown > 0 ? 1 : Math.max(0, Math.min(1, this.acc / RACE.dt));
+    this.drawInterpolated(this.paused ? null : () => {
       this.stepParticles(dt);
       this.fx.update(dt, this.sim, Math.max(0, this.countdown), this.quality, (r) => carLengthM(artOf(r)), (r) => this.laneOf(r));
-    }
-    this.draw();
+    });
     this.shiftHud(t);
     this.frCoach?.frame(this.countdown, this.finished); // [onboard] first-run race coaching hook
     if (t - this.lastHud > 100) { this.lastHud = t; this.updateHud(); }
@@ -805,7 +811,7 @@ export class RaceScreen {
   /** After a resolution change in the countdown: warm the sprites the GO zoom needs at the new size. */
   private rewarm() {
     if (!this.warmPpm) return; // not queued yet: the regular warm-up runs at the new size
-    this.zoom = 0; this.zoomTarget = 0;
+    this.cam.reset();
     this.needWarm = true; // the next frame queues the warm-up again
   }
 
@@ -838,6 +844,17 @@ export class RaceScreen {
     return { lane, depth: 0.86 + lane * 0.06 };
   }
 
+  /** Advance the effects and draw with every racer at its position between the last two sim steps (restored right
+   *  after: the sim itself never sees it). */
+  private drawInterpolated(effects: (() => void) | null) {
+    const rs = this.sim.racers;
+    const a = this.alpha;
+    if (a >= 1 || this.prevX.length !== rs.length) { effects?.(); this.draw(); return; }
+    const real = rs.map((r) => r.x);
+    rs.forEach((r, k) => { r.x = this.prevX[k] + (real[k] - this.prevX[k]) * a; });
+    try { effects?.(); this.draw(); } finally { rs.forEach((r, k) => { r.x = real[k]; }); }
+  }
+
   private draw() {
     const ctx = this.ctx;
     const W = this.canvas.width;
@@ -845,51 +862,25 @@ export class RaceScreen {
     const sim = this.sim;
     const theme = this.look;
     const player = sim.player;
-    // Camera frames the pack: zoom out when rivals spread, keep the player between 22% and 70% of the width.
-    // Camera: frame the player with the nearest rival (or the whole pack if it fits); before a nitro window,
-    // shift to show more road ahead; a short shake at the launch and a kick when a boost fires.
-    const ppm0 = Math.min(W * 0.42, H * 0.27) / 4.3; // closer camera: the cars read at phone size (art review)
-    const rivals = sim.racers.filter((r) => !r.isPlayer);
-    const nearest = rivals.reduce((b, r) => (Math.abs(r.x - player.x) < Math.abs(b.x - player.x) ? r : b), rivals[0] ?? player);
-    const xs = sim.racers.map((r) => r.x);
-    const packSpan = Math.max(...xs) - Math.min(...xs);
-    const span = packSpan * ppm0 * 0.45 < W * 0.8 ? packSpan : Math.abs(nearest.x - player.x);
-    // drama: the camera closes in on the launch, on a pass involving the player, and on the run to the line
-    const drama = !this.reduced && this.quality > 0;
-    const launchDrama = drama && (this.countdown > 0 || sim.t < 0.9);
-    const foe = this.dramaT > 0 && this.dramaFoe ? sim.racers.find((r) => r.id === this.dramaFoe) ?? null : null;
-    const passDrama = drama && !launchDrama && !!foe && Math.abs(foe.x - player.x) < 14;
-    const finishDrama = drama && !launchDrama && (player.finishTime !== null ? this.finishHold > 0 : sim.length - player.x < 45);
-    const dramaMul = launchDrama ? 1.22 : passDrama || finishDrama ? 1.12 : 1;
-    const target = Math.max(ppm0 * 0.5, Math.min(ppm0, (W * 0.78) / (span + 9))) * dramaMul;
-    // Zoom only retargets on a clear change and eases slowly: car sprites are cached per size step, so a zoom
-    // that wanders re-renders every car mid-race.
-    if (!this.zoomTarget || Math.abs(target / this.zoomTarget - 1) > 0.1) this.zoomTarget = target;
-    this.zoom = this.zoom ? this.zoom + (this.zoomTarget - this.zoom) * 0.03 : target;
-    const ppm = this.zoom;
-    const focus = launchDrama ? [player.x] : passDrama && foe ? [player.x, foe.x]
-      : packSpan * ppm < W * 0.8 ? xs : [player.x, nearest.x];
-    const mid = (Math.max(...focus) + Math.min(...focus)) / 2;
-    const ahead = sim.windowState().next;
-    const lookGoal = ahead && player.v > 1 && (ahead.start - player.x) / player.v < 2.5 ? 0.12 : 0;
-    this.lookT += (lookGoal - this.lookT) * 0.05;
-    // a boost kick lets the camera lag so the car surges forward on screen
-    // camera pull at speed: the faster the car, the more road it shows ahead (a felt sense of speed, no re-zoom)
-    const pace = Math.min(1, player.v / (drivetrainFor(player.car).gaugeMph / 2.23694 * 0.8));
-    const lookAhead = this.lookT - 0.05 * this.fx.nitro.surge /* [nitro] camera surge follows the boost envelope */ + (this.reduced ? 0 : 0.08 * pace * pace);
-    let camX = mid - (W * (0.48 - lookAhead)) / ppm;
-    camX = Math.min(camX, player.x - (W * 0.18) / ppm);
-    camX = Math.max(camX, player.x - (W * (0.62 - lookAhead)) / ppm);
-    // keep the whole player car on screen: player.x is its nose, and on a narrow phone at close zoom the car
-    // is ~45% of the width, so "nose at 18%" alone leaves its tail off the left edge. This wins over look-ahead.
+    // Camera (1.14: src/ui/raceCamera.ts): it frames the pack, closes in on the launch, a pass and the line, shows
+    // more road before a boost zone and surges with the nitro, all through critically damped springs.
     const pLane = LANE_OF[sim.racers.indexOf(player)] ?? 3;
-    camX = Math.min(camX, player.x - (carLengthM(player.car) + this.fx.nitro.room /* [nitro] room for the exhaust */) * (0.86 + pLane * 0.06) - (W * 0.04) / ppm);
-    if (this.finished) camX = Math.min(camX, sim.length - (W * 0.55) / ppm); // hold on the finish line
-    // finish-line camera: once the line is on screen the camera stops with the gantry at 62% of the width and the car
-    // blasts through it (eased in over a few frames, so it never jumps)
-    const lockX = sim.length - (W * 0.62) / ppm;
-    if (drama && player.x > sim.length - (W * 0.55) / ppm) this.finishLock = Math.min(1, this.finishLock + this.lastFrameDt / 0.18);
-    if (this.finishLock > 0) camX = camX + (Math.min(camX, lockX) - camX) * this.finishLock;
+    const drama = !this.reduced && this.quality > 0;
+    const foe = this.dramaT > 0 && this.dramaFoe ? sim.racers.find((r) => r.id === this.dramaFoe) ?? null : null;
+    const zone = sim.windowState().next;
+    const view = this.cam.update({
+      W, H, dt: this.lastFrameDt, racers: sim.racers, playerLen: carLengthM(player.car), playerDepth: 0.86 + pLane * 0.06,
+      room: this.fx.nitro.room /* [nitro] room for the exhaust */, length: sim.length, countdown: this.countdown, simT: sim.t,
+      finished: this.finished, holding: this.finishHold > 0, drama, reduced: this.reduced, foe,
+      zoneEta: zone && player.v > 1 ? (zone.start - player.x) / player.v : Infinity,
+      surge: this.fx.nitro.surge /* [nitro] camera surge follows the boost envelope */, vGauge: drivetrainFor(player.car).gaugeMph / 2.23694,
+    });
+    const { camX, ppm, dramaMul } = view;
+    if (import.meta.env.DEV) {
+      // dev-only camera trace (Playwright reads window.__camTrace when it exists)
+      const tr = (window as unknown as { __camTrace?: unknown[] }).__camTrace;
+      if (tr) tr.push({ st: +sim.t.toFixed(4), dt: +this.lastFrameDt.toFixed(4), x: +player.x.toFixed(3), v: +player.v.toFixed(3), a: +(player.acc ?? 0).toFixed(2), gear: player.gear, braking: player.braking, camX: +camX.toFixed(3), ppm: +ppm.toFixed(3), sx: +(((player.x - camX) * ppm) / this.dpr).toFixed(2), dpr: this.dpr });
+    }
     const shakeY = this.shake > 0 ? Math.sin(sim.t * 90) * 3 * this.dpr * (this.shake / 0.35) : 0;
     ctx.setTransform(1, 0, 0, 1, 0, shakeY);
     // Lanes sit just above the nitro button area and grow with tall screens.
@@ -1024,9 +1015,8 @@ export class RaceScreen {
       // smoke, gravel and pops of this lane sit behind its car; light trails stream from the tail
       this.fx.drawParticles(ctx, camX, ppm, laneGeo, lane);
       this.fx.drawTrail(ctx, r, sx, gy, len, this.dpr, this.countdown <= 0 && r.x < (sim.track.segments[0]?.length ?? 0));
-      const idx = sim.racers.indexOf(r);
-      const braking = this.prevV[idx] !== undefined && r.v < this.prevV[idx] - 0.03 && r.finishTime === null;
-      this.prevV[idx] = r.v;
+      // (from the sim's own deceleration: a frame that ran no sim step no longer blinks the lights off)
+      const braking = (r.acc ?? 0) < -1 && r.finishTime === null;
       drawCar(ctx, b.art, sx, gy, len, {
         paint: b.paint, trim: b.trim, style: b.style, wheelAngle: r.x / 0.31,
         blur: this.reduced ? 0 : Math.max(0, Math.min(1, (r.v - 7) / 10)), brake: braking,

@@ -67,7 +67,7 @@ export const TIER_STAT = [0, 10, 24, 42, 64, 90, 120, 155, 195, 240, 290];
 /**
  * Parts Progression: a part above a car's cap keeps its primary stat at the cap tier (the next car keeps its payoff),
  * plus an **Overbuilt** bonus per tier above the cap (at most `maxSteps`) on a different axis than its primary stat.
- * Off in stock-class (part-capped) races, like Tune-ups. Read by core/overbuilt.ts and core/race.ts.
+ * Off in stock-class (part-capped) races (they cap parts; Tune-ups still count there). Read by core/overbuilt.ts and core/race.ts.
  *   Engine  +engineLow engine pull per step low in each gear (below the power band; no top speed)
  *   Tires   +tiresLaunch launch traction per step (off the line only; no bend speed)
  *   Turbo   −turboBog of a poor shift's bog per step (it spools back faster; a clean shift gains nothing)
@@ -920,17 +920,17 @@ export const EVENTS: RaceEvent[] = [
   },
   // ---- Time attack: beat the clock on courses you know (no rivals, medals pay once)
   {
-    id: 'ta-strip', name: 'Strip Time Attack', district: 'trials', track: 'scrapyard', rivals: [], timeAttack: { bronze: 16.7, silver: 15.9, gold: 15.5 },
+    id: 'ta-strip', name: 'Strip Time Attack', district: 'trials', track: 'scrapyard', rivals: [], timeAttack: { bronze: 16.7, silver: 15.9, gold: 15.6 },
     payout: { cash: [40, 40, 40, 40], rep: [6, 6, 6, 6], crates: [0, 0, 0, 0] }, firstClear: { cash: 0, crates: 0 },
     requires: { beatBoss: 'ray' }, blurb: 'Solo run on Scrapyard Strip. Launch hard and hit both windows.',
   },
   {
-    id: 'ta-maple', name: 'Highway Time Attack', district: 'trials', track: 'maple', rivals: [], timeAttack: { bronze: 19.2, silver: 18.4, gold: 17.9 },
+    id: 'ta-maple', name: 'Highway Time Attack', district: 'trials', track: 'maple', rivals: [], timeAttack: { bronze: 19.3, silver: 18.4, gold: 18.0 },
     payout: { cash: [50, 50, 50, 50], rep: [8, 8, 8, 8], crates: [0, 0, 0, 0] }, firstClear: { cash: 0, crates: 0 },
     requires: { car: 'hothatch' }, blurb: 'Solo run on Maple Highway. Top speed and two clean boosts.',
   },
   {
-    id: 'ta-cliffs', name: 'Esses Time Attack', district: 'trials', track: 'cliffs', rivals: [], timeAttack: { bronze: 20.8, silver: 20.3, gold: 20.0 },
+    id: 'ta-cliffs', name: 'Esses Time Attack', district: 'trials', track: 'cliffs', rivals: [], timeAttack: { bronze: 20.7, silver: 20.4, gold: 20.1 },
     payout: { cash: [60, 60, 60, 60], rep: [10, 10, 10, 10], crates: [0, 0, 0, 0] }, firstClear: { cash: 0, crates: 0 },
     requires: { afterWin: 'harbor-launch' }, blurb: 'Solo run through Cliffside Esses. Every bend exit counts.',
   },
@@ -938,7 +938,7 @@ export const EVENTS: RaceEvent[] = [
   {
     id: 'neon-mile', name: 'Neon Mile', district: 'downtown', track: 'downtown', rivals: ['jules', 'kai', 'rhea'],
     payout: { cash: [420, 300, 220, 160], rep: [60, 42, 30, 22], crates: [3, 2, 1, 1] }, firstClear: { cash: 500, crates: 3 },
-    requires: { car: 'tourer' }, goals: { par: 23.2 },
+    requires: { car: 'tourer' }, goals: { par: 23.4 },
     blurb: 'A night street circuit under shop signs. Four corners; the Altamar is wide for them.',
   },
   {
@@ -950,7 +950,7 @@ export const EVENTS: RaceEvent[] = [
   {
     id: 'stock-cup', name: 'Stock Cup', district: 'downtown', track: 'downtown', rivals: ['stock1', 'stock2', 'stock3'],
     payout: { cash: [380, 270, 200, 150], rep: [40, 28, 20, 15], crates: [2, 1, 1, 0] }, firstClear: { cash: 450, crates: 2 },
-    requires: { afterWin: 'neon-mile' }, partCap: 4, trophy: 'Stock Cup', goals: { par: 23.5 },
+    requires: { afterWin: 'neon-mile' }, partCap: 4, trophy: 'Stock Cup', goals: { par: 23.7 },
     blurb: 'Every part runs as T4 at most, on any car. The base car decides it: light and grippy wins the corners.',
   },
   {
@@ -985,14 +985,14 @@ export const EVENTS: RaceEvent[] = [
   {
     id: 'midnight-run', name: 'Midnight Run', district: 'downtown', track: 'bridge', rivals: ['nova2', 'rhea', 'mina'],
     payout: { cash: [700, 500, 360, 260], rep: [80, 56, 40, 30], crates: [4, 3, 2, 1] }, firstClear: { cash: 1000, crates: 4 },
-    requires: { car: 'super' }, goals: { par: 12.1 },
+    requires: { car: 'super' }, goals: { par: 12.2 },
     blurb: 'Bridge drag at 2 a.m. against the fastest cars in the city. Where a Surge-boosted Lumen belongs.',
   },
   // ---------------- Desert Proving Ground (after the Lumen RS): the Corvo Rally and the Canyon Rally ----------------
   {
     id: 'canyon-qualifier', name: 'Canyon Qualifier', district: 'desert', track: 'dunes', rivals: ['odin', 'yara', 'tomas'],
     payout: { cash: [600, 430, 320, 240], rep: [70, 50, 36, 26], crates: [3, 2, 1, 1] }, firstClear: { cash: 800, crates: 4 },
-    requires: { car: 'super' }, goals: { par: 22.1 },
+    requires: { car: 'super' }, goals: { par: 22.0 },
     blurb: 'Gravel, two loose bends, and rally cars that launch like catapults. Win it to earn a Corvo Rally.',
   },
   {
@@ -1027,7 +1027,7 @@ export const EVENTS: RaceEvent[] = [
     requires: { car: 'rally' }, blurb: 'Ironhorse 455s only, flat out across the salt. A T5 V8 with every boost still has a chance.',
   },
   {
-    id: 'ta-canyon', name: 'Canyon Time Attack', district: 'trials', track: 'canyon', rivals: [], timeAttack: { bronze: 26.8, silver: 26.1, gold: 25.9 },
+    id: 'ta-canyon', name: 'Canyon Time Attack', district: 'trials', track: 'canyon', rivals: [], timeAttack: { bronze: 26.9, silver: 26.3, gold: 26.0 },
     payout: { cash: [120, 120, 120, 120], rep: [14, 14, 14, 14], crates: [0, 0, 0, 0] }, firstClear: { cash: 0, crates: 0 },
     requires: { car: 'rally' }, blurb: 'Solo run through Red Canyon. Four hairpins, four clean exits.',
   },
@@ -1035,13 +1035,13 @@ export const EVENTS: RaceEvent[] = [
   {
     id: 'glacier-pass', name: 'Glacier Pass', district: 'summit', track: 'pass', rivals: ['mirelle', 'kenji', 'nova3'],
     payout: { cash: [900, 640, 480, 360], rep: [96, 68, 48, 36], crates: [4, 2, 1, 1] }, firstClear: { cash: 1200, crates: 4 },
-    requires: { car: 'gt' }, goals: { par: 23.1 },
+    requires: { car: 'gt' }, goals: { par: 23.2 },
     blurb: 'Three fast sweepers above the snow line. Aero grip is worth more than horsepower here.',
   },
   {
     id: 'summit-1000', name: 'Summit 1000', district: 'summit', track: 'summit', rivals: ['bex', 'kenji', 'mirelle'],
     payout: { cash: [1000, 720, 540, 400], rep: [104, 72, 52, 40], crates: [4, 3, 2, 1] }, firstClear: { cash: 1500, crates: 5 },
-    requires: { afterWin: 'glacier-pass' }, goals: { par: 34.5 },
+    requires: { afterWin: 'glacier-pass' }, goals: { par: 34.7 },
     blurb: 'The endurance classic: the full Summit Circuit against the GT teams. Win it and the Halcyon X is yours to build.',
   },
   {
@@ -1050,14 +1050,14 @@ export const EVENTS: RaceEvent[] = [
     requires: { car: 'gt' }, blurb: 'Altamar GTs only, over Glacier Pass. The coastal tourer was made for roads like this.',
   },
   {
-    id: 'ta-summit', name: 'Summit Time Attack', district: 'trials', track: 'summit', rivals: [], timeAttack: { bronze: 32.6, silver: 31.6, gold: 31.2 },
+    id: 'ta-summit', name: 'Summit Time Attack', district: 'trials', track: 'summit', rivals: [], timeAttack: { bronze: 32.7, silver: 31.7, gold: 31.4 },
     payout: { cash: [150, 150, 150, 150], rep: [16, 16, 16, 16], crates: [0, 0, 0, 0] }, firstClear: { cash: 0, crates: 0 },
     requires: { car: 'gt' }, blurb: 'One lap of the Summit Circuit, alone. The record board every car can chase.',
   },
   {
     id: 'summit-gala', name: 'Summit Gala', district: 'summit', track: 'summit', rivals: ['sable', 'nova3', 'iver'],
     payout: { cash: [1500, 1000, 750, 550], rep: [150, 100, 70, 50], crates: [5, 3, 2, 1] }, firstClear: { cash: 0, crates: 0 },
-    requires: { car: 'proto' }, goals: { par: 32.4 },
+    requires: { car: 'proto' }, goals: { par: 32.6 },
     boss: { rival: 'iver', reward: { cash: 6000, crates: 8, blueprint: 'Summit Ice', badge: 'Summit Champion' } },
     blurb: 'The grand finale. Every champion you have beaten, and Anders Kvale in the other Halcyon. Clean shifts or nothing. Win it for an invitation to the Riviera — and a Vireo 9R.',
   },
@@ -1133,7 +1133,7 @@ export const RIVAL_PACE: Record<string, number> = {
   'cliff-esses': 0.976,
   'coast-crown': 0.949,
   'neon-mile': 0.942,
-  'stock-cup': 0.995,
+  'stock-cup': 0.985, // 1.14: Tune-ups now count in stock-class races; a fully tuned Altamar driven clean with Perfect boosts wins, an untuned one (or a tuned one driven poorly) still doesn't
   'skyline-run': 0.950,
   'main-event:1': 1.100, // 1.10: was 1.200 — a weak driver (missed shifts, no nitro) lost the top-3 street heat 15 times in a row
   'main-event:2': 0.928, // 1.10: was 0.980 (with the 1.10 star routes a weak driver reaches the Main Event earlier, on a lighter build)
@@ -1150,7 +1150,7 @@ export const RIVAL_PACE: Record<string, number> = {
   'summit-gala': 1.031,
   corniche: 1.065,
   'riviera-night': 0.989,
-  'port-sprint': 0.919,
+  'port-sprint': 0.903, // 1.14: re-probed after the smooth braking and shift physics
   'grand-riviera': 0.932,
   'launch-final': 1.03,
 };

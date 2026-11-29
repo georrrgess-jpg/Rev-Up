@@ -6,10 +6,10 @@ import { carStyle } from '../core/style';
 import { rivalCarModel } from '../data/rivalCars';
 import type { GameState } from '../core/state';
 import type { GameEvent } from '../core/events';
-import { computeLoadout } from '../core/loadout';
+import { computeLoadout, stockRuleLine, stockRuleTag } from '../core/loadout';
 import * as P from '../core/progression';
 import { mph } from '../core/units';
-import { DISTRICTS, EVENTS, FAMILIES, RIVALS, RaceEvent, TRACKS, carById, eventById, finishStripe, CREW_NITRO, nitroCapFor } from '../data/tables';
+import { DISTRICTS, EVENTS, FAMILIES, RIVALS, RaceEvent, TRACKS, TUNE_STAGES, carById, eventById, finishStripe, CREW_NITRO, nitroCapFor } from '../data/tables';
 import { drawCar, fitCanvas } from '../render/car';
 import type { App, View } from './app';
 import { difficulty, fitStatus } from './benefit';
@@ -23,6 +23,13 @@ import { jobsUnlocked, readJobs } from '../core/jobs';
 import type { CarId } from '../data/tables';
 import { competitionSummary, hintFor } from './contracts';
 import { icon } from './icons';
+
+/** 1.14: a stock-class race's part cap (a knockout heat takes its parent's), and what the car's Tune-ups do there. */
+const shownCap = (e: RaceEvent) => e.partCap ?? (e.heatOf ? eventById(e.heatOf).partCap : undefined);
+const tuneNote = (s: GameState, car: CarId) => {
+  const st = s.tune?.[car] ?? 0;
+  return st >= TUNE_STAGES ? `the ${carById(car).model} is fully tuned (+${st * 2}%)` : `${st}/${TUNE_STAGES} Tune-up stages on the ${carById(car).model} (+${st * 2}%) — each stage adds 2% here`;
+};
 
 const fmtN = (n: number) => n.toLocaleString('en-US');
 
@@ -222,6 +229,7 @@ export class RaceView implements View {
       h('div', { class: 'feat-label' }, icon('rep'), 'Recommended for you'),
       h('div', { class: 'top' }, h('span', { class: 'name' }, rec.name), stateBadge(rec), rec.boss && !s.bosses.includes(rec.boss.rival) ? h('span', { class: 'tag boss' }, 'Rival') : null, h('span', { class: `diff ${d.cls}` }, d.label)),
       h('p', { class: 'reason' }, reasonFor(rec)),
+      shownCap(shown) ? h('p', { class: 'feat-stock', role: 'note' }, h('b', {}, stockRuleLine(shownCap(shown)!)), ` · ${tuneNote(s, P.eventUnlocked(s, rec).switchCar ?? s.activeCar)}`) : null,
       h('div', { class: 'feat-reward' }, icon('trophy'), h('small', {}, shown.timeAttack ? 'Pays' : pz.firstClear ? 'First win pays' : 'Win pays'), h('b', { class: 'num' }, reward)),
       rec.goals ? goalList(s, rec) : null,
       rec.knockout ? heatList(s, rec) : null,
@@ -308,7 +316,7 @@ export class RaceView implements View {
           e.carOnly ? h('span', { class: 'tag' }, 'Class meet') : null,
           e.timeAttack ? h('span', { class: 'tag' }, 'Solo') : null,
           e.speedTrap ? h('span', { class: 'tag' }, 'Speed trap') : null,
-          e.partCap ? h('span', { class: 'tag' }, `Stock · T${e.partCap}`) : null,
+          e.partCap ? h('span', { class: 'tag stock', title: stockRuleLine(e.partCap) }, stockRuleTag(e.partCap)) : null,
           e.knockout ? h('span', { class: 'tag boss' }, 'Knockout') : null,
           e.goals ? starTag(s.stars?.[e.id] ?? 0) : null,
           e.trophy && s.badges.includes(e.trophy) ? h('span', { class: 'tag done' }, icon('trophy'), e.trophy) : null,

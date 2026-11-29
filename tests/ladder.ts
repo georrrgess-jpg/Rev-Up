@@ -16,7 +16,7 @@ export function buildStats(b: Build, partCap?: number) {
   const c = carById(b.car);
   const cap = Math.min(c.cap, partCap ?? 99);
   const add = (t: number) => TIER_STAT[Math.min(t, cap)];
-  const k = 1 + (partCap ? 0 : b.tune ?? 0) * TUNE_STEP;
+  const k = 1 + (b.tune ?? 0) * TUNE_STEP; // (1.14: Tune-ups count in stock-class races too)
   return { top: (c.base.top + add(b.tiers[0]) * STAT_SCALE.top) * k, grip: (c.base.grip + add(b.tiers[1]) * STAT_SCALE.grip) * k, accel: (c.base.accel + add(b.tiers[2]) * STAT_SCALE.accel) * k };
 }
 

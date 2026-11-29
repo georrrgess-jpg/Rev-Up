@@ -32,7 +32,7 @@ export interface RivalRun {
   event: string;
   /** Cars allowed, oldest first. */
   cars: CarId[];
-  /** Every part runs at most this tier (and Tune-ups are off), as in the Stock Cup. */
+  /** Every part runs at most this tier, as in the Stock Cup, and (a Rival Run rule) Tune-ups are off. */
   partCap?: number;
   /** Nitro charges for the run (banked nitro is never spent on a Rival Run). */
   nitro: number;

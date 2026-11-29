@@ -78,7 +78,7 @@ export function startRivalRun(s: GameState, runId: string, car: CarId, now: numb
   s.raceSeed = (Math.imul(s.raceSeed, 1664525) + 1013904223) >>> 0;
   s.pendingRace = { id: s.raceSeed, eventId: run.event, car, seed: s.raceSeed, startedAt: now };
   const cls = carById(car);
-  const lo = computeLoadout(s, car, undefined, run.partCap);
+  const lo = computeLoadout(s, car, undefined, run.partCap, !!run.partCap); // (a capped Rival Run's rules: no Tune-ups)
   return {
     ok: true,
     setup: {

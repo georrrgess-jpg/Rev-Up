@@ -145,12 +145,12 @@ describe('Rival Runs', () => {
     expect(setup).toBeTruthy();
     expect(g.state.activeCar).toBe('tourer'); // a Rival Run never changes your active car
     expect(setup.player.car).toBe('muscle');
-    expect(setup.player.stats).toEqual(computeLoadout(g.state, 'muscle', undefined, 3).stats);
+    expect(setup.player.stats).toEqual(computeLoadout(g.state, 'muscle', undefined, 3, true).stats); // (1.14: the run's own rule keeps Tune-ups off; a stock-class event now counts them)
     expect(setup.player.stats.top).toBeLessThan(computeLoadout(g.state, 'muscle').stats.top);
     expect(setup.nitroCharges).toBe(3);
     const sim = new RaceSim(setup);
     expect(sim.charges).toBe(3);
-    expect(sim.player.stats.grip).toBeCloseTo(computeLoadout(g.state, 'muscle', undefined, 3).stats.grip, 9);
+    expect(sim.player.stats.grip).toBeCloseTo(computeLoadout(g.state, 'muscle', undefined, 3, true).stats.grip, 9);
     g.abandonRace();
     const sol = g.startRivalRun('rr-sol-shift', 'hothatch', T0 + 6)!;
     expect(sol.nitroCharges).toBe(0);

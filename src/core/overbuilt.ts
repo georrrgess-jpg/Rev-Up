@@ -7,7 +7,7 @@
 //   Tires   more launch traction (off the line only)
 //   Turbo   a poor shift bogs less (it spools back faster); a clean shift gains nothing from it
 // None of it touches a clean shift's pull at the top of the band, so clean shifting still decides races. Off in
-// stock-class races (a race's part cap), like Tune-ups. A rival never has it.
+// stock-class races (a race's part cap: it limits parts; Tune-ups still count). A rival never has it.
 import { CarId, ENABLED_CARS, FAMILIES, Family, OVERBUILT, carById } from '../data/tables';
 import type { GameState, Part } from './state';
 

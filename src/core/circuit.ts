@@ -4,7 +4,7 @@
 // changes state is meant to run inside Game.transact.
 import { rivalCarModel } from '../data/rivalCars';
 import {
-  BLUEPRINT_FINISHES, CarId, EVENTS, FAMILIES, Family, RIVALS, RaceEvent, TRACKS, carById, eventById, roundCash,
+  BLUEPRINT_FINISHES, CarId, EVENTS, FAMILIES, Family, RIVALS, RaceEvent, TRACKS, TUNE_STAGES, carById, eventById, roundCash,
 } from '../data/tables';
 import { drivetrainFor } from '../data/drivetrain';
 import {
@@ -366,7 +366,7 @@ export function explainFinish(o: RaceOutcome, s?: GameState): FinishExplanation 
     return {
       headline: `${me.finishTime.toFixed(2)} s`, reasons: skillReasons.map((r) => r[1]),
       suggestion: best ? (best[1].startsWith('Shift') ? { text: `Clean shifts are worth ${sec(shift)} on this course: tap SHIFT the moment the light turns green.`, action: { kind: 'shift' } } : { text: `Perfect boosts are worth ${sec(boost)} here: fire nitro inside each boost zone.`, action: { kind: 'boost' } })
-        : { text: 'A clean run: only a stronger build goes faster now.', action: car ? buildAction(s, car, 'engine', partCap) : undefined },
+        : cleanRunTip(s, car, partCap),
       foe: null, margin: null, close: false,
     };
   }
@@ -467,21 +467,39 @@ export function explainFinish(o: RaceOutcome, s?: GameState): FinishExplanation 
       const part = `${up?.text ?? `better ${FAMILIES[fam].name}`}${up ? ` (${up.gain})` : ''}`;
       suggestion = { text: bend ? `${bend}: fit the ${part}.` : `Fit the ${part} — ${where}.`, action: act };
     } else if (act?.kind === 'upgrade') suggestion = { text: bend ? `${bend}: a T${act.tier} ${FAMILIES[fam].name} is the most this car runs here — merge or order one.` : `A T${act.tier} ${FAMILIES[fam].name} is the most this car runs here — merge or order one: ${where}.`, action: act };
-    else if (act?.kind === 'tune') suggestion = { text: `${bend ? `${bend}. ` : ''}Your ${FAMILIES[fam].name} is maxed; a Tune-up stage adds a little everywhere${bend ? '' : ` — ${where}`}.`, action: act };
-    else suggestion = { text: `${bend ?? where}; your build is maxed for this course, so a car that suits it (or Perfect boosts on the exits) is the way through.` };
+    else if (act?.kind === 'tune') suggestion = { text: partCap
+      ? `${bend ? `${bend}. ` : ''}Your ${FAMILIES[fam].name} is at the T${partCap} stock cap, but Tune-ups count here: each stage is +2% speed, acceleration and grip${bend ? '' : ` — ${where}`}.`
+      : `${bend ? `${bend}. ` : ''}Your ${FAMILIES[fam].name} is maxed; a Tune-up stage adds a little everywhere${bend ? '' : ` — ${where}`}.`, action: act };
+    else suggestion = { text: partCap
+      ? `${bend ?? where}; your car is fully tuned with every part at the T${partCap} stock cap, so clean shifts and Perfect boosts are what's left — or a lighter, grippier car (the base car decides a stock race).`
+      : `${bend ?? where}; your build is maxed for this course, so a car that suits it (or Perfect boosts on the exits) is the way through.` };
   } else if (margin <= 0) suggestion = { text: close ? `Defend it next time: ${skillReasons.length ? 'clean shifts and Perfect boosts' : 'the same clean run'} keep ${fn} behind.` : 'A clean, quick run — try a harder event.' };
-  else suggestion = { text: `${fn} is simply quicker on this course right now; a stronger build or a car that suits it closes the gap.`, action: car ? buildAction(s, car, 'engine', partCap) : undefined };
+  else {
+    // (only a lever that can still help: a part or a Tune-up when one is left, else the driving or another car)
+    const act = car ? buildAction(s, car, 'engine', partCap) : undefined;
+    suggestion = act
+      ? { text: `${fn} is simply quicker on this course right now; ${act.kind === 'tune' ? `a Tune-up stage${partCap ? ' (they count in stock races)' : ''}` : 'a stronger build'} or a car that suits it closes the gap.`, action: act }
+      : { text: `${fn} is simply quicker on this course right now${partCap ? `: your car is fully tuned with every part at the T${partCap} stock cap, so` : '; your build is maxed, so'} clean shifts, Perfect boosts or a car that suits it close the gap.` };
+  }
   return { headline, reasons, suggestion, foe: foe.name, margin, close };
 }
 
-/** The build step for a family: fit a better owned part, else reach the car's cap, else a Tune-up stage. */
+/** A clean solo run: the next build step if there is one, else say the build is done (never a lever that can't help). */
+function cleanRunTip(s: GameState | undefined, car: CarId | undefined, partCap?: number): FinishExplanation['suggestion'] {
+  const act = car ? buildAction(s, car, 'engine', partCap) : undefined;
+  if (!act) return { text: `A clean run on a ${partCap ? `fully tuned car at the T${partCap} stock cap` : 'maxed build'}: this is the pace of this car here.` };
+  return { text: act.kind === 'tune' ? `A clean run: a Tune-up stage is the next step${partCap ? ' (Tune-ups count in stock races)' : ''}.` : 'A clean run: only a stronger build goes faster now.', action: act };
+}
+
+/** The build step for a family: fit a better owned part, else reach the car's (or the stock race's) cap, else a Tune-up
+ *  stage (1.14: they count in stock-class races too). Undefined when the build is done: nothing left to suggest. */
 function buildAction(s: GameState | undefined, car: CarId, family: Family, partCap?: number): FinishAction | undefined {
   if (!s) return { kind: 'upgrade', family, tier: Math.min(carById(car).cap, partCap ?? 99), car };
   if (bestOwnedUpgrade(s, car, family, partCap)) return { kind: 'fit', family, car };
   const cap = Math.min(carById(car).cap, partCap ?? 99);
   const have = fitted(s, car)[family];
   if (!have || have.t < cap) return { kind: 'upgrade', family, tier: cap, car };
-  if (!partCap && (s.tune?.[car] ?? 0) < 3) return { kind: 'tune', car };
+  if ((s.tune?.[car] ?? 0) < TUNE_STAGES) return { kind: 'tune', car };
   return undefined;
 }
 

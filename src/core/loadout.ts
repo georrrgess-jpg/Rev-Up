@@ -30,31 +30,34 @@ export const fitScore = (p: Part, cap: number) => contributionOn(p, cap) + 0.3 *
  * The car's build: exactly the parts fitted to its slots (core/install.ts); nothing is auto-equipped. Parts above
  * the car's cap fit but run at the cap tier, so earlier cars stay competitive after you craft higher tiers.
  * `blocked` lists families whose fitted part is running restricted to the cap (shown in the Garage).
- * `exclude` leaves one part id out; `partCap` is a stock-class race's tier limit.
+ * `exclude` leaves one part id out; `partCap` is a stock-class race's tier limit; `untuned` drops the Tune-up stages
+ * (a Rival Run whose rules say "no Tune-ups").
  */
-export function computeLoadout(s: GameState, car: CarId = s.activeCar, exclude?: number, partCap?: number): Loadout {
+export function computeLoadout(s: GameState, car: CarId = s.activeCar, exclude?: number, partCap?: number, untuned = false): Loadout {
   const equipped: Loadout['equipped'] = {};
   for (const [f, p] of Object.entries(s.installed?.[car] ?? {}) as [Family, Part][]) if (p && p.id !== exclude) equipped[f] = p;
-  return build(s, car, equipped, partCap);
+  return build(s, car, equipped, partCap, untuned);
 }
 
 /** The build with some slots replaced (`null` empties a slot): before/after previews in Fit Parts. */
-export function loadoutWith(s: GameState, car: CarId, over: Partial<Record<Family, Part | null>>, partCap?: number): Loadout {
+export function loadoutWith(s: GameState, car: CarId, over: Partial<Record<Family, Part | null>>, partCap?: number, untuned = false): Loadout {
   const equipped: Loadout['equipped'] = { ...(s.installed?.[car] ?? {}) };
   for (const [f, p] of Object.entries(over) as [Family, Part | null][]) {
     if (p) equipped[f] = p; else delete equipped[f];
   }
-  return build(s, car, equipped, partCap);
+  return build(s, car, equipped, partCap, untuned);
 }
 
-function build(s: GameState, car: CarId, equipped: Loadout['equipped'], partCap?: number): Loadout {
+function build(s: GameState, car: CarId, equipped: Loadout['equipped'], partCap?: number, untuned = false): Loadout {
   const cap = Math.min(carById(car).cap, partCap ?? Infinity);
   const blocked: Loadout['blocked'] = {};
   for (const f of ACTIVE_FAMILIES) if (equipped[f] && equipped[f]!.t > cap) blocked[f] = equipped[f];
-  // a Tune-up multiplies the car's stats; a stock-class race (partCap) runs untuned
+  // a Tune-up multiplies the car's stats — in a stock-class race too (1.14: the stock rule limits parts; a Tune-up is
+  // work on the car itself, so it counts everywhere)
   const st = statsFor(car, equipped, cap);
-  const k = 1 + (partCap ? 0 : (s.tune?.[car] ?? 0)) * TUNE_STEP;
-  // ---- Scrap & surplus: a car's Build Sheet (capped, at most +3% / +3% / +2%); not in stock-class races, like Tune-ups
+  const k = 1 + (untuned ? 0 : s.tune?.[car] ?? 0) * TUNE_STEP;
+  // ---- Scrap & surplus: a car's Build Sheet (capped, at most +3% / +3% / +2%); not in stock-class races (it is built
+  // from donated parts)
   const bm = partCap ? { top: 1, accel: 1, grip: 1 } : buildMul(s, car);
   // ---- Parts Progression: parts above the cap are Overbuilt on this car (not in stock-class races)
   const over = partCap ? undefined : overbuiltOf(equipped, cap);
@@ -62,6 +65,11 @@ function build(s: GameState, car: CarId, equipped: Loadout['equipped'], partCap?
   if (anyOverbuilt(over)) stats.over = over;
   return { car, equipped, blocked, stats };
 }
+
+/** 1.14: what a stock-class race limits, in one line (the Race menu, Pit Setup and the result all say the same). */
+export const stockRuleLine = (cap: number) => `Stock class: parts capped at T${cap} · Tune-ups count`;
+/** The short tag for an event row. */
+export const stockRuleTag = (cap: number) => `Stock T${cap}`;
 
 export function statsFor(car: CarId, equipped: Partial<Record<Family, Part>>, cap = carById(car).cap) {
   const cls = carById(car);

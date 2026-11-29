@@ -28,10 +28,13 @@ describe('race difficulty by input quality', () => {
     expect(fails).toEqual([]);
   }, 120_000);
 
-  it('the Stock Cup is decided by the base car: a stock Kestrel wins with any inputs, a stock Altamar cannot', () => {
+  it('the Stock Cup is led by the base car: a stock Kestrel wins with any inputs; an Altamar needs all three Tune-ups and a clean run', () => {
     const [altamar, kestrel] = LADDER_BUILDS['stock-cup'];
-    expect(probeEvent('stock-cup', altamar, 'clean', 'perfect', SEEDS).wins).toBe(0);
     expect(probeEvent('stock-cup', kestrel, 'missed', 'none', SEEDS).wins).toBeGreaterThanOrEqual(SEEDS - 1);
+    expect(probeEvent('stock-cup', altamar, 'clean', 'perfect', SEEDS).wins).toBe(0);
+    // 1.14: Tune-ups count in stock-class races — the lever for the car you have, but only with clean driving
+    expect(probeEvent('stock-cup', { ...altamar, tune: 3 }, 'clean', 'perfect', SEEDS).wins).toBeGreaterThanOrEqual(SEEDS - 1);
+    expect(probeEvent('stock-cup', { ...altamar, tune: 3 }, 'ordinary', 'late', SEEDS).wins).toBeLessThanOrEqual(1);
   });
 
   it('each new car is the one to beat on its own courses', () => {

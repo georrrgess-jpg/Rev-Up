@@ -83,7 +83,7 @@ export function openBuilds(app: App, car: CarId = app.game.state.activeCar, onDo
       body.replaceChildren(...([
         h('button', { class: 'btn sm close', onclick: close }, 'Close'),
         h('h2', {}, `Build Sheet · ${cls.model}`),
-        h('p', { class: 'd' }, `Donate spare parts to make this car faster for good. Build level ${PJ.buildLevel(s, cur)}/${PJ.BUILD_LEVEL_MAX}. Stock-class races ignore it, like Tune-ups.`),
+        h('p', { class: 'd' }, `Donate spare parts to make this car faster for good. Build level ${PJ.buildLevel(s, cur)}/${PJ.BUILD_LEVEL_MAX}. Stock-class races ignore it (Tune-ups still count there).`),
         s.owned.length > 1 ? chips : null,
         h('div', { class: 'tracks' }, ...tracks),
         h('p', { class: 'build-note', role: 'status' }, note),

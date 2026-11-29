@@ -9,12 +9,12 @@ import { KITS } from '../data/fabrication'; // Scrap & surplus
 import { armedLine, fabBench } from './fabrication'; // Scrap & surplus
 import type { GameEvent } from '../core/events';
 import * as I from '../core/install';
-import { computeLoadout, loadoutWith } from '../core/loadout';
+import { computeLoadout, loadoutWith, stockRuleLine } from '../core/loadout';
 import { DEMAND_FAMILY, DEMAND_LABEL, PitHint, PitSlot, changeWords, pitSlots, trackDemands } from '../core/pitSetup';
 import * as P from '../core/progression';
 import type { Part } from '../core/state';
 import { mph } from '../core/units';
-import { CarId, FAMILIES, Family, RaceEvent, TRACKS, carById, eventById } from '../data/tables';
+import { CarId, FAMILIES, Family, RaceEvent, TRACKS, TUNE_STAGES, carById, eventById } from '../data/tables';
 import type { App } from './app';
 import { h } from './dom';
 import { describeFitEvents } from './fit';
@@ -111,7 +111,8 @@ export function openPitSetup(app: App, eventId: string, o: PitOpts) {
       body.replaceChildren(
         h('button', { class: 'btn sm close', onclick: close }, 'Close'),
         h('h2', {}, `Pit Setup · ${ev.name}`),
-        h('p', { class: 'd pit-sub' }, `${cls.model}${switching ? ' (this race switches to it)' : ''} · ${track.course}${cap ? ` · parts run at T${cap}, no Tune-ups` : ''}`),
+        h('p', { class: 'd pit-sub' }, `${cls.model}${switching ? ' (this race switches to it)' : ''} · ${track.course}`),
+        cap ? h('p', { class: 'pit-stock', role: 'note' }, h('b', {}, stockRuleLine(cap)), h('small', {}, ` · your ${(s.tune?.[car] ?? 0)}/${TUNE_STAGES} Tune-up stages count (+${(s.tune?.[car] ?? 0) * 2}%); Build Sheets and Overbuilt bonuses are off`)) : '',
         h('div', { class: 'pit-demands', 'aria-label': 'What this track asks for' },
           ...demands.map((d) => h('div', { class: 'pd' },
             h('div', { class: 'pd-top' }, h('span', {}, DEMAND_LABEL[d.key]), h('small', {}, `${FAMILIES[DEMAND_FAMILY[d.key]].name}`)),

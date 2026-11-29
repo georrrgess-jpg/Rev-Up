@@ -72,6 +72,8 @@ export const CAM = {
   paceTau: 2.4,
   /** Look-ahead before a boost zone eases in and out over this time constant (s). */
   lookTau: 0.8,
+  /** The nitro surge's own smoothing (s). */
+  surgeSmooth: 0.12,
   /** The finish-line hold eases in over this long (s). */
   lockS: 0.18,
   /** The pack framing (how spread the field is, and where its middle sits relative to the player) is read through a
@@ -92,14 +94,20 @@ export class RaceCamera {
   private finishLock = 0;
   private spanS = NaN;
   private relS = NaN;
+  private ppm0 = 0;
+  private surge = 0;
+  private surgeVel = { v: 0 };
 
   /** Forget everything (a resize mid-countdown, a restart): the next frame frames the target exactly. */
-  reset() { this.zoom = 0; this.zoomTarget = 0; this.zoomVel.v = 0; this.u = NaN; this.uVel.v = 0; this.lookT = 0; this.vPace = NaN; this.finishLock = 0; this.spanS = NaN; this.relS = NaN; }
+  reset() { this.zoom = 0; this.zoomTarget = 0; this.zoomVel.v = 0; this.u = NaN; this.uVel.v = 0; this.lookT = 0; this.vPace = NaN; this.finishLock = 0; this.spanS = NaN; this.relS = NaN; this.ppm0 = 0; this.surge = 0; this.surgeVel.v = 0; }
 
   update(i: CamInput): CamView {
     const { W, H, dt } = i;
     const player = i.racers.find((r) => r.isPlayer)!;
     const ppm0 = Math.min(W * 0.42, H * 0.27) / 4.3; // closer camera: the cars read at phone size (art review)
+    // a canvas resize (the resolution steps down on a slow phone) rescales the zoom with it: no zoom move
+    if (this.ppm0 && ppm0 !== this.ppm0) { const k = ppm0 / this.ppm0; this.zoom *= k; this.zoomTarget *= k; this.zoomVel.v *= k; }
+    this.ppm0 = ppm0;
     const rivals = i.racers.filter((r) => !r.isPlayer);
     const nearest = rivals.reduce((b, r) => (Math.abs(r.x - player.x) < Math.abs(b.x - player.x) ? r : b), rivals[0] ?? player);
     const xs = i.racers.map((r) => r.x);
@@ -138,8 +146,10 @@ export class RaceCamera {
     uT = Math.max(uT, ((i.playerLen + i.room) * i.playerDepth * ppm) / W + 0.04);
     if (Number.isNaN(this.u)) { this.u = uT; this.uVel.v = 0; }
     else this.u = smoothDamp(this.u, uT, this.uVel, CAM.posSmooth, dt, CAM.posMaxSpeed);
-    // the nitro surge: the camera lags (already eased by its envelope) so the car surges forward on screen
-    const u = Math.max(uMin, this.u + 0.05 * i.surge);
+    // the nitro surge: the camera lags so the car surges forward on screen (the envelope's first-order ease is smoothed
+    // once more here, so the surge starts without a jolt)
+    this.surge = smoothDamp(this.surge, i.surge, this.surgeVel, CAM.surgeSmooth, dt);
+    const u = Math.max(uMin, this.u + 0.05 * this.surge);
     let camX = player.x - (u * W) / ppm;
     // finish-line camera: once the line is on screen the camera eases to a stop with the gantry at 62% of the width
     // and the car blasts through it

@@ -77,8 +77,10 @@ describe('steady shift target', () => {
       // no flicker: once a green goes, it does not come back for the same gear within a quarter second
       for (let i = 1; i < frames.length; i++) {
         if (frames[i - 1].cue !== 'green' || frames[i].cue === 'green') continue;
+        // (the gear the green was for: a tap ends a green in the frame that already shows the next gear, whose own window
+        // is a new attempt — 1.14's smooth torque cut lets the needle reach it a little sooner)
         for (let k = i + 1; k < frames.length && frames[k].t - frames[i].t < 0.25; k++)
-          if (frames[k].gear === frames[i].gear) expect(frames[k].cue, at(frames[k])).not.toBe('green');
+          if (frames[k].gear === frames[i - 1].gear) expect(frames[k].cue, at(frames[k])).not.toBe('green');
       }
       // and every tapped shift on that steady green landed clean
       const graded = sim.shiftLog.filter((s) => s.grade !== 'assist');
