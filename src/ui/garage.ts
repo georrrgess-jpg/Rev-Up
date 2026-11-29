@@ -24,6 +24,8 @@ import { openMechanic } from './mechanic';
 import { openTestDrive } from './testDrive'; // 1.10 Test & Compare
 import { GoalCard, findPair } from './goalCard';
 import { canStore, earliestCarFor, isOverCap, storePart } from './contracts';
+import { openShelf, storageCount } from './shelf'; // 1.16 Parts Storage
+import { storageFit } from '../core/shelf';
 import { icon, type IconName } from './icons';
 import { partOnCar } from '../core/overbuilt'; // Parts Progression: what an over-cap part does on this car
 
@@ -52,6 +54,7 @@ export class GarageView implements View {
   private hintEl: HTMLElement;
   private boardBar: HTMLElement;
   private sortBoardBtn: HTMLButtonElement;
+  private storageBtn: HTMLButtonElement;
   private cratesBtn: HTMLButtonElement;
   private printerBar: HTMLElement;
   private mergeAllBtn: HTMLButtonElement;
@@ -96,7 +99,11 @@ export class GarageView implements View {
     this.hintEl = h('div', { class: 'hint', role: 'status' });
     // 1.15.1 Auto sort, on the bar right under the board (beside the hint), so it is one thumb-reach from the parts
     this.sortBoardBtn = h('button', { class: 'btn sm sort-board', 'aria-label': 'Auto sort the parts board', title: 'Sort the board: grouped by part, best first', onclick: () => this.onSortBoard() }, icon('sort'), h('span', { class: 'sl' }, 'Sort'));
-    this.boardBar = h('div', { class: 'boardbar' }, this.hintEl, this.sortBoardBtn);
+    // 1.16 Parts Storage: an obvious, labeled button right under the board, beside Sort (opens the stored parts;
+    // with a part picked up, it offers that part first)
+    this.storageBtn = h('button', { class: 'btn sm storage-open', 'data-coach': 'storage', onclick: () => this.openStorage() },
+      icon('store'), h('span', { class: 'sl' }, h('span', { class: 'sl-long' }, 'Parts '), 'Storage'), h('span', { class: 'st-n num' }));
+    this.boardBar = h('div', { class: 'boardbar' }, this.hintEl, this.storageBtn, this.sortBoardBtn);
     this.printerBar = h('i');
     this.cratesBtn = h('button', { class: 'btn tool crates', onclick: () => this.onCrates() });
     this.mergeAllBtn = h('button', { class: 'btn tool', 'data-coach': 'merge-all', onclick: () => this.onMergeAll() });
@@ -502,6 +509,7 @@ export class GarageView implements View {
     this.mergeAllBtn.classList.toggle('off', !hasPair);
     this.mergeAllBtn.setAttribute('aria-label', unlocked ? `Merge All: ${hasPair ? 'pairs ready' : 'no pairs on the bench'}` : `Merge All unlocks after ${racesLeft} more finishes`);
     this.mergeAllBtn.title = unlocked ? '' : `Opens in ${racesLeft} race${racesLeft === 1 ? '' : 's'}`;
+    this.renderStorageBtn();
     const open = B.freeSlots(s);
     this.benchStatus.textContent = open ? `${open} free` : 'Full';
     this.benchStatus.parentElement?.classList.toggle('full', !open);
@@ -570,7 +578,7 @@ export class GarageView implements View {
       const refs: SlotRef[] = [...s.tray.map((_, i) => ({ zone: 'tray' as const, i })), ...s.board.map((_, i) => ({ zone: 'board' as const, i }))];
       const at = refs.find((r) => { const p = B.getPart(s, r); return !!p && isOverCap(s, p); });
       const op = at ? B.getPart(s, at) : null;
-      if (at && op) return { label: `Store T${op.t} ${FAMILIES[op.f].name}`, short: `Store T${op.t}`, icon: 'store', aria: `Board full: store the T${op.t} ${FAMILIES[op.f].name} on the Parts Shelf`, run: () => storePart(this.app.game, at) };
+      if (at && op && B.shelfFree(s) > 0) return { label: `Store T${op.t} ${FAMILIES[op.f].name}`, short: `Store T${op.t}`, icon: 'store', aria: `Board full: store the T${op.t} ${FAMILIES[op.f].name} in Parts Storage`, run: () => this.storeAt(at) };
     }
     const junk = this.lowestScrap();
     const jp = junk ? B.getPart(s, junk) : null;
@@ -816,7 +824,7 @@ export class GarageView implements View {
       const car = carById(s.activeCar);
       const later = earliestCarFor(p);
       this.app.toast(`T${p.t} ${FAMILIES[p.f].name}: above the ${car.model}'s T${car.cap} cap${later ? ` · full power in the ${later}` : ''}`, {
-        label: 'Store', run: () => { const loc = I.locatePart(game.state, p.id); if (loc && 'at' in loc) storePart(game, loc.at); },
+        label: 'Store', run: () => { const loc = I.locatePart(game.state, p.id); if (loc && 'at' in loc) this.storeAt(loc.at); },
       }, 5000);
       return;
     }
@@ -1142,6 +1150,48 @@ export class GarageView implements View {
     this.renderHighlights();
     this.renderHint();
     this.renderSelBar();
+    this.renderStorageBtn();
+  }
+
+  // ---------------- 1.16 Parts Storage ----------------
+  /** Open Parts Storage; a picked-up part is offered first (one tap stores it). */
+  openStorage() {
+    const from = this.sel;
+    this.setSel(null);
+    this.flushFx();
+    openShelf(this.app, { from, onChange: () => this.visible && this.render() });
+  }
+
+  /** Store a board part. Refused with the reason when Storage is full (the part stays where it is); stored parts are
+   *  confirmed with where they went and one tap to see them. */
+  private storeAt(at: SlotRef) {
+    const game = this.app.game;
+    const p = B.getPart(this.s, at);
+    if (!p) return;
+    const ev = storePart(game, at) as GameEvent[] | null;
+    if (!ev || ev.some((e) => e.type === 'invalid')) return; // the app says why (and nothing moved)
+    sfx.place();
+    this.app.toast(`T${p.t} ${FAMILIES[p.f].name} stored · ${storageCount(game.state)}`, { label: 'View', run: () => this.openStorage() }, 3600);
+    this.storageBtn.classList.remove('bump'); void this.storageBtn.offsetWidth; this.storageBtn.classList.add('bump');
+  }
+
+  /** The Parts Storage button: its count, and a cue when it can help right now (a stored part would upgrade the car,
+   *  the picked-up part is over the cap, or the board is full and Storage has room). */
+  private renderStorageBtn() {
+    const s = this.s;
+    const used = B.shelfParts(s).length, cap = B.shelfCap(s);
+    const ups = B.shelfParts(s).filter((p) => storageFit(s, p).kind === 'up').length;
+    const held = this.sel ? B.getPart(s, this.sel) : null;
+    const full = B.freeSlots(s) === 0 && !!s.stats.milestones.firstMerge;
+    const hot = (!!held && isOverCap(s, held)) || (full && used < cap);
+    const n = this.storageBtn.querySelector('.st-n')!;
+    const text = `${used}/${cap}`;
+    if (n.textContent !== text) n.textContent = text;
+    this.storageBtn.classList.toggle('hot', hot);
+    this.storageBtn.classList.toggle('fit-ready', ups > 0);
+    this.storageBtn.classList.toggle('full', used >= cap);
+    const aria = `Parts Storage: ${used} of ${cap} used${ups ? `, ${ups} would upgrade your ${carById(s.activeCar).model}` : ''}${held ? '. Opens with the picked-up part ready to store' : ''}`;
+    if (this.storageBtn.getAttribute('aria-label') !== aria) this.storageBtn.setAttribute('aria-label', aria);
   }
 
   /** Fit · Store · Recycle for the picked-up part, in the action bar under the thumb (Race stays on the right). */
@@ -1169,7 +1219,7 @@ export class GarageView implements View {
     this.selBar.replaceChildren(
       btn('sel-fit', 'Fit', ov ? (ov.steps ? 'Overbuilt' : `runs T${car.cap}`) : `to ${car.model.split(' ')[0]}`, ov ? `Fit it: ${ov.line}` : `Fit the T${p.t} ${fam.name} to your ${car.model}`, () => this.fitTo(ref, p.f)),
       store
-        ? btn(`sel-store${over ? ' hot' : ''}`, 'Store', later ? `for ${later.split(' ')[0]}` : 'Parts Shelf', `Store the T${p.t} ${fam.name} on the Parts Shelf${later ? ` for the ${later}` : ''}`, () => { this.setSel(null); this.flushFx(); storePart(this.app.game, ref); })
+        ? btn(`sel-store${over ? ' hot' : ''}`, 'Store', later ? `for ${later.split(' ')[0]}` : 'in Storage', `Store the T${p.t} ${fam.name} in Parts Storage${later ? ` for the ${later}` : ''}`, () => { this.setSel(null); this.flushFx(); this.storeAt(ref); })
         : btn('sel-cancel', 'Done', 'put it down', 'Put the part down', () => this.setSel(null)),
       btn('sel-recycle', 'Recycle', `+${B.scrapValue(p)}`, `Recycle the T${p.t} ${fam.name} for ${B.scrapValue(p)} scrap`, () => { this.setSel(null); this.requestScrap(ref); }),
       // 1.10 Test & Compare: race this part against the current build before committing to it

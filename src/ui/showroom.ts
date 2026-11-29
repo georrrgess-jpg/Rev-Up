@@ -48,6 +48,9 @@ const STAGES: Record<string, { wall: [string, string, string, string]; light: st
   ardent: { wall: ['#0e0703', '#3c1d0c', '#1f0f06', '#080402'], light: '#ffd9b850', floor: 'rgba(242,106,27,0.2)' },
   meridian: { wall: ['#040814', '#132a52', '#0a162c', '#03060d'], light: '#dbe8ff55', floor: 'rgba(47,111,224,0.2)' },
   tempest: { wall: ['#02070a', '#0d2c36', '#06161c', '#010406'], light: '#bff8ff55', floor: 'rgba(94,242,255,0.2)' },
+  // 1.16 Night Shift (content): the two new cars' stages
+  wisp: { wall: ['#050c08', '#1a4a35', '#0d281c', '#030805'], light: '#e8fff050', floor: 'rgba(159,224,192,0.18)' },
+  monsoon: { wall: ['#04060e', '#16234a', '#0b1328', '#030409'], light: '#ffe2aa50', floor: 'rgba(242,177,52,0.18)' },
 };
 /** Factory look; the new cars use their art palette until the tables give them their own. */
 /** 1.10: how each rival / series paint is earned (shown on its locked swatch; tap previews it on the car). */
@@ -57,6 +60,9 @@ const FINISH_HOW: Record<string, string> = {
   'Riviera Gold': 'Win the Grand Riviera', 'Storm Cyan': 'Win Launch Control', 'Kit’s Apex Red': 'Win the Apex Duel Rival Run',
   'Redline Red': 'Step 1 of the Redline Series (Shakedown)', 'Heritage Green': '3 round wins in the Heritage Cup',
   'Circuit Volt': 'Win the Circuit Crown', 'Esplanade Orange': 'Beat Mika Lehtonen on the rival ladder (Esplanade GP)',
+  // 1.16 Night Shift (content): Race Weekend and Workshop Order paints
+  'Paddock Lime': 'Win the Suburbs Weekend', 'Weekend Azure': 'Win the Riviera Weekend',
+  'Shop Primer': 'Fill a Workshop Order (Job Board)', 'Copper Leaf': 'Fill a Workshop Order (Job Board)', 'Machinist Blue': 'Fill a Workshop Order (Job Board)', 'Workshop Olive': 'Fill a Workshop Order (Job Board)',
 };
 const lookOf = (id: CarId) => { const c = carById(id); const f = FACTORY_LOOKS[id]; return c.paint === '#555' && f ? f : { paint: c.paint, trim: c.trim }; };
 
@@ -249,6 +255,15 @@ export class ShowroomView implements View {
   private swipeFrom = 0;
   private stepHero: ((d: number) => void) | null = null;
 
+  /** 1.16: the hero's secondary lines in one expandable drawer (its open state survives car flips). */
+  private detailsOpen = false;
+  private heroDetails(...kids: HTMLElement[]): HTMLElement {
+    const d = h('details', { class: 'hero-details' }, h('summary', {}, h('span', {}, 'Best race · next finish'), h('small', {}, 'Compare · Fit parts')), ...kids) as HTMLDetailsElement;
+    d.open = this.detailsOpen;
+    d.addEventListener('toggle', () => { this.detailsOpen = d.open; });
+    return d;
+  }
+
   constructor(private app: App) {
     this.grid = h('div', { class: 'showgrid' });
     this.milestones = h('div', { class: 'milestones' });
@@ -324,12 +339,13 @@ export class ShowroomView implements View {
           this.app.go('race');
           if (why.eventId) requestAnimationFrame(() => race.jumpToEvent?.(why.eventId!));
         } }, icon('flag'), h('span', { class: 'stack' }, active ? 'Race it' : 'Race', h('small', {}, why.eventId ? 'see the race' : 'Race menu')))),
-      h('div', { class: 'hero-lines' },
+      // 1.16: one clear action (Race it) up front; the best race, the next finish, Compare and Fit parts behind one tap
+      this.heroDetails(h('div', { class: 'hero-lines' },
         h('p', {}, h('small', {}, 'Best race'), why.text),
         h('p', {}, h('small', {}, 'To earn'), this.nextCollectible(id))),
       h('div', { class: 'hero-more' },
         h('button', { class: 'btn sm secondary', onclick: () => this.compare(id) }, icon('compare'), 'Compare'),
-        h('button', { class: 'btn sm secondary', onclick: () => openFitParts(this.app, id) }, icon('fit'), 'Fit parts')),
+        h('button', { class: 'btn sm secondary', onclick: () => openFitParts(this.app, id) }, icon('fit'), 'Fit parts'))),
     ] as (HTMLElement | null)[]).filter((x): x is HTMLElement => !!x));
     this.hero.style.setProperty('--hero-tint', (STAGES[id]?.light ?? '#b2d3e046').slice(0, 7));
     // 1.15: a flip slides the next car in; the cars either side are drawn ahead in idle time, so the next flip is a copy

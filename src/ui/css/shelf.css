@@ -1,4 +1,4 @@
-/* 1.9 Parts Shelf sheet and the Shop's Garage-path cards (Progression workstream). Reuses the spare-row layout. */
+/* Parts Storage sheet (1.9 Parts Shelf, rebuilt 1.16) and the Shop's Garage-path cards. Reuses the spare-row layout. */
 .shelf-sheet .preview { color: var(--text, #f2ece2); font-size: var(--fs-sm); margin: 6px 0; }
 .shelf-sheet .btn.pick { min-width: 44px; min-height: 44px; }
 .shelf-sheet .btn.pick.on { background: var(--amber2, #f2b33d); color: #1b1d21; }
@@ -6,8 +6,59 @@
 .shelf-sheet .fams { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .shelf-sheet .bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
 .shelf-sheet .segs.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0; }
+.shelf-sheet .segs .seg { min-height: 44px; }
 .shelf-sheet .bench-tools { margin-top: 8px; }
 .workshop .up-ladder { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-2xs); color: var(--muted); }
 .workshop .up-ladder li.done { color: var(--amber2, #f2b33d); }
 .workshop .polished-pick { display: flex; gap: 8px; align-items: center; min-height: 44px; }
 .workshop .up-row .btn.sm + .btn.sm, .workshop .up-row .grow > .btn.sm { margin-top: 6px; }
+
+/* ---- 1.16 Parts Storage */
+.storage-sheet .st-title { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; }
+.storage-sheet .st-title .ico-svg { width: 26px; height: 26px; color: var(--blue); flex: none; }
+.storage-sheet .st-count { margin-left: 2px; padding: 1px 9px; border-radius: 999px; font-size: var(--fs-sm); font-weight: var(--w-heavy); color: #0c2333; background: var(--blue); }
+.storage-sheet .st-count.full { background: var(--amber2); color: var(--amber-ink); }
+.storage-sheet .st-lede { margin: 0 0 6px; }
+/* inline feedback: what just happened or why nothing moved (sticky, so it is seen while scrolled) */
+.storage-sheet .st-note { position: sticky; top: -14px; z-index: 2; margin: 6px 0; padding: 8px 10px; border-radius: 10px; font-size: var(--fs-sm); font-weight: var(--w-strong);
+  background: #1a2c22; border: 1px solid #3e6a3a; color: #d9f5d3; }
+.storage-sheet .st-note.bad { background: #33201b; border-color: #8a4a3a; color: #ffd2c6; }
+.storage-sheet .st-note[hidden] { display: none; }
+.storage-sheet h3 { margin: 12px 0 2px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .05em; color: var(--amber2); }
+.storage-sheet .st-empty, .storage-sheet .st-warn { padding: 8px 10px; border-radius: 10px; background: var(--bg2); border: 1px dashed var(--line); }
+.storage-sheet .st-warn { border-style: solid; border-color: #8a6a3a; color: #f6e3b4; }
+.storage-sheet .held { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 8px; border-radius: 12px; border: 1.5px solid var(--blue); background: linear-gradient(180deg, #1c2c3c, #16212d); }
+.storage-sheet .held .grow { flex: 1; min-width: 0; }
+.storage-sheet .held .t { font-weight: var(--w-heavy); font-size: var(--fs-sm); }
+.storage-sheet .held .d { font-size: var(--fs-2xs); color: var(--muted); }
+.storage-sheet .held .btn { flex: none; min-height: 44px; gap: 6px; }
+.storage-sheet .held .btn .ico-svg { width: 18px; height: 18px; }
+.storage-sheet .held .spare-tile { flex: none; --cell: 44px; width: 44px; height: 44px; }
+.storage-sheet .held .spare-tile .part { --cell: 44px; width: 44px; height: 44px; }
+.storage-sheet .meta { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 2px; }
+.storage-sheet .meta > span { padding: 0 7px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); line-height: 1.6; border: 1px solid var(--line); color: var(--text); background: var(--bg2); }
+.storage-sheet .meta .fam-chip { border-color: color-mix(in srgb, var(--fc) 70%, transparent); color: color-mix(in srgb, var(--fc) 55%, #fff); }
+.storage-sheet .meta .q-chip { border-color: var(--gold); color: var(--gold); }
+.storage-sheet .fit-tag.up { background: #1f3320; border-color: var(--green); color: var(--green); }
+.storage-sheet .fit-tag.fits { background: #1a2a3a; border-color: #4a6a8a; color: #cfe6ff; }
+.storage-sheet .fit-tag.over { background: #33281a; border-color: #8a6a3a; color: #f6d39a; }
+.storage-sheet .fit-tag.no, .storage-sheet .fit-tag.down { color: var(--muted); }
+.storage-sheet .spare-row { align-items: center; }
+.storage-sheet .spare-row .spare-btns { flex-wrap: wrap; justify-content: flex-end; max-width: 46%; }
+.storage-sheet .spare-row .spare-btns .btn { min-height: 44px; min-width: 52px; }
+.storage-sheet .spare-row.fit-up { box-shadow: inset 3px 0 0 var(--green); padding-left: 6px; }
+.storage-sheet details.st-more { margin-top: 12px; border-top: 1px solid var(--line); }
+.storage-sheet details.st-more > summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; font-weight: var(--w-heavy); list-style: none; }
+.storage-sheet details.st-more > summary::-webkit-details-marker { display: none; }
+.storage-sheet details.st-more > summary::after { content: '▾'; margin-left: auto; padding-left: 8px; color: var(--muted); transition: transform .15s; }
+.storage-sheet details.st-more[open] > summary::after { transform: rotate(180deg); }
+.storage-sheet details.st-more > summary small { display: block; font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-strong); }
+@media (max-width: 359px) {
+  .storage-sheet .spare-row { flex-wrap: wrap; row-gap: 6px; }
+  .storage-sheet .spare-row .grow { flex: 1 1 calc(100% - 60px); }
+  .storage-sheet .spare-row .spare-btns { flex: 1 1 100%; max-width: none; width: auto; min-width: 0; justify-content: stretch; }
+  .storage-sheet .spare-row .spare-btns .btn { flex: 1 1 0; min-width: 0; }
+  .storage-sheet .spare-row .spare-btns .btn.pick { flex: none; }
+}
+.storage-sheet .spare-row .t .fit-tag { margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); line-height: 1.6; border: 1px solid var(--line); vertical-align: 1px; }
+.storage-sheet .shelf-row .t { color: color-mix(in srgb, var(--fc, #fff) 30%, var(--text)); }

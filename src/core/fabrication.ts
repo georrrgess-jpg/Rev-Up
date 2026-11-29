@@ -42,7 +42,7 @@ export function fabricate(s: GameState, id: KitId): GameEvent[] {
   const k = kitById(id);
   if (!k) return [{ type: 'invalid', reason: 'Unknown kit' }];
   if (!fabOpen(s)) return [{ type: 'invalid', reason: `The Fab bench opens with your ${FAB_OPEN_CARS}th car` }];
-  if (kitCount(s, id) >= KIT_SHELF_MAX) return [{ type: 'invalid', reason: `The shelf holds ${KIT_SHELF_MAX} ${k.name}s — use one first` }];
+  if (kitCount(s, id) >= KIT_SHELF_MAX) return [{ type: 'invalid', reason: `You can hold ${KIT_SHELF_MAX} ${k.name}s — use one first` }];
   const cost = kitPrice(s);
   if (s.scrap < cost) return [{ type: 'invalid', reason: `Need ${cost - s.scrap} more scrap` }];
   s.scrap -= cost;
@@ -56,7 +56,7 @@ export function armKit(s: GameState, id: KitId, on: boolean): GameEvent[] {
   const f = fab(s);
   let armed = f.armed.filter((k) => k !== id && kitCount(s, k as KitId) > 0);
   if (on) {
-    if (kitCount(s, id) <= 0) return [{ type: 'invalid', reason: `No ${kitById(id)!.name} on the shelf — make one at the Fab bench` }];
+    if (kitCount(s, id) <= 0) return [{ type: 'invalid', reason: `No ${kitById(id)!.name} made yet — make one at the Fab bench` }];
     armed = [...armed, id].slice(-KITS_PER_RACE);
   }
   f.armed = armed;

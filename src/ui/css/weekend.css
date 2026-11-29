@@ -1,0 +1,43 @@
+/* 1.16 Race Weekends: the Race menu card and the weekend sheet (src/ui/weekend.ts). */
+.wk-card { margin: 10px 0; padding: 12px; border-radius: var(--radius); background: linear-gradient(160deg, rgba(142, 211, 250, 0.12), rgba(27, 34, 45, 0.6) 55%), var(--panel); border: 1px solid rgba(142, 211, 250, 0.35); min-width: 0; }
+.wk-card .feat-label { margin: 0 0 4px; }
+.wk-card .wk-of { color: var(--text); font-weight: var(--w-strong); }
+.wk-status { font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; margin: 0 0 6px; }
+.wk-reward { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-sm); color: var(--gold); margin: 0 0 8px; overflow-wrap: anywhere; }
+.wk-reward svg { flex: none; width: 18px; height: 18px; }
+.wk-blurb { font-size: var(--fs-sm); margin: 0 0 8px; overflow-wrap: anywhere; }
+.wk-table { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 2px; counter-reset: wk; }
+.wk-table li { counter-increment: wk; display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 6px; border-radius: 6px; font-size: var(--fs-sm); }
+.wk-table li::before { content: counter(wk); color: var(--dim); font-weight: var(--w-strong); }
+.wk-table li.me { background: rgba(236, 159, 76, 0.16); color: var(--amber2); font-weight: var(--w-strong); }
+.wk-table .wk-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-table.full li { grid-template-columns: 1.6em minmax(0, 1fr) auto auto; }
+.wk-table .wk-rounds { display: flex; gap: 6px; color: var(--muted); font-size: var(--fs-xs); }
+.wk-table .wk-rounds i { font-style: normal; min-width: 1.4em; text-align: right; }
+.wk-next { font-size: var(--fs-sm); margin: 0 0 8px; overflow-wrap: anywhere; }
+.wk-next small { color: var(--muted); }
+.wk-setup-line { color: var(--muted); font-size: var(--fs-xs); margin-top: 2px; }
+.wk-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.wk-btns .btn { min-height: 44px; flex: 1 1 140px; }
+.wk-others { margin-top: 8px; background: none; border: 0; color: var(--blue); font: inherit; font-size: var(--fs-sm); padding: 6px 0; min-height: 44px; text-decoration: underline; cursor: pointer; }
+.wk-sheet .wk-rounds-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.wk-sheet .wk-rounds-list li { padding: 8px 10px; border-radius: 10px; background: var(--panel2); border: 1px solid transparent; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.wk-sheet .wk-rounds-list li.now { border-color: var(--amber); }
+.wk-sheet .wk-rounds-list li.done .wk-res { color: var(--green); }
+.wk-sheet .wk-rounds-list small { color: var(--muted); }
+.wk-sheet .wk-res { margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); }
+.wk-sheet .wk-rules { font-size: var(--fs-xs); color: var(--dim); margin: 6px 0 10px; }
+.wk-setups { display: grid; gap: 6px; }
+.wk-setup-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; text-align: left; padding: 8px 10px; min-height: 52px; border-radius: 10px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); font: inherit; cursor: pointer; }
+.wk-setup-opt small { grid-column: 1; color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.wk-setup-opt .num { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
+.wk-setup-opt.best .num { color: var(--green); }
+.wk-setup-opt.on { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+.wk-actions .btn { flex: 1 1 0; min-height: 48px; }
+.wk-sheet > .btn.wide { margin-top: 8px; min-height: 48px; }
+.wk-field { margin-top: 12px; display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+.wk-field b { color: var(--text); }
+.wk-list-row { display: grid; gap: 2px; width: 100%; text-align: left; padding: 10px; margin: 6px 0; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); font: inherit; min-height: 52px; cursor: pointer; }
+.wk-list-row small { color: var(--muted); overflow-wrap: anywhere; }
+.wk-list-row.locked { opacity: 0.7; }
+.wk-list-reward { font-size: var(--fs-xs); color: var(--gold); overflow-wrap: anywhere; }

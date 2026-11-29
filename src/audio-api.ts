@@ -1,11 +1,12 @@
 // Master update audio contract (owned by the Audio workstream; other screens import only from here).
-// Everything is synthesized at runtime: no downloads, works offline. Sound starts only after a user gesture
+// Effects and engines are synthesized at runtime; the soundtrack streams from short chunks through Web Audio (no media
+// elements, so iOS never shows Rev Up in Now Playing). Sound starts only after a user gesture
 // (unlockAudio in app.ts); calls made before that are remembered (the music scene) or ignored (one-shots).
 import type { CarId } from './data/tables';
 import { busVolumes, isMuted, live, newEngine, noise, onAudioReady, setBusVolumes, setMuted, tone, unlockAudio } from './audio';
 import { runScript, showcaseRev, type EngineVoice, type PartLike, type PartQuality } from './audio-engine';
 import { MusicPlayer, type MusicScene } from './audio-music';
-import { playTracks, setTrackIntensity, stopTracks, tracksActive } from './audio-tracks';
+import { playTracks, setTrackIntensity, stopTracks, trackStats, tracksActive } from './audio-tracks';
 
 export type { MusicScene } from './audio-music';
 
@@ -177,7 +178,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
   void import('./audio').then((A) => {
     (window as unknown as { __revAudio?: unknown }).__revAudio = () => {
       const l = A.live();
-      return { ctx: l ? l.ctx.state : 'none', scene: music.scene, engines: A.liveEngineCount(), vols: A.busVolumes(), muted: A.isMuted(), musicNotes: player?.liveSources ?? 0, track: tracksActive(), log: sceneLog.slice(-6), pscene: player?.scene };
+      return { ctx: l ? l.ctx.state : 'none', scene: music.scene, engines: A.liveEngineCount(), vols: A.busVolumes(), muted: A.isMuted(), musicNotes: player?.liveSources ?? 0, track: tracksActive(), stream: trackStats(), log: sceneLog.slice(-6), pscene: player?.scene };
     };
   });
 }

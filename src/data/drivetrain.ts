@@ -43,6 +43,7 @@ export interface Drivetrain {
 export const BENCHMARK_MPH: Partial<Record<CarId, number>> = {
   junker: 85, beater: 105, hothatch: 130, muscle: 150, tourer: 165, tuner: 140, super: 205, rally: 150, gt: 190, proto: 225, vireo: 230, mako: 240, sovereign: 255, ardent: 200, meridian: 250, tempest: 270,
   kestrelr: 210, // 1.10 Redline (Progression): the Kestrel 1600 R, the lowest top end of the late cars
+  wisp: 130, monsoon: 215, // 1.16 Night Shift: the featherweight runs out of top end early; the turbo coupe keeps pulling
 };
 
 export const DRIVETRAINS: Record<CarId, Drivetrain> = {
@@ -95,9 +96,12 @@ export const DRIVETRAINS: Record<CarId, Drivetrain> = {
   // (bogs if you short-shift), a quick sequential box. Top speed is deliberately the lowest of the late cars.
   kestrelr: { gears: [0.33, 0.47, 0.6, 0.73, 0.87, 1.28], idle: 1200, redline: 10500, band: [0.86, 0.975], windowS: 0.45, shiftS: 0.016, autoS: 0.32, lowPull: 0.7, gaugeMph: 220, topScale: 1.1, accelScale: 0.95, pullExp: 2.3 },
   // ---- end 1.10 Redline
-  // 1.16 Night Shift placeholders (the content pass tunes them): a short-geared screamer and a long-legged turbo coupe
-  wisp: { gears: [0.34, 0.5, 0.64, 0.78, 0.92, 1.28], idle: 1300, redline: 9800, band: [0.84, 0.97], shiftS: 0.02, gaugeMph: 200, topScale: 1.0, accelScale: 1.0, pullExp: 2.2 },
-  monsoon: { gears: [0.3, 0.47, 0.63, 0.78, 0.93, 1.3], idle: 900, redline: 7600, band: [0.66, 0.94], shiftS: 0.025, lowPull: 0.85, gaugeMph: 240, topScale: 1.25, accelScale: 1.05, pullExp: 2.3 },
+  // ---- 1.16 Night Shift (content): the Wisp S, a featherweight with a screaming little four: six short, close gears,
+  // a 9,800 rpm redline and a high, narrow band; light enough that grip, not power, decides its corners (~130 mph flat
+  // out). The Monsoon GT-T, a wide turbo six: a low redline, the widest band of its tier and strong pull below it
+  // (lowPull 0.85), and a long, slow-fading top end (pullExp 3.1) that keeps pulling down a long straight.
+  wisp: { gears: [0.34, 0.5, 0.64, 0.78, 0.92, 1.28], idle: 1300, redline: 9800, band: [0.84, 0.97], shiftS: 0.02, gaugeMph: 160, topScale: 1.0, accelScale: 1.0, pullExp: 2.2 },
+  monsoon: { gears: [0.3, 0.47, 0.63, 0.78, 0.93, 1.3], idle: 900, redline: 7600, band: [0.66, 0.94], shiftS: 0.025, lowPull: 0.85, gaugeMph: 240, topScale: 1.34, accelScale: 1.05, pullExp: 3.1 },
   // Legacy placeholder id kept for old data.
   hyper: { gears: [0.25, 0.38, 0.5, 0.62, 0.75, 0.9, 1.3], idle: 1000, redline: 9200, band: [0.8, 0.96], shiftS: 0.025, gaugeMph: 260, topScale: 1.625, accelScale: 0.8 },
 };

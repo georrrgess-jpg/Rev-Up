@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?lit">Lit</a></nav>
+<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?sheet=roster">Roster</a><a href="?sheet=closeup&car=junker">Close-up</a><a href="?lit">Lit</a></nav>
 <canvas id="c"></canvas>
 <script type="module">
   // Dev-only art sheet: every car at hero / card / race / thumbnail sizes, plus liveries, wheel sets, materials and race scenery.
@@ -221,6 +221,41 @@
         ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${car.id} · ${ph} ${t}s${red ? ' · reduced' : ''}`, x, y0 + 16);
       });
     });
+  } else if (sheet === 'roster') {
+    // 1.16 Night Shift: the whole playable roster side by side (plus the two new cars): stock with a showroom light,
+    // one customized build, and the cached race sprite at phone race size. &cars=a,b picks the list.
+    const ids = q.get('cars')?.split(',') ?? [...new Set([...CARS.filter((x) => x.enabled).map((x) => x.id), 'wisp', 'monsoon'])];
+    const SUPER = ['super', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest'];
+    const cols = Number(q.get('cols') ?? 4), cw = W / cols, RH = Math.round(cw * 0.62);
+    const ctx = size(Math.ceil(ids.length / cols) * RH);
+    ids.map(look).forEach((car, i) => {
+      const x0 = (i % cols) * cw, y0 = Math.floor(i / cols) * RH;
+      if (i % cols === 0) bg(ctx, y0, RH);
+      ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${car.model ?? car.id} (${car.id})`, x0 + 8, y0 + 14);
+      const hero = cw * 0.8;
+      drawCar(ctx, car.id, x0 + 10, y0 + RH * 0.56, hero, { paint: car.paint, trim: car.trim, light: 0.5, wheelAngle: 0.3, detail: true });
+      const sup = SUPER.includes(car.id);
+      const style = { wheel: sup ? 'forged' : 'multi', kit: { rimfin: sup ? 'gold' : 'black', spoiler: sup ? 'active' : 'lip', front: 'splitter', skirts: sup ? 'carbon' : 'street', exhaust: car.id === 'tempest' ? undefined : 'twin', tint: 'dark', decal: 'number', caliper: 'red', ...(sup ? { leds: 'cyan' } : {}) } };
+      drawCar(ctx, car.id, x0 + 10, y0 + RH - 12, cw * 0.44, { paint: car.paint, trim: car.trim, style, light: 0.5, wheelAngle: 0.3 });
+      drawCar(ctx, car.id, x0 + cw * 0.54, y0 + RH - 12, carLengthM(car.id) * 22, { paint: car.paint, trim: car.trim, cache: true, detail: false, wheelAngle: i, blur: 0.7, headlights: 0.4 });
+    });
+  } else if (sheet === 'closeup') {
+    // 1.16: one car close up: showroom size, the cached race sprite at race size, and that sprite magnified 3x (no smoothing)
+    const id = only ?? 'junker', car = look(id);
+    const ctx = size(760);
+    bg(ctx, 0, 760);
+    ctx.fillStyle = '#dfe6ec'; ctx.fillText(`${car.model ?? id} (${id}) · showroom / race sprite / race sprite x3`, 10, 16);
+    const hw = Math.min(W - 40, 900);
+    drawCar(ctx, id, 20, 400, hw, { paint: car.paint, trim: car.trim, light: 0.7, wheelAngle: 0.3, detail: true, headlights: 0.6 });
+    const rl = carLengthM(id) * 22;
+    drawCar(ctx, id, 30, 560, rl, { paint: car.paint, trim: car.trim, cache: true, detail: false, wheelAngle: 1, blur: 0.4, headlights: 0.4 });
+    drawCar(ctx, id, 30, 680, rl, { paint: car.paint, trim: car.trim, cache: true, detail: false, wheelAngle: 1, blur: 0.9, nitro: 1, brake: true });
+    // the same sprite in device pixels, scaled up 3x so its pixels can be judged
+    const off = document.createElement('canvas'); off.width = Math.ceil(rl * dpr * 1.6); off.height = Math.ceil(rl * dpr * 0.62);
+    drawCar(off.getContext('2d'), id, rl * dpr * 0.08, off.height - 6, rl * dpr, { paint: car.paint, trim: car.trim, cache: true, detail: false, wheelAngle: 1, blur: 0.4, headlights: 0.4 });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, rl + 80, 440, (off.width / dpr) * 3, (off.height / dpr) * 3);
+    ctx.imageSmoothingEnabled = true;
   } else if (sheet === 'bench') {
     // race-frame benchmark: 4 lanes of cached cars at phone race size (390 css px × dpr 2) with blur, nitro, brakes and
     // headlights, the camera zooming slowly. Reports window.__bench = { coldMs, avgMs, p95Ms } (used by the perf scripts).

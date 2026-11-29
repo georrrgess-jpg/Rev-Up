@@ -345,7 +345,7 @@ export function openShop(app: App, focusFamily?: Family, opts: ShopTab | ShopOpt
             h('div', { class: 'grow' }, h('div', { class: 't' }, u.name), h('div', { class: 'kind' }, `${UPGRADE_LOOK[u.id].kind} · ${u.about}`),
               h('div', { class: 'd' }, `First rank $${fmt(u.levels[0].cost)}: ${u.levels[0].label}`)),
             h('span', { class: 'lock-tag' }, `🔒 ${SHOWS_WHEN[u.shows ?? 'always']}`))) : []),
-          h('button', { class: 'btn wide', onclick: () => openShelf(app, { onChange: build }) }, h('span', { class: 'stack' }, `Parts Shelf · ${B.shelfParts(s).length}/${B.shelfCap(s)}`, h('small', {}, 'Store over-cap parts, trade surplus toward a part, or pay part of an upgrade'))),
+          h('button', { class: 'btn wide', onclick: () => openShelf(app, { onChange: build }) }, h('span', { class: 'stack' }, `Parts Storage · ${B.shelfParts(s).length}/${B.shelfCap(s)}`, h('small', {}, 'Store over-cap parts, trade surplus toward a part, or pay part of an upgrade'))),
           h('h3', {}, 'While you are away'),
           h('p', { class: 'd away-note' }, `While the game is closed your crew does side jobs: up to $${fmt(full.cash)} for ${hrs} h away (${OFFLINE_BUDGET_RACES[Math.min(s.upgrades.lockup ?? 0, OFFLINE_BUDGET_RACES.length - 1)]}× the $${fmt(yard.cash)} win purse of ${yard.event.name}, your best open race), building evenly — $${fmt(P.offlinePayout(s, 3600).cash)} for an hour. Time past ${hrs} h isn't counted, and owning more cars doesn't add to it. Races pay more.`),
         ];

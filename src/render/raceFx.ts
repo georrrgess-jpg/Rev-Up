@@ -13,6 +13,10 @@ import { rivalLook } from '../data/rivalCars';
 import { NitroFx } from './nitroFx';
 
 type Kind = 'smoke' | 'chip' | 'spark' | 'pop';
+/** The overtake flash and the launch shimmer (seconds). */
+const PASS_S = 0.45, SHIMMER_S = 0.9;
+/** Real seconds since the player crossed the line, per race (the sim's clock stops at the line): the finish flash. */
+const finishAge = new WeakMap<RaceSim, number>();
 interface Part { x: number; y: number; vx: number; vy: number; life: number; max: number; s: number; grow: number; c: string; kind: Kind; lane: number }
 
 /** How a car launches: tyre-smoke colour and amount, plus its signature (gravel, light trail, pops, turbo cloud, arcs). */
@@ -62,8 +66,15 @@ export class RaceFx {
   readonly nitro: NitroFx;
 
   /** `light`: the lighter-effects setting (fewer particles, no streaks, no additive bloom). */
+  /** Seconds since GO (-1 before it): the launch's heat shimmer. */
+  private goT = -1;
+  /** Which rivals the player was ahead of last frame, and the overtake flash in progress. */
+  private ahead = new Map<string, boolean>();
+  private pass: { id: string; t: number; good: boolean } | null = null;
+
   constructor(private reduced: boolean, private look: Look | string, private light = false) {
     this.nitro = new NitroFx(reduced, light);
+    this.nitro.over = (ctx, r, sx, gy, len, dpr) => this.drawPass(ctx, r, sx, gy, len, dpr);
   }
 
   /** Rear-wheel world x of a racer drawn at `depth`. */
@@ -84,6 +95,30 @@ export class RaceFx {
     }
     if (this.parts.length) this.parts = this.parts.filter((p) => p.life > 0);
     const cap = quality ? 90 : 36;
+    // GO: a short launch burst of low tyre smoke behind the player (and a lighter one for each rival)
+    if (staging > 0) this.goT = -1;
+    else if (this.goT < 0) {
+      this.goT = 0;
+      if (!this.reduced) for (const r of sim.racers) {
+        if (!r.isPlayer && !quality) continue;
+        const L = lenOf(r), { lane, depth } = laneOf(r), fx = fxOf(r);
+        const rx = RaceFx.rearX(r, L, depth);
+        for (let k = 0; k < (r.isPlayer ? 7 : 3) && this.parts.length < cap; k++) {
+          const life = 0.8 + Math.random() * 0.5;
+          this.parts.push({ x: rx - Math.random() * 0.8, y: 0.12 + Math.random() * 0.15, vx: -2 - Math.random() * 3, vy: 0.3 + Math.random() * 0.6, life, max: life, s: 0.45, grow: 1.6, c: fx.smoke, kind: 'smoke', lane });
+        }
+      }
+    } else this.goT += dt;
+    if (sim.player.finishTime !== null) finishAge.set(sim, (finishAge.get(sim) ?? -dt) + dt);
+    // overtakes involving the player (after the launch settles): a brief flash on the car passed or passing
+    if (this.pass) { this.pass.t -= dt; if (this.pass.t <= 0) this.pass = null; }
+    const pl = sim.player;
+    for (const r of sim.racers) {
+      if (r.isPlayer) continue;
+      const now = pl.x > r.x, was = this.ahead.get(r.id);
+      this.ahead.set(r.id, now);
+      if (was !== undefined && was !== now && sim.t > 2 && pl.finishTime === null && r.finishTime === null && !this.reduced) this.pass = { id: r.id, t: PASS_S, good: now };
+    }
     for (const r of sim.racers) {
       const L = lenOf(r);
       const { lane, depth } = laneOf(r);
@@ -180,10 +215,45 @@ export class RaceFx {
     ctx.globalAlpha = 1;
   }
 
+  /** The overtake flash, over the car just passed (or the one passing the player): a light sweep across its body and
+   *  two short streaks off its tail, gone in under half a second. */
+  private drawPass(ctx: CanvasRenderingContext2D, r: Racer, sx: number, gy: number, len: number, dpr: number) {
+    const p = this.pass;
+    if (!p || p.id !== r.id) return;
+    const f = 1 - p.t / PASS_S; // 0 → 1
+    const a = Math.sin(Math.PI * Math.min(1, f * 1.2)) * (this.light ? 0.5 : 1);
+    if (a <= 0.01) return;
+    const top = gy - len * 0.3, bot = gy - len * 0.06;
+    const bx = sx + len * (1.05 - f * 1.1), bw = len * 0.09, sl = len * 0.06;
+    ctx.save();
+    ctx.globalAlpha = 0.32 * a;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(bx + sl, top); ctx.lineTo(bx + sl + bw, top); ctx.lineTo(bx + bw, bot); ctx.lineTo(bx, bot); ctx.fill();
+    ctx.globalAlpha = 0.5 * a;
+    ctx.fillStyle = p.good ? '#ffd75e' : '#ff8a7a';
+    const tl = len * (0.35 + 0.35 * f);
+    ctx.fillRect(sx - tl, gy - len * 0.2, tl * 0.9, Math.max(1, 1.6 * dpr));
+    ctx.fillRect(sx - tl * 0.7, gy - len * 0.11, tl * 0.6, Math.max(1, 1.3 * dpr));
+    ctx.restore();
+  }
+
   /** Light trails behind the light-bar cars off the line and while boosting (Lumen, Halcyon, Sovereign), and the
    *  nitro sequence's under-car layer (the boost's road glow, the Ready pilot light). Drawn just before the car. */
   drawTrail(ctx: CanvasRenderingContext2D, r: Racer, sx: number, gy: number, len: number, dpr: number, launching: boolean) {
     this.nitro.drawUnder(ctx, r, sx, gy, len, dpr);
+    if (this.goT >= 0 && this.goT < SHIMMER_S && !this.reduced && !this.light && (r.isPlayer || launching)) {
+      // the launch's heat shimmer: a few faint wavering lines off the rear tyres, fading in under a second
+      const k = 1 - this.goT / SHIMMER_S;
+      ctx.strokeStyle = `rgba(255,248,232,${(0.16 * k).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1, 1.2 * dpr);
+      ctx.beginPath();
+      for (let j = 0; j < 3; j++) {
+        const y = gy - len * (0.03 + j * 0.045), x1 = sx + len * 0.12, x0 = x1 - len * (0.55 + j * 0.12) * (0.6 + 0.4 * k);
+        ctx.moveTo(x0, y);
+        for (let x = x0; x < x1; x += 4 * dpr) ctx.lineTo(x, y + Math.sin(x * 0.09 / dpr + this.goT * 28 + j * 2) * 1.6 * dpr * k);
+      }
+      ctx.stroke();
+    }
     const fx = fxOf(r);
     // the boost part follows the same envelope as the flame (it ends with the sim's boost, and at the line)
     const boost = this.nitro.flame(r);
@@ -396,5 +466,46 @@ export function drawTrackside(ctx: CanvasRenderingContext2D, sim: RaceSim, camX:
     signText(ctx, 'FINISH', bx, top + 10 * u, bw, bh - 10 * u, 2 * u, '#ffffff', 14 * u, 900, 'Barlow, system-ui');
     flag(fx - 70 * u, roadTop - 44 * u, '', '', 1.3, true);
     flag(fx + 56 * u, roadTop - 44 * u, '', '', 1.1, true);
+    // the player's crossing: the gantry strobes and flashes, cameras pop in the stand, and on a win a short fall of
+    // streamers from the banner (about a second; nothing reaches the controls under the road)
+    const ft = sim.player.finishTime;
+    const f = ft !== null ? finishAge.get(sim) ?? 0 : -1;
+    if (f >= 0 && f < 1.4 && !reduced) {
+      const fl = Math.max(0, 1 - f / 0.5);
+      if (fl > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${(0.55 * fl).toFixed(3)})`; ctx.fillRect(bx - 4 * u, top - 4 * u, bw + 8 * u, bh + 8 * u);
+        const g = ctx.createRadialGradient(fx, top + bh / 2, 0, fx, top + bh / 2, 110 * u);
+        g.addColorStop(0, `rgba(255,250,225,${(0.35 * fl).toFixed(3)})`); g.addColorStop(1, 'rgba(255,250,225,0)');
+        ctx.fillStyle = g; ctx.fillRect(fx - 110 * u, top - 100 * u, 220 * u, roadTop - top + 100 * u);
+      }
+      const on = Math.floor(f * 14) % 2 === 0;
+      ctx.fillStyle = on ? '#ffffff' : '#ffd23f';
+      for (const sx of [bx - 3 * u, bx + bw - 3 * u]) { ctx.fillRect(sx, top - 6 * u, 6 * u, 5 * u); }
+      // camera flashes in the finish stand
+      const s0 = (L - 95 - camX) * ppm * 0.88 + W * 0.06, s1 = s0 + 120 * ppm * 0.88;
+      const slot = Math.floor(f * 12);
+      ctx.fillStyle = '#ffffff';
+      for (let k = 0; k < 5; k++) {
+        const hx = Math.sin((slot * 5 + k) * 12.9898) * 43758.5453, rr = hx - Math.floor(hx);
+        const x = Math.max(0, s0) + rr * (Math.min(W, s1) - Math.max(0, s0));
+        if (s1 < 0 || s0 > W) break;
+        const y = roadTop - (24 + ((rr * 7.7) % 1) * 36) * u;
+        ctx.fillRect(x - 3 * u, y - 0.6 * u, 6 * u, 1.2 * u); ctx.fillRect(x - 0.6 * u, y - 3 * u, 1.2 * u, 6 * u);
+      }
+      const won = !sim.racers.some((r) => !r.isPlayer && r.finishTime !== null && r.finishTime < ft!);
+      if (won && quality) {
+        const cols = ['#ffd23f', '#e2337a', '#38e1ff', '#7fe08a', '#ffffff'];
+        for (let k = 0; k < 16; k++) {
+          const hk = Math.sin(k * 78.233) * 43758.5453, rk = hk - Math.floor(hk);
+          const y = top + bh + f * (70 + rk * 60) * u;
+          if (y > roadTop + 40 * u) continue;
+          const x = bx + rk * bw + Math.sin(f * 7 + k) * 8 * u;
+          ctx.globalAlpha = Math.min(1, (1.4 - f) * 2);
+          ctx.fillStyle = cols[k % cols.length];
+          ctx.fillRect(x, y, (k % 2 ? 2 : 4) * u, (k % 2 ? 6 : 3) * u);
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
   }
 }

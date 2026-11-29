@@ -1042,3 +1042,33 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--amber2
   .evt-row .row-btns .btn:last-child { flex: 0 1 140px; }
 }
 .evt-row .course { white-space: nowrap; }
+
+/* ==== 1.16 Night Shift · GARAGE block (Parts Storage, Garage/Showroom refresh, small UI fixes) ==== */
+/* Feedback over an open sheet: a toast used to sit under the sheet's backdrop (z 60 < 70), so a refusal inside a
+   sheet (no room, Storage full) looked like a dead tap. Over a sheet it now shows above it, at the bottom, clear of
+   the sheet's Close button. */
+#app:has(.sheet-back:not(.closing)) .toast { z-index: 90; top: auto; bottom: calc(var(--safe-b) + 18px); box-shadow: 0 8px 24px rgba(0,0,0,.55); }
+/* Showroom hero: Race it is the one call to act (full width, first); Inspect and Customize sit under it as quieter
+   pills; the best race, the next finish, Compare and Fit parts open from one drawer. Layout and colour only. */
+.showroom-view .show-hero .hero-acts { grid-template-columns: 1fr 1fr; gap: 8px; }
+.showroom-view .show-hero .hero-acts .btn.primary { grid-column: 1 / -1; order: -1; min-height: 56px; justify-content: center; font-size: var(--fs-lg);
+  box-shadow: 0 3px 0 #9c5d22, 0 0 22px rgba(236,159,76,.35); }
+.showroom-view .show-hero .hero-acts .btn.primary .stack { flex-direction: row; align-items: baseline; gap: 8px; }
+.showroom-view .show-hero .hero-acts .btn.primary small { font-size: var(--fs-xs); }
+.showroom-view .show-hero .hero-acts .btn:not(.primary) { flex-direction: row; gap: 8px; min-height: 46px; font-size: var(--fs-sm);
+  background: linear-gradient(180deg, #2b3646, var(--surface-2, #222b37)); border-color: var(--stroke-hi, #586a80); box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }
+.showroom-view .show-hero .hero-acts .btn:not(.primary) .ico-svg { width: 20px; height: 20px; }
+.showroom-view .show-hero .hero-details { border-radius: var(--r-md, 12px); background: var(--surface-1, #19212b); border: 1px solid var(--stroke, #3d4a5a); }
+.showroom-view .show-hero .hero-details > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 48px; padding: 12px 34px 10px 12px; position: relative;
+  cursor: pointer; list-style: none; font-size: var(--fs-sm); font-weight: var(--w-heavy); }
+.showroom-view .show-hero .hero-details > summary::-webkit-details-marker { display: none; }
+.showroom-view .show-hero .hero-details > summary small { font-size: var(--fs-2xs); font-weight: var(--w-strong); color: var(--muted); }
+.showroom-view .show-hero .hero-details > summary::after { content: ''; position: absolute; right: 14px; top: 17px; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .18s; }
+.showroom-view .show-hero .hero-details[open] > summary::after { transform: rotate(225deg); top: 21px; }
+.showroom-view .show-hero .hero-details > .hero-lines, .showroom-view .show-hero .hero-details > .hero-more { padding: 0 12px 12px; }
+.showroom-view .showtitle h2 { font-size: var(--fs-md); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.reduced .showroom-view .show-hero .hero-details > summary::after { transition: none; }
+/* A long toast used to shrink to half the screen (left: 50% leaves half the width for an absolute box), so it wrapped
+   into a tall column over the goal card and the board. It now takes the width its text needs, up to the screen. */
+.toast { width: max-content; box-sizing: border-box; }
+.sheet .row.toggle-row { cursor: pointer; min-height: 48px; }

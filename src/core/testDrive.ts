@@ -102,7 +102,7 @@ export function candidatesFor(s: GameState, car: CarId, family: Family): Candida
     if (fittedPart && Math.min(fittedPart.t, cap) === Math.min(p.t, cap) && fittedPart.q === p.q) continue;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ family, tier: p.t, quality: p.q, source: src, partId: p.id, label: `T${p.t} ${famName(family)}${p.q !== 'std' ? ` (${p.q === 'mint' ? 'Mint' : 'Polished'})` : ''} · ${src === 'shelf' ? 'on the shelf' : 'on the bench'}` });
+    out.push({ family, tier: p.t, quality: p.q, source: src, partId: p.id, label: `T${p.t} ${famName(family)}${p.q !== 'std' ? ` (${p.q === 'mint' ? 'Mint' : 'Polished'})` : ''} · ${src === 'shelf' ? 'in Parts Storage' : 'on the bench'}` });
   }
   const have = Math.max(fittedPart ? Math.min(fittedPart.t, cap) : 0, ...owned.map((o) => Math.min(o.p.t, cap)));
   const maxOrder = orderMaxTier(s);

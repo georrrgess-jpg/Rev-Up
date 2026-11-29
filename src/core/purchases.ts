@@ -127,7 +127,7 @@ export function purchaseInfo(s: GameState, id: string): PurchaseInfo | null {
       if (!k) return null;
       const n = kitCount(s, k.id as KitId);
       return finish(s, { id, kind: 'kit', name: k.name, price: kitPrice(s), currency: 'scrap', maxed: n >= KIT_SHELF_MAX,
-        benefit: `${k.effect} for one live race (armed in Pit Setup; used only when the race counts) · ${n} of ${KIT_SHELF_MAX} on the shelf`,
+        benefit: `${k.effect} for one live race (armed in Pit Setup; used only when the race counts) · ${n} of ${KIT_SHELF_MAX} made`,
         locked: fabOpen(s) ? null : 'The Fab bench opens with your 4th car' });
     }
     case 'restore': {

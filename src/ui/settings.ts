@@ -19,7 +19,10 @@ export function openSettings(app: App) {
     const toggle = (label: string, desc: string, get: () => boolean, set: (v: boolean) => void) => {
       const b = h('button', { class: 'toggle', role: 'switch', 'aria-checked': String(get()), 'aria-label': label });
       b.addEventListener('click', () => { set(!get()); b.setAttribute('aria-checked', String(get())); });
-      return h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 't' }, label), h('div', { class: 'd' }, desc)), b);
+      // 1.16: the whole row is the tap target (a tap on the label used to do nothing)
+      const row = h('div', { class: 'row toggle-row' }, h('div', { class: 'grow' }, h('div', { class: 't' }, label), h('div', { class: 'd' }, desc)), b);
+      row.addEventListener('click', (e) => { if (e.target !== b) b.click(); });
+      return row;
     };
     /** A 0–10 step slider for one bus; applies live while dragging, saves on release. */
     const volume = (label: string, desc: string, key: 'musicVol' | 'sfxVol', def: number, apply: (v: number) => void, sample?: () => void) => {

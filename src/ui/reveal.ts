@@ -30,6 +30,9 @@ const ROOMS: Record<string, { wall: [number, number, number]; spot: string; floo
   ardent: { wall: [150, 70, 20], spot: '255,236,214', floor: '#0d0704', rim: '#f26a1b' },
   meridian: { wall: [40, 80, 160], spot: '226,238,255', floor: '#04070e', rim: '#e8edf3' },
   tempest: { wall: [10, 90, 110], spot: '200,250,255', floor: '#020709', rim: '#5ef2ff' },
+  // 1.16 Night Shift: a pale mint paddock for the featherweight; a navy-and-amber turbo bay for the Monsoon
+  wisp: { wall: [60, 140, 105], spot: '236,255,240', floor: '#050c08', rim: '#9fe0c0' },
+  monsoon: { wall: [30, 50, 110], spot: '255,226,170', floor: '#04060d', rim: '#f2b134' },
 };
 
 /**

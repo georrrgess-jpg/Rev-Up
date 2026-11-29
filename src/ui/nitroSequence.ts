@@ -33,6 +33,8 @@ export const NITRO_STYLE: Record<string, NitroStyle> = {
   mako: { family: 'flame', glow: [255, 190, 60], sound: 'roar', pitch: 0.9 },
   ardent: { family: 'flame', glow: [255, 170, 60], sound: 'roar', pitch: 1.4 },
   meridian: { family: 'flame', glow: [120, 175, 255], sound: 'roar', pitch: 0.7 },
+  wisp: { family: 'flame', glow: [150, 255, 200], sound: 'roar', pitch: 1.45 }, // 1.16
+  monsoon: { family: 'flame', glow: [255, 180, 70], sound: 'roar', pitch: 0.8 }, // 1.16
   super: { family: 'trail', glow: [190, 140, 255], sound: 'jet', pitch: 1 },
   proto: { family: 'trail', glow: [90, 255, 230], sound: 'jet', pitch: 1.15 },
   sovereign: { family: 'trail', glow: [255, 214, 160], sound: 'jet', pitch: 0.85 },

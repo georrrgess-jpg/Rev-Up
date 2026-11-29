@@ -46,7 +46,10 @@ export type GameEvent =
   | { type: 'donate'; id: number; car: CarId; family: Family; tier: number; q: Quality; pts: number; stage: number; stageUp: boolean }
   | { type: 'fabricate'; kit: string; cost: number }
   | { type: 'armKit'; kit: string; on: boolean }
-  | { type: 'kitsUsed'; kits: string[] };
+  | { type: 'kitsUsed'; kits: string[] }
   // ---- end Scrap & surplus
+  // ---- 1.16 Race Weekends (core/weekend.ts) and Workshop Orders (core/orders.ts)
+  | { type: 'weekend'; id: string; round: number; points: number; counted: boolean; done: boolean; champion: boolean; reward?: string }
+  | { type: 'order'; id: string; used: number[]; reward: string };
 
 export const sameRef = (a: SlotRef, b: SlotRef) => a.zone === b.zone && a.i === b.i;

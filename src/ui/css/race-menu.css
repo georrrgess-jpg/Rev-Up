@@ -1,0 +1,101 @@
+/* =====================================================================================================================
+   1.16 Race menu (RACEMENU): goal strip, the pick, sort bar, compact event rows that open on a tap, locked fold.
+   Selectors start at .race-view so they win over the shared skin (loaded later) without !important.
+   ===================================================================================================================== */
+
+/* ---- Working toward: the goal, what is missing, one action */
+.race-view .rm-goal { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 10px 8px 12px; border-radius: var(--r-md, 12px);
+  background: var(--surface-1, var(--panel)); border: 1px solid var(--stroke, var(--line)); }
+.race-view .rm-goal .grow { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.race-view .rm-goal small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.race-view .rm-goal b { font-size: var(--fs-md); font-weight: var(--w-heavy); line-height: var(--lh-tight); overflow-wrap: anywhere; }
+.race-view .rm-goal .rm-miss { font-size: var(--fs-xs); color: var(--amber2); line-height: 1.3; overflow-wrap: anywhere; }
+.race-view .rm-goal .bar { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: #2c3542; overflow: hidden; }
+.race-view .rm-goal .bar i { display: block; height: 100%; background: var(--amber2); border-radius: 2px; }
+.race-view .rm-goal .btn { flex: none; min-height: 44px; gap: 5px; }
+.race-view .rm-goal .btn .ico-svg { width: 16px; height: 16px; }
+.race-view .rm-goal.ready { border-color: var(--gold); background: linear-gradient(120deg, rgba(255,215,94,.14), var(--surface-1, var(--panel)) 60%); }
+
+/* ---- type line: race type · rule · stars (tags never split: see .tag in style.css) */
+.race-view .rm-type { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; font-size: var(--fs-xs); color: var(--muted); }
+.race-view .rm-type .rm-kind { font-weight: var(--w-strong); color: var(--text); white-space: nowrap; }
+.race-view .rm-type .tag { margin: 0; font-size: var(--fs-2xs); font-weight: var(--w-heavy); padding: 1px 6px; border-radius: 6px; background: rgba(255,206,135,.14); color: var(--amber2); text-transform: none; }
+.race-view .rm-type .tag.boss { background: var(--red); color: #fff; text-transform: uppercase; }
+.race-view .rm-type .tag.rule { background: rgba(142,211,250,.14); color: var(--blue); }
+.race-view .rm-type .rm-any { font-size: var(--fs-2xs); color: var(--dim); white-space: nowrap; }
+
+/* ---- reward on the shared basis; one-time bonus apart */
+.race-view .rm-pay { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.race-view .rm-pay .rm-cash { color: var(--green); font-weight: var(--w-heavy); }
+.race-view .rm-pay .rm-rep { color: var(--amber2); font-weight: var(--w-heavy); }
+.race-view .rm-pay .rm-bonus { font-size: var(--fs-2xs); font-weight: var(--w-heavy); color: var(--gold); padding: 1px 6px; border-radius: 999px; border: 1px dashed rgba(255,215,94,.55); white-space: nowrap; }
+.race-view .rm-pay.big .rm-cash, .race-view .rm-pay.big .rm-rep { font-size: var(--fs-xl); }
+
+/* ---- the pick */
+.race-view .rm-lead .rm-type { margin: 2px 0 0; }
+.race-view .rm-lead .feat-reward { flex-direction: column; align-items: flex-start; gap: 2px; }
+.race-view .rm-lead .feat-reward .rm-basis-l { display: inline-flex; align-items: center; gap: 6px; }
+.race-view .rm-lead .feat-reward .rm-basis-l .ico-svg { width: 16px; height: 16px; }
+.race-view .rm-lead.flash, .race-view .rm-row.flash { animation: rmFlash 1s ease-out; }
+@keyframes rmFlash { 0% { box-shadow: 0 0 0 3px var(--amber2); } 100% { box-shadow: 0 0 0 0 rgba(255,206,135,0); } }
+
+/* ---- all races: title, basis, sort and filter */
+.race-view .rm-all-head { display: grid; gap: 8px; margin: 14px 0 8px; scroll-margin-top: 4px; }
+.race-view .rm-all-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.race-view .rm-all-title .feat-label { font-size: var(--fs-md); font-weight: var(--w-heavy); color: var(--text); letter-spacing: 0; text-transform: none; }
+.race-view .rm-basis { font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-strong); }
+.race-view .rm-sort { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 999px; background: #1a212b; border: 1px solid var(--line); }
+.race-view .rm-sort .chip { justify-content: center; min-height: 40px; padding: 4px 6px; border-radius: 999px; font-size: var(--fs-sm); font-weight: var(--w-heavy); color: var(--muted); background: transparent; border: 0; white-space: nowrap; }
+.race-view .rm-sort .chip.on { background: var(--amber2); color: var(--amber-ink); }
+.race-view .rm-all-head .race-filter { justify-self: start; }
+@media (max-width: 359px) { .race-view .rm-sort .chip { font-size: var(--fs-xs); padding-inline: 2px; } }
+
+/* ---- rows: one tap target with name / type / reward; opened rows show actions and details */
+.race-view .rm-row { display: block; padding: 0; overflow: hidden; }
+.race-view .rm-row .rm-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; width: 100%; min-height: 56px; padding: 9px 10px 9px 12px;
+  background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.race-view .rm-row .rm-head > * { grid-column: 1; min-width: 0; }
+.race-view .rm-row .rm-head .rm-chev { grid-column: 2; grid-row: 1 / span 3; width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: 0 4px 4px; transition: transform .18s; }
+.race-view .rm-row.sel .rm-head .rm-chev { transform: rotate(225deg); margin-bottom: -4px; }
+.race-view .rm-row .rm-head .name { font-size: var(--fs-md); font-weight: var(--w-heavy); line-height: var(--lh-tight); overflow-wrap: break-word; }
+.race-view .rm-row .rm-head .rm-pay { margin-top: 4px; font-size: var(--fs-sm); }
+.race-view .rm-row .tag.pick { margin-left: 6px; background: var(--amber); color: var(--amber-ink); }
+.race-view .rm-row.sel { border-color: var(--amber2); box-shadow: 0 0 0 1px rgba(255,206,135,.35); }
+.race-view .rm-row .rm-more { padding: 0 10px 8px 12px; border-top: 1px solid rgba(255,255,255,.07); }
+.race-view .rm-row .rm-reason { margin: 8px 0; font-size: var(--fs-sm); color: var(--muted); line-height: 1.35; }
+.race-view .rm-row .rm-reason .diff { margin-right: 4px; }
+.race-view .rm-row .row-btns { display: flex; justify-content: flex-end; gap: 6px; margin: 4px 0 2px; }
+.race-view .rm-row .row-btns .btn { min-height: 46px; min-width: 56px; }
+.race-view .rm-row .row-btns .rm-go { flex: 0 1 150px; }
+.race-view .rm-row .event-detail { margin-top: 4px; }
+.race-view .rm-row .rm-course { font-size: var(--fs-xs); color: var(--muted); }
+.race-view .racelist.hide-done .rm-row.st-done.sel { display: block; }
+.race-view .rm-rows .all-won { display: none; }
+.race-view .racelist.hide-done .rm-rows:not(:has(.rm-row:not(.st-done))) .all-won { display: block; }
+
+/* ---- locked: folded away at the end, each with what opens it */
+.race-view .rm-locked { margin: 10px 0 8px; border-radius: var(--r-md, 12px); border: 1px solid var(--line); background: rgba(0,0,0,.18); }
+.race-view .rm-locked > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 12px; font-weight: var(--w-heavy); color: var(--muted); cursor: pointer; list-style: none; flex-wrap: wrap; }
+.race-view .rm-locked > summary::-webkit-details-marker { display: none; }
+.race-view .rm-locked > summary small { font-weight: var(--w-strong); font-size: var(--fs-2xs); color: var(--dim); margin-left: auto; }
+.race-view .rm-locked > summary .ico-svg { width: 16px; height: 16px; }
+.race-view .rm-locked .rm-row { margin: 0 8px 8px; opacity: .78; border-left: 4px solid #4a5462; }
+.race-view .rm-locked .rm-row .rm-head { cursor: default; grid-template-columns: 1fr; }
+.race-view .rm-locked .rm-why { margin-top: 3px; font-size: var(--fs-xs); color: var(--amber2); }
+
+/* ---- 1.16 result card: the reward put to use (one line, the primary button below it, one quiet alternative) */
+.result .use-now { margin: -2px 0 10px; padding: 8px 10px; border-radius: 12px; background: rgba(164,219,155,.08); border: 1px solid rgba(164,219,155,.35); }
+.result .use-now p { margin: 0; font-size: var(--fs-sm); line-height: 1.35; color: var(--text); }
+.result .use-now p + p { margin-top: 4px; }
+.result .use-now .wk-line b { color: var(--amber2); }
+.result .use-now .use-alt { width: 100%; min-height: 44px; margin-top: 8px; justify-content: center; }
+.result .use-now .use-alt small { display: block; font-size: var(--fs-2xs); font-weight: var(--w-strong); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* the opened row's Race button: the strongest control in the row (the pick's Race stays the screen's primary) */
+.race-view .rm-row .row-btns .rm-go { border-color: var(--amber2); color: var(--amber2); background: rgba(255,206,135,.1); }
+.result .use-now .use-lead { display: none; }
+.result .card.fr-card .use-now .use-lead { display: flex; }
+@media (max-height: 640px) {
+  .race-view .rm-lead .feat-reward { padding: 6px 10px; margin-bottom: 8px; }
+  .race-view .rm-pay.big .rm-cash, .race-view .rm-pay.big .rm-rep { font-size: var(--fs-lg); }
+}

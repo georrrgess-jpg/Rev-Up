@@ -11,6 +11,7 @@ import { computeLoadout, fitScore } from './loadout';
 import { overSteps, overbuiltText } from './overbuilt'; // Parts Progression
 import type { CarMastery, EventRecord, GameState, LastResult, LeanOutcome, Part } from './state';
 import { mph } from './units';
+import * as WK from './weekend'; // 1.16 Race Weekends
 
 export const PRINTER_BANK_CAP = 10; // printer pauses with this many unopened printer crates
 
@@ -493,7 +494,7 @@ export function upgradeEffect(s: GameState, id: UpgradeId): { now: string; next:
     }
     // 1.9 Garage paths: what each rank does, from the same constants the rules read
     case 'storage': {
-      const at = (l: number) => [`Shelf holds ${SHELF_SLOTS[Math.min(l, SHELF_SLOTS.length - 1)]} parts`, l >= AUTO_SHELF_RANK ? 'reward parts overflow onto it' : '', l >= SHELF_SORT_RANK ? 'one-tap store over-cap' : ''].filter(Boolean).join(' · ');
+      const at = (l: number) => [`Storage holds ${SHELF_SLOTS[Math.min(l, SHELF_SLOTS.length - 1)]} parts`, l >= AUTO_SHELF_RANK ? 'reward parts overflow onto it' : '', l >= SHELF_SORT_RANK ? 'one-tap store over-cap' : ''].filter(Boolean).join(' · ');
       return { now: at(lvl), next: at(lvl + 1) };
     }
     case 'workshop': {
@@ -514,6 +515,13 @@ export function upgradeEffect(s: GameState, id: UpgradeId): { now: string; next:
 
 export function eventUnlocked(s: GameState, e: RaceEvent): { ok: boolean; why: string; switchCar?: CarId } {
   if (e.heatOf) return { ok: false, why: `Raced as part of ${eventById(e.heatOf).name}` };
+  // 1.16 a Race Weekend round: the weekend's own requirements, then the round order (next round, or a quick retry)
+  if (e.roundOf) {
+    const parent = eventUnlocked(s, eventById(e.roundOf));
+    if (!parent.ok) return parent;
+    const r = WK.roundOpen(s, e);
+    return { ok: r.ok, why: r.why };
+  }
   if (e.requires.car && !s.owned.includes(e.requires.car)) return { ok: false, why: `Unlock the ${carById(e.requires.car).model}` };
   if (e.requires.beatBoss && !s.bosses.includes(e.requires.beatBoss)) return { ok: false, why: `Beat ${RIVALS[e.requires.beatBoss].name}` };
   // 1.10: a series round you keep finishing on the podium no longer blocks the next one (PERSIST_PODIUMS, as for an
@@ -533,6 +541,14 @@ export function eventReason(s: GameState, e: RaceEvent): string {
   const u = eventUnlocked(s, e);
   if (!u.ok) return u.why;
   const g = goalStatus(s);
+  if (e.weekend) {
+    const w = WK.readWeekend(s, e.id);
+    const n = WK.nextIndex(w);
+    const opens = unlockedBy(e);
+    if (n === 0) return `${e.weekend.rounds.length} rounds, points carry over${opens && !s.owned.includes(opens.id) ? ` · win it for the road to the ${opens.model}` : ''}`;
+    if (n < e.weekend.rounds.length) return `Round ${n + 1} of ${e.weekend.rounds.length} next · you are ${ordinalShort(WK.overallPlace(s, e.id, w))} on points`;
+    return w.runWon ? 'Weekend won · run it again for the round purses' : `Finished ${ordinalShort(WK.overallPlace(s, e.id, w))} on points · retry the last round`;
+  }
   if (e.knockout) {
     const n = (s.knockout?.heat ?? 0);
     const h0 = eventById(e.knockout.heats[n]);
@@ -573,7 +589,7 @@ export function eventReason(s: GameState, e: RaceEvent): string {
 export const unlockedBy = (e: RaceEvent): CarClass | undefined => ENABLED_CARS.find((c) => c.unlock?.event === e.id);
 
 export const canQuickRace = (s: GameState, e: RaceEvent) =>
-  !e.boss && !e.timeAttack && !e.speedTrap && !e.knockout && !e.heatOf && (s.events[e.id]?.wins ?? 0) > 0 && eventUnlocked(s, e).ok;
+  !e.weekend && !e.roundOf && !e.boss && !e.timeAttack && !e.speedTrap && !e.knockout && !e.heatOf && (s.events[e.id]?.wins ?? 0) > 0 && eventUnlocked(s, e).ok;
 
 export interface Payout {
   cash: number;
@@ -797,6 +813,9 @@ export function commitRace(s: GameState, input: CommitInput, events: GameEvent[]
     else s.knockout = null;
     heat = { name: e.name, n: idx + 1, of: heats.length, advance: e.advance ?? 1, advanced, champion, next: advanced && !last ? eventById(heats[idx + 1]).name : undefined };
   }
+  // 1.16 Race Weekend round: points (once per round; a retry keeps the better result), standings, and the weekend's
+  // settle and reward after the last round — before the unlock check below, so a weekend that opens a car opens it now
+  const weekend = e.roundOf && input.mode === 'live' ? WK.commitRound(s, e, o, input.raceId, pr.car, events) : undefined;
   // Class meet trophy: a Showroom badge for the first live win.
   let trophy: string | undefined;
   if (e.trophy && input.mode === 'live' && o.place === 1 && !s.badges.includes(e.trophy)) {
@@ -816,7 +835,7 @@ export function commitRace(s: GameState, input: CommitInput, events: GameEvent[]
     raceId: input.raceId, eventId: e.id, place: o.place, mode: input.mode, time: o.playerTime, gapText: o.gapText,
     cash: pay.cash + bossCash + medalCash + starPay, rep: pay.rep, crates: pay.crates + (pay.bossReward?.crates ?? 0) + medalCrates, precision: pay.precision,
     firstClear: pay.firstClear, boss: pay.boss, perfects: o.perfects, nitroUsed: input.mode === 'live' ? o.nitroUsed : 0,
-    personalBest, signatureFinish, freshRep: pay.freshRep, medal, newMedals, nextMedal, trophy, newStars, heat,
+    personalBest, signatureFinish, freshRep: pay.freshRep, medal, newMedals, nextMedal, trophy, newStars, heat, ...(weekend ? { weekend } : {}),
     ...(trapMphNow !== undefined ? { trapMph: trapMphNow, trapKmh: Math.round(trapMphNow * 1.609344) } : {}),
     ...(earned.length ? { earnedStyle: earned } : {}),
     breakdown: [
@@ -840,7 +859,10 @@ export function startRace(s: GameState, eventId: string, now: number): { ok: boo
   const u = eventUnlocked(s, e);
   if (!u.ok) return { ...u, eventId };
   // The Main Event: race the next heat (the knockout starts at heat 1 when nothing is in progress)
-  const raceId = e.knockout ? e.knockout.heats[s.knockout?.heat ?? 0] : eventId;
+  // 1.16 a Race Weekend: race its next round (or retry the last one of a finished, unwon run)
+  const wkRound = e.weekend ? WK.roundToRace(s, e.id) : undefined;
+  if (wkRound === null) return { ok: false, why: `${e.name} won — run it again from its card`, eventId };
+  const raceId = wkRound ?? (e.knockout ? e.knockout.heats[s.knockout?.heat ?? 0] : eventId);
   s.raceSeed = (Math.imul(s.raceSeed, 1664525) + 1013904223) >>> 0;
   s.pendingRace = { id: s.raceSeed, eventId: raceId, car: s.activeCar, seed: s.raceSeed, startedAt: now };
   return { ok: true, why: '', eventId: raceId };

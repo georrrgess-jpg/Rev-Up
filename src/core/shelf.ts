@@ -1,4 +1,4 @@
-// 1.9 Parts Shelf: storage off the merge board, and immediate uses for surplus parts.
+// 1.9 Parts Shelf, shown to players as Parts Storage (1.16): storage off the merge board, and immediate uses for surplus parts.
 //
 // The shelf (`s.shelf`, a compact list of parts) holds parts you are not merging now: over-cap parts waiting for a
 // later car, spares, keepers. Shelf parts never merge and never count as merge ingredients until you move
@@ -21,7 +21,7 @@ import {
 } from '../data/tables';
 import { allParts, firstFree, getPart, isFavorite, openCrates, orderMaxTier, scrapPart, setPart, shelfCap, shelfFree, shelfParts } from './board';
 import type { GameEvent, SlotRef } from './events';
-import { fitted } from './install';
+import { fitted, upgradesFor } from './install';
 import { partOnCar } from './overbuilt'; // Parts Progression
 import { goalStatus, upgradeCost, upgradeCreditOf, upgradeListCost, upgradeLock } from './progression';
 import type { GameState, Part } from './state';
@@ -36,7 +36,7 @@ const name = (p: Pick<Part, 'f' | 't'>) => `T${p.t} ${FAMILIES[p.f].name}`;
 export function storePart(s: GameState, from: SlotRef): GameEvent[] {
   const p = getPart(s, from);
   if (!p) return [{ type: 'invalid', reason: 'Nothing there to store' }];
-  if (shelfFree(s) <= 0) return [{ type: 'invalid', reason: `The shelf is full (${shelfCap(s)} parts) — move a part back, use some surplus, or grow it in the Shop's Garage tab` }];
+  if (shelfFree(s) <= 0) return [{ type: 'invalid', reason: `Parts Storage is full (${shelfCap(s)} parts). The part stays where it is: fit or move a stored part out, or add room in the Shop's Garage tab` }];
   setPart(s, from, null);
   (s.shelf ??= []).push(p);
   s.shelf = s.shelf.filter(Boolean);
@@ -52,16 +52,16 @@ export function storeParts(s: GameState, ids: number[]): GameEvent[] {
     storePart(s, at);
     n++;
   }
-  return n ? [] : [{ type: 'invalid', reason: shelfFree(s) <= 0 ? 'The shelf is full' : 'Those parts are not on the bench' }];
+  return n ? [] : [{ type: 'invalid', reason: shelfFree(s) <= 0 ? `Parts Storage is full (${shelfCap(s)} parts)` : 'Those parts are not on the board' }];
 }
 
 /** Move a shelf part back to the bench (first free cell, or `to` when it is empty). Refused when there is no room. */
 export function unstorePart(s: GameState, id: number, to?: SlotRef): GameEvent[] {
   const list = shelfParts(s);
   const p = list.find((x) => x.id === id);
-  if (!p) return [{ type: 'invalid', reason: 'That part is not on the shelf' }];
+  if (!p) return [{ type: 'invalid', reason: 'That part is not in Parts Storage' }];
   const at = to && !getPart(s, to) && inRange(s, to) ? to : firstFree(s);
-  if (!at) return [{ type: 'invalid', reason: 'No room on the bench or rack — merge a pair or store a part first' }];
+  if (!at) return [{ type: 'invalid', reason: NO_ROOM }];
   s.shelf = list.filter((x) => x.id !== id);
   setPart(s, at, p);
   return [{ type: 'place', at, family: p.f, tier: p.t, source: 'shelf' }];
@@ -74,7 +74,7 @@ export function unstorePart(s: GameState, id: number, to?: SlotRef): GameEvent[]
 export function fitFromShelf(s: GameState, id: number, car: CarId): GameEvent[] {
   const list = shelfParts(s);
   const p = list.find((x) => x.id === id);
-  if (!p) return [{ type: 'invalid', reason: 'That part is not on the shelf' }];
+  if (!p) return [{ type: 'invalid', reason: 'That part is not in Parts Storage' }];
   if (!s.owned.includes(car)) return [{ type: 'invalid', reason: 'Not your car' }];
   if (!ACTIVE_FAMILIES.includes(p.f)) return [{ type: 'invalid', reason: `${FAMILIES[p.f].plural} can't be fitted yet` }];
   s.installed ??= {};
@@ -86,6 +86,27 @@ export function fitFromShelf(s: GameState, id: number, car: CarId): GameEvent[] 
   // one install event (no bench cell is involved: `from` is a placeholder and the outgoing part is on the shelf, so
   // outgoingId stays null for the bench animations)
   return [{ type: 'install', car, family: p.f, partId: p.id, from: { zone: 'tray', i: -1 }, outgoingId: null }];
+}
+
+/** Said when a stored part has nowhere to go: what to do, and that nothing moved. */
+export const NO_ROOM = 'No room on the board or spare rack. The part stays in Storage: merge a pair or recycle a part, then try again';
+
+export type StorageFit = 'up' | 'fits' | 'down' | 'over' | 'no';
+/** 1.16 Parts Storage: whether a part fits the car you drive, in one word and one short line.
+ *  'up' beats what is fitted · 'fits' runs at full strength · 'down' fits but is below what is fitted · 'over' fits but
+ *  runs capped (and is no better than what is fitted) · 'no' can't be fitted yet. */
+export function storageFit(s: GameState, p: Pick<Part, 'f' | 't' | 'q'> & { id?: number }): { kind: StorageFit; text: string } {
+  const car = carById(s.activeCar);
+  if (!ACTIVE_FAMILIES.includes(p.f)) return { kind: 'no', text: `${FAMILIES[p.f].plural} can't be fitted yet` };
+  const now = fitted(s, s.activeCar)[p.f];
+  const up = upgradesFor(s, p as Part).includes(s.activeCar);
+  if (p.t > car.cap) {
+    const here = partOnCar(s, { f: p.f, t: p.t }, s.activeCar);
+    return { kind: up ? 'up' : 'over', text: `Over the ${car.model}'s T${car.cap} cap: runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}` };
+  }
+  if (up) return { kind: 'up', text: now ? `Better than the fitted T${now.t} on your ${car.model}` : `Fills the empty slot on your ${car.model}` };
+  if (now && now.t > p.t) return { kind: 'down', text: `Fits your ${car.model}, below its fitted T${now.t}` };
+  return { kind: 'fits', text: `Fits your ${car.model}${now ? ` (same as its fitted T${now.t})` : ''}` };
 }
 
 const inRange = (s: GameState, r: SlotRef) => r.i >= 0 && r.i < (r.zone === 'board' ? s.board.length : s.tray.length);
@@ -142,9 +163,9 @@ export const overCapParts = (s: GameState): Part[] => allParts(s).filter((p) => 
 
 /** One tap (Storage rank 3): every over-cap bench part onto the shelf, as many as fit. */
 export function storeOverCap(s: GameState): GameEvent[] {
-  if ((s.upgrades.storage ?? 0) < SHELF_SORT_RANK) return [{ type: 'invalid', reason: 'One-tap storing opens with Parts Shelf rank 3' }];
+  if ((s.upgrades.storage ?? 0) < SHELF_SORT_RANK) return [{ type: 'invalid', reason: 'One-tap storing opens with Parts Storage rank 3' }];
   const ids = overCapParts(s).map((p) => p.id);
-  if (!ids.length) return [{ type: 'invalid', reason: 'No over-cap parts on the bench' }];
+  if (!ids.length) return [{ type: 'invalid', reason: 'No over-cap parts on the board' }];
   return storeParts(s, ids);
 }
 
@@ -217,7 +238,7 @@ export function tradePreview(s: GameState, ids: number[], family: Family, tier: 
   const value = Math.floor(parts.reduce((a, p) => a + tradeValue(s, p), 0));
   const base = { cost, value, lost: Math.max(0, value - cost), used: parts.map((p) => p.id), family, tier };
   if (!ACTIVE_FAMILIES.includes(family) || !Number.isInteger(tier) || tier < 1 || tier > orderMaxTier(s)) return { ...base, ok: false, why: `T${tier} parts can't be traded for yet (up to T${orderMaxTier(s)})` };
-  if (!parts.length) return { ...base, ok: false, why: 'Pick unstarred parts from the shelf or bench' };
+  if (!parts.length) return { ...base, ok: false, why: 'Pick unstarred parts from Storage or the board' };
   if (parts.some((p) => p.f === family && p.t >= tier)) return { ...base, ok: false, why: `Trading a ${name({ f: family, t: tier })} or better for a ${name({ f: family, t: tier })} gains nothing` };
   if (value < cost) return { ...base, ok: false, why: `${value} of ${cost} — add ${cost - value} more trade value` };
   return { ...base, ok: true, why: '' };
@@ -281,7 +302,7 @@ export function contributePreview(s: GameState, ids: number[], id: UpgradeId): C
   if (list === null) return { ...base, ok: false, why: 'That upgrade is maxed' };
   const lock = upgradeLock(s, id);
   if (lock) return { ...base, ok: false, why: lock };
-  if (!parts.length) return { ...base, ok: false, why: 'Pick unstarred parts from the shelf or bench' };
+  if (!parts.length) return { ...base, ok: false, why: 'Pick unstarred parts from Storage or the board' };
   const floor = ceilStep(list * (1 - CONTRIBUTE_MAX_SHARE)); // the lowest the price can go
   const after = Math.max(floor, ceilStep(before - raw));
   const capped = before - raw < floor;
@@ -309,7 +330,7 @@ export function recycleTowardPreview(s: GameState, ids: number[], family: Family
   const total = s.scrap + scrap;
   const base = { used: parts.map((p) => p.id), scrap, total, cost, orders: total >= cost, family, tier };
   if (!ACTIVE_FAMILIES.includes(family) || !Number.isInteger(tier) || tier < 1 || tier > orderMaxTier(s)) return { ...base, orders: false, ok: false, why: `T${tier} isn't sold yet (up to T${orderMaxTier(s)})` };
-  if (!parts.length) return { ...base, ok: false, why: 'Pick unstarred parts from the shelf or bench' };
+  if (!parts.length) return { ...base, ok: false, why: 'Pick unstarred parts from Storage or the board' };
   return { ...base, ok: true, why: '' };
 }
 /** Recycle the parts; if the scrap then covers the order, place it in the same transaction. */

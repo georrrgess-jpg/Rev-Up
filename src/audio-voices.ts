@@ -135,6 +135,17 @@ export const ENGINES: Record<string, EngineSpec> = {
     cut: [1300, 4600], q: 0.7, formants: [[1200, 3, 1.2]], drive: 0.6, rasp: 0.05, raspHz: 4800, turbo: 0.35, turboHz: [3800, 4800], whine: 0.95, whineRatio: 6.2, gain: 1.91,
     fire: 'electric', banks: 2, pulse: 4, rough: 0, pipe: [3, 0.12], induct: 0 },
 
+  // Wisp S (1.16): a tiny, high-revving featherweight four — buzzy-sweet and raspy, all intake, very short pulses,
+  // a little cam step near the top and a light pop on the lift
+  wisp: { layout: 'I4 1.3 featherweight, high-rev', cyl: 4, tilt: 0.5, odd: 0.42, sub: 0.03, subRatio: 0.5, lope: 0.04, lopeRatio: 0.25,
+    cut: [1050, 4200], q: 1.5, formants: [[1300, 5, 2.4], [3100, 3, 2.6]], drive: 2.3, rasp: 0.5, raspHz: 3200, vtec: 0.78, crackle: 0.18, gain: 1.75,
+    fire: 'even', pulse: 5, rough: 0.05, pipe: [3.3, 0.36], induct: 0.75 },
+  // Monsoon GT-T (1.16): a big single-turbo straight six — deep, smooth exhaust, a loud climbing whistle and a
+  // fluttering blow-off on every lift
+  monsoon: { layout: 'I6 3.0 big single turbo', cyl: 6, tilt: 0.9, odd: 0.12, sub: 0.12, subRatio: 0.5, lope: 0.05, lopeRatio: 1 / 6,
+    cut: [560, 2700], q: 1.3, formants: [[170, 5, 1.2], [520, 4, 1.4], [1700, 2, 1.6]], drive: 2.2, rasp: 0.14, raspHz: 1500, turbo: 1.0, turboHz: [2000, 4600], flutter: true, crackle: 0.35, gain: 1.75,
+    fire: 'even', pulse: 10, rough: 0.05, pipe: [6.4, 0.4], induct: 0.2 },
+
   // ---- voices for the opponent-only cars (src/data/rivalCars.ts RIVAL_LOOKS → voice); pitch follows the rival's class
   // Pellet K-Van / Mote 660: a tiny buzzing kei triple
   kei: { layout: 'I3 660 kei', cyl: 3, tilt: 0.6, odd: 0.4, sub: 0.12, subRatio: 1 / 3, lope: 0.1, lopeRatio: 1 / 3,

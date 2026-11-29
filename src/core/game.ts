@@ -15,6 +15,8 @@ import * as G from './goals'; // 1.9 Next Goal
 import * as SH from './shelf'; // 1.9 Parts Shelf
 import * as CI from './circuit'; // 1.9 Circuit (Racing workstream)
 import * as BC from './buyCar'; // buy the next car for cash (after the Lumen RS)
+import * as WK from './weekend'; // 1.16 Race Weekends
+import * as OR from './orders'; // 1.16 Workshop Orders
 import { settleTutorialForExistingSave } from './tutorial';
 import { RaceOutcome, RaceSetup, RaceSim, leanOutcome } from './race';
 import { KV, LoadResult, loadGame, writeGame } from './save';
@@ -257,6 +259,27 @@ export class Game {
     return this.transact((d) => J.skipJob(d, jobId, now), now);
   }
   // ---- end Job Board
+  // ---- 1.16 Night Shift: Race Weekends (core/weekend.ts) and Workshop Orders (core/orders.ts)
+  /** Pick the gearing for a weekend's next round. */
+  setWeekendSetup(id: string, setup: import('../data/weekend').SetupId, now = Date.now()) {
+    return this.transact((d) => WK.setSetup(d, id, setup), now);
+  }
+  /** Run a finished weekend again from round 1 (its reward is never paid twice). */
+  restartWeekend(id: string, now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => WK.restartWeekend(d, id), now);
+  }
+  /** Fill a Workshop Order: exactly the shown parts out, the chosen reward in, in one transaction (or nothing). */
+  fillOrder(orderId: string, partIds: number[], reward: string, now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => {
+      const ev = OR.fillOrder(d, orderId, partIds, reward);
+      if (ev.length === 1 && ev[0].type === 'invalid') return ev;
+      ev.push(...B.openCrates(d));
+      return ev;
+    }, now);
+  }
+  // ---- end 1.16
   toggleFavorite(id: number, now = Date.now()) {
     return this.transact((d) => B.toggleFavorite(d, id), now);
   }
@@ -331,7 +354,7 @@ export class Game {
       setup = {
         eventId: r.eventId,
         seed: d.pendingRace!.seed,
-        player: { name: 'You', car: d.activeCar, stats: lo.stats, paint: d.paints[d.activeCar] ?? cls.paint, perfectMul: cls.perfectMul },
+        player: { name: 'You', car: d.activeCar, stats: WK.applySetup(d, r.eventId, lo.stats), paint: d.paints[d.activeCar] ?? cls.paint, perfectMul: cls.perfectMul }, // 1.16: a weekend round's gearing
         nitroCharges: d.nitro + CREW_NITRO,
         rivalShift: P.rivalShiftFor(raced), // tuned per event: clean rivals from the Coastal Highway on
         windowScale: d.stats.races === 0 ? 1.6 : 1, // the first race is practice: wider windows

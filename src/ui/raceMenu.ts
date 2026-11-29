@@ -1,5 +1,8 @@
-// The Race menu: one recommended event with the reason it suits your goal and build, then the catalogue.
-// Each event shows track type, difficulty, reward and requirements; rivals and full payouts sit behind a tap.
+// The Race menu (rebuilt 1.16): what you are working toward, one recommended event with one Race button, then every
+// race in one list sorted three ways (Recommended · Most Cash · Most Rep) on one payout basis (the 1st-place payout,
+// src/ui/raceSort.ts). Each row shows name, race type, the entry rule and the reward; a tap opens its actions, and
+// rules, rivals and prizes sit one more tap behind. Locked races fold away at the end. The picked race and the sort
+// are kept across Garage trips and reloads (App.raceCtx, revup:raceSort).
 // Live races (you drive: full purse and bonuses) and Quick Races (your crew drives while you merge: a share
 // of the purse, no bonuses) are labelled and priced apart. Owned by the mobile UX workstream.
 import { carStyle } from '../core/style';
@@ -9,7 +12,7 @@ import type { GameEvent } from '../core/events';
 import { computeLoadout, stockRuleLine, stockRuleTag } from '../core/loadout';
 import * as P from '../core/progression';
 import { mph } from '../core/units';
-import { DISTRICTS, EVENTS, FAMILIES, RIVALS, RaceEvent, TRACKS, TUNE_STAGES, carById, eventById, finishStripe, CREW_NITRO, nitroCapFor } from '../data/tables';
+import { DISTRICTS, FAMILIES, RIVALS, RaceEvent, TRACKS, TUNE_STAGES, carById, eventById, finishStripe, CREW_NITRO, nitroCapFor } from '../data/tables';
 import { drawCar } from '../render/car';
 import type { App, View } from './app';
 import { difficulty, fitStatus } from './benefit';
@@ -21,7 +24,11 @@ import { rivalRunsSection } from './rivalRuns';
 import { jobBoardSection } from './jobs';
 import { jobsUnlocked, readJobs } from '../core/jobs';
 import type { CarId } from '../data/tables';
-import { competitionSummary, hintFor } from './contracts';
+import { competitionSummary, currentGoal, hintFor, type GoalAction } from './contracts';
+import { runGoalAction } from './goalCard';
+import { weekendCard } from './weekend';
+import { eligibility, eventPay, listEvents, PAY_BASIS, raceType, SORTS, sortEvents, type EventPay, type RaceSort } from './raceSort';
+import './css/race-menu.css';
 import { icon } from './icons';
 import { onIdle, quietly, sizeCanvas, watchBox } from './artCache';
 
@@ -210,33 +217,36 @@ export class RaceView implements View {
     const cls = carById(s.activeCar);
     this.renderHead();
 
-    // Empty or improvable slots: say so before the player races, with the one action that fixes it.
+    // Empty or improvable slots: say so before the player races, with the one action that fixes it (a quiet tool:
+    // the screen's one primary action is the Race button on the pick).
     const fs = fitStatus(s);
     const fitMsg = fs.empty.length
       ? `${fs.empty.length === 1 ? `The ${FAMILIES[fs.empty[0]].name} slot is` : `${fs.empty.length} part slots are`} empty on your ${cls.model}. Empty slots add nothing.`
       : fs.better.length ? `${fs.better.length === 1 && fs.better[0] !== 'tires' ? `A better ${FAMILIES[fs.better[0]].name} is` : `Better ${fs.better.map((f) => FAMILIES[f].name).join(' and ')} are`} on your bench, not on the car.` : '';
     this.fitBar.hidden = !fitMsg;
     this.fitBar.replaceChildren(...(fitMsg ? [h('span', { class: 'grow' }, fitMsg),
-      h('button', { class: 'btn sm primary', 'data-coach': 'race-fit', onclick: () => openFitParts(this.app) }, 'Fit parts')] : []));
+      h('button', { class: 'btn sm', 'data-coach': 'race-fit', onclick: () => openFitParts(this.app, s.activeCar, undefined, { onClose: () => this.app.returnToRace() }) }, icon('fit'), 'Fit parts')] : []));
 
     const rec = P.recommendedEvent(s);
     const q = s.pendingQuick;
     const expanded = new Set(Array.from(this.list.querySelectorAll<HTMLDetailsElement>('details.event-detail[open]')).map((d) => d.dataset.event));
     for (const dd of Array.from(this.list.querySelectorAll<HTMLDetailsElement>('details.feat-rules[open]'))) expanded.add(`rules:${dd.dataset.event}`);
+    const lockedOpen = !!this.list.querySelector('details.rm-locked[open]');
     const nitroNote = `${s.nitro + CREW_NITRO} nitro${s.nitro ? '' : ' (crew)'}`; // banked charges plus the free crew charge
     const details = (e: RaceEvent) => {
       const p = P.purse(s, e);
       const quick = P.canQuickRace(s, e) || (!e.boss && !e.timeAttack && !e.speedTrap && !e.knockout);
       return h('details', { class: 'event-detail', 'data-event': e.id, ...(expanded.has(e.id) ? { open: '' } : {}) },
-        h('summary', {}, 'Rivals and payouts'),
+        h('summary', {}, 'Rules, rivals and prizes'),
         h('p', {}, e.blurb),
+        h('p', { class: 'rm-course' }, TRACKS[e.track].course, ` · ${TRACKS[e.track].favours}`),
         e.rivals.length ? h('div', { class: 'rivals' }, ...e.rivals.map((id) => RIVALS[id]).map((r) => h('div', {}, h('b', {}, r.name), h('span', { class: 'rv-car' }, ` · ${rivalCarModel(r)}`), ` · ${r.line}`))) : null,
         e.timeAttack ? null : h('table', { class: 'paytable' },
           h('tr', {}, h('th', {}, ''), ...p.live.slice(0, e.rivals.length + 1).map((_, i) => h('th', {}, ordinal(i + 1)))),
           h('tr', {}, h('th', {}, 'Live'), ...p.live.slice(0, e.rivals.length + 1).map((c) => h('td', {}, `$${c}`))),
           quick ? h('tr', { class: 'q' }, h('th', {}, 'Quick'), ...p.quick.slice(0, e.rivals.length + 1).map((c) => h('td', {}, `$${c}`))) : null,
           h('tr', { class: 'r' }, h('th', {}, 'Rep'), ...e.payout.rep.slice(0, e.rivals.length + 1).map((c) => h('td', {}, `${c}`)))),
-        h('p', {}, `Live only: +$${p.perfect} per Perfect boost (up to 2)${p.clean ? `, +$${p.clean} when every shift is clean` /* 1.10 (Progression) */ : ''}${p.firstClear ? `, +$${p.firstClear} for your first win` : ''}. Quick Race pays ${Math.round(p.quickShare * 100)}% of the live purse and no bonuses.`),
+        h('p', {}, `Live only: +$${p.perfect} per Perfect boost (up to 2)${p.clean ? `, +$${p.clean} when every shift is clean` : ''}${p.firstClear ? `, +$${p.firstClear} for your first win` : ''}. Quick Race pays ${Math.round(p.quickShare * 100)}% of the live purse and no bonuses.`),
         e.boss ? h('p', { class: 'event-bonus' }, `First win: ${e.boss.reward.blueprint} paint, “${e.boss.reward.badge}” badge, $${e.boss.reward.cash} and ${e.boss.reward.crates} crates.`) : null);
     };
     const quickPart = (e: RaceEvent, small: boolean) => {
@@ -266,7 +276,6 @@ export class RaceView implements View {
       return r?.wins ? { st: 'done', badge: '✓ Won' } : { st: 'todo', badge: 'To win' };
     };
     const stateBadge = (e: RaceEvent) => { const x = raceState(e); return x.st === 'locked' ? null : h('span', { class: `win-badge ${x.st}` }, x.badge); };
-    const course = (e: RaceEvent) => h('span', { class: 'course' }, TRACKS[e.track].course);
     const diffTag = (e: RaceEvent) => {
       const car = P.eventUnlocked(s, e).switchCar ?? s.activeCar;
       const d = difficulty(s, e, car);
@@ -280,27 +289,38 @@ export class RaceView implements View {
       }
       return P.eventReason(s, e);
     };
+    /** Race type and the key entry rule (car, class or part cap): always visible on a row. */
+    const typeLine = (e: RaceEvent) => {
+      const rule = eligibility(e, stockRuleTag);
+      return h('div', { class: 'rm-type' },
+        h('span', { class: 'rm-kind' }, raceType(e)),
+        e.boss && !s.bosses.includes(e.boss.rival) ? h('span', { class: 'tag boss' }, 'Rival') : null,
+        e.series ? h('span', { class: 'tag' }, `Round ${e.series.round}/${e.series.of}`) : null,
+        rule ? h('span', { class: `tag rule${e.partCap ? ' stock' : ''}`, title: e.partCap ? stockRuleLine(e.partCap) : rule }, rule) : h('span', { class: 'rm-any' }, 'Any car'),
+        e.goals ? starTag(s.stars?.[e.id] ?? 0) : null);
+    };
+    /** The reward on the shared basis (1st-place payout), with any one-time bonus beside it, never added in. */
+    const rewardBox = (x: EventPay, big = false) => h('div', { class: `rm-pay${big ? ' big' : ''}`, 'aria-label': `1st-place payout $${fmtN(x.cash)} and ${x.rep} Rep${x.bonus ? `, plus $${fmtN(x.bonus)} ${x.bonusLabel}` : ''}` },
+      h('b', { class: 'num rm-cash' }, `$${fmtN(x.cash)}`), h('b', { class: 'num rm-rep' }, `${x.rep} Rep`),
+      x.bonus ? h('span', { class: 'rm-bonus num' }, `+$${fmtN(x.bonus)} ${x.bonusLabel}`) : null);
 
-    // Featured: one recommended event with a reason to run it now (a knockout shows the heat you race next).
+    // ---- what you are working toward: the goal, what is missing, and the one action that advances it
+    const goalStrip = this.goalStrip(rec.id);
+
+    // ---- the pick: one recommended event, its reward and the screen's one primary action
     const shown = rec.knockout ? eventById(rec.knockout.heats[s.knockout?.heat ?? 0]) : rec;
-    const fr = s.events[rec.id];
+    const recPay = eventPay(s, rec);
     const d = difficulty(s, shown, P.eventUnlocked(s, rec).switchCar ?? s.activeCar);
-    const winRep = shown.payout.rep[0];
-    const fact = (k: string, v: (string | HTMLElement)[] | string, cls = '') => h('div', { class: `fact ${cls}` }, h('small', {}, k), h('span', {}, ...(Array.isArray(v) ? v : [v])));
-    const pz = P.purse(s, shown);
-    const reward = shown.timeAttack ? `$${fmtN(shown.payout.cash[0])} a run · medals pay once`
-      : `$${fmtN(shown.payout.cash[0] + (pz.firstClear ?? 0))} · ${winRep} Rep${shown.payout.crates[0] ? ` · ${shown.payout.crates[0]} crate${shown.payout.crates[0] > 1 ? 's' : ''}` : ''}`;
-    // the goal's race hint only when it points somewhere other than this pick (no repeating the card above)
     const hint = hintFor(s, 'race');
     const tip = hint && !(hint.action?.kind === 'race' && hint.action.eventId === rec.id) ? hint.text : null;
-    const featured = h('section', { class: 'featured lead', 'aria-label': 'Recommended race', 'data-jump': 'top' },
+    const fr = s.events[rec.id];
+    const fact = (k: string, v: (string | HTMLElement)[] | string) => h('div', { class: 'fact' }, h('small', {}, k), h('span', {}, ...(Array.isArray(v) ? v : [v])));
+    const featured = h('section', { class: `featured lead rm-lead${this.selected === rec.id ? ' sel' : ''}`, 'aria-label': 'Recommended race', 'data-jump': 'top', 'data-event': rec.id },
       h('div', { class: 'feat-label' }, icon('rep'), 'Recommended for you'),
-      h('div', { class: 'top' }, h('span', { class: 'name' }, rec.name), stateBadge(rec), rec.boss && !s.bosses.includes(rec.boss.rival) ? h('span', { class: 'tag boss' }, 'Rival') : null, h('span', { class: `diff ${d.cls}` }, d.label)),
+      h('div', { class: 'top' }, h('span', { class: 'name' }, rec.name), stateBadge(rec), h('span', { class: `diff ${d.cls}` }, d.label)),
+      typeLine(rec),
       h('p', { class: 'reason' }, reasonFor(rec)),
-      shownCap(shown) ? h('p', { class: 'feat-stock', role: 'note' }, h('b', {}, stockRuleLine(shownCap(shown)!)), ` · ${tuneNote(s, P.eventUnlocked(s, rec).switchCar ?? s.activeCar)}`) : null,
-      h('div', { class: 'feat-reward' }, icon('trophy'), h('small', {}, shown.timeAttack ? 'Pays' : pz.firstClear ? 'First win pays' : 'Win pays'), h('b', { class: 'num' }, reward)),
-      rec.goals ? goalList(s, rec) : null,
-      rec.knockout ? heatList(s, rec) : null,
+      h('div', { class: 'feat-reward' }, h('small', { class: 'rm-basis-l' }, icon('trophy'), PAY_BASIS), rewardBox(recPay, true)),
       h('button', { class: `btn primary race-live feat-go${q && q.eventId === rec.id ? ' off' : ''}`, 'data-coach': 'race-live', onclick: () => this.startLive(rec.id) },
         icon('flag'), h('span', { class: 'stack' }, 'Race', h('small', {}, `you drive · full purse · ${nitroNote}`))),
       h('div', { class: 'feat-more' },
@@ -309,111 +329,75 @@ export class RaceView implements View {
       tip ? h('p', { class: 'feat-tip' }, tip) : null,
       q?.eventId === rec.id ? h('div', { class: 'quickbar' }, h('i', { 'data-q': 'bar', style: `width:${Math.min(100, ((Date.now() - q!.startedAt) / (q!.endsAt - q!.startedAt)) * 100)}%` })) : null,
       h('details', { class: 'feat-rules', 'data-event': rec.id, ...(expanded.has(`rules:${rec.id}`) ? { open: '' } : {}) },
-        h('summary', {}, 'Track, rules and payouts'),
-      h('div', { class: 'facts' },
-        fact('Track', [course(rec), ` ${TRACKS[rec.track].favours}`]),
-        fact('Difficulty', [h('span', { class: `diff ${d.cls}` }, d.label), ` ${d.why}`]),
-        fact('Win pays', shown.timeAttack ? `$${shown.payout.cash[0]} a run · medals pay once` : `$${shown.payout.cash[0]} and ${winRep} Rep${shown.payout.crates[0] ? ` · ${shown.payout.crates[0]} crate${shown.payout.crates[0] > 1 ? 's' : ''}` : ''}${P.purse(s, shown).firstClear ? ` · +$${P.purse(s, shown).firstClear} first win` : ''}`),
-        fact('Needs', P.eventUnlocked(s, rec).switchCar ? `The ${carById(P.eventUnlocked(s, rec).switchCar!).model} (we'll switch to it)` : 'Nothing more — open now'),
-        fr?.bestTime ? fact('Your record', `${fr.bestTime.toFixed(2)} s`) : null),
-      quickPart(rec, false),
-      details(rec)));
+        h('summary', {}, 'Track, rules and prizes'),
+        h('div', { class: 'facts' },
+          shownCap(shown) ? fact('Rule', [h('b', {}, stockRuleLine(shownCap(shown)!)), ` · ${tuneNote(s, P.eventUnlocked(s, rec).switchCar ?? s.activeCar)}`]) : null,
+          fact('Difficulty', [h('span', { class: `diff ${d.cls}` }, d.label), ` ${d.why}`]),
+          fact('Needs', P.eventUnlocked(s, rec).switchCar ? `The ${carById(P.eventUnlocked(s, rec).switchCar!).model} (we'll switch to it)` : 'Nothing more — open now'),
+          fr?.bestTime ? fact('Your record', `${fr.bestTime.toFixed(2)} s`) : null),
+        rec.goals ? goalList(s, rec) : null,
+        rec.knockout ? heatList(s, rec) : null,
+        quickPart(rec, false),
+        details(rec)));
 
-    // A second choice beside the recommendation: a different route with its own reward.
-    const alts = P.alternatives(s, rec);
-    const altBox = alts.length ? h('section', { class: 'alts', 'aria-label': 'Also worth racing' }, h('div', { class: 'feat-label' }, 'Or try'),
-      ...alts.map(({ e }) => h('div', { class: `alt st-${raceState(e).st}` }, h('div', { class: 'grow' }, h('b', {}, e.name), ' ', stateBadge(e), ' ', diffTag(e), h('div', { class: 'd' }, reasonFor(e))),
-        h('button', { class: 'btn sm pit-btn', 'data-pit': e.id, 'aria-label': `Pit Setup for ${e.name}`, onclick: () => this.openPit(e.id) }, icon('pit')),
-        h('button', { class: `btn sm${q?.eventId === e.id ? ' off' : ''}`, 'aria-label': `Race ${e.name}`, onclick: () => this.startLive(e.id) }, icon('flag'), P.eventUnlocked(s, e).switchCar ? `Race · ${carById(P.eventUnlocked(s, e).switchCar!).model.split(' ')[0]}` : 'Race')))) : null;
-    const comp = competitionStrip(s, (id) => this.jumpToEvent(id));
-    // lead with the pick and its Race button; the competition summary is context, so it follows the choices
-    const out: HTMLElement[] = [featured, ...(altBox ? [altBox] : []), ...(comp ? [comp] : [])];
-    const jobs = jobBoardSection(this.app); // Job Board: short jobs, right under the races they ask for
-    if (jobs) { jobs.dataset.jump = 'jobs'; out.push(jobs); }
-    const runs = rivalRunsSection(this.app, (id, car) => this.startRivalRun(id, car));
-    if (runs) { runs.dataset.jump = 'runs'; out.push(runs); }
+    // lead with the pick and its Race button (in view on a small phone); the Weekend card sits right under it, then
+    // the goal it all works toward
+    const out: HTMLElement[] = [featured];
+    // 1.16 Race Weekends (feature UI): right under the pick
+    try { const wk = weekendCard(this.app); if (wk) out.push(wk); } catch (err) { console.warn('weekendCard failed', err); }
+    if (goalStrip) out.push(goalStrip);
     if (q && q.eventId !== rec.id) out.push(h('p', { class: 'crew-note', 'data-q': 'note' }, `Your crew is racing ${eventById(q.eventId).name} · ${Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000))} s left`));
 
-    // Catalogue: districts you can race in first (open), locked districts after (closed, with what opens them).
-    const openSections = new Set(Array.from(this.list.querySelectorAll<HTMLDetailsElement>('details.district-sec[open]')).map((dd) => dd.dataset.district));
-    const firstRender = !this.list.querySelector('details.district-sec');
-    // campaign order first; any district added later (stage-2 endgame) follows in table order
-    const order: string[] = ['scrapyard', 'suburbs', 'meets', 'trials', 'coastal', 'downtown', 'desert', 'summit'];
-    for (const e of EVENTS) if (!order.includes(e.district)) order.push(e.district);
-    const medalName = ['', 'Bronze', 'Silver', 'Gold'];
-    const sections: { el: HTMLElement; locked: boolean }[] = [];
-    for (const dist of order) {
-      const evs = EVENTS.filter((e) => e.district === dist && !e.heatOf);
-      if (!evs.length) continue;
-      const open = evs.filter((e) => P.eventUnlocked(s, e).ok || P.eventUnlocked(s, e).switchCar);
-      let summary: string;
-      if (dist === 'trials') summary = `${evs.reduce((n, e) => n + (s.medals?.[e.id] ?? 0), 0)}/${evs.length * 3} medals`;
-      else if (dist === 'meets') summary = `${evs.filter((e) => s.events[e.id]?.wins).length}/${evs.length} trophies`;
-      // stars: three goals per event plus (1.10) one per speed-trap medal (bronze · silver · gold), as P.starsIn counts them
-      else if (dist === 'downtown') summary = `★ ${P.starsIn(s, dist)}/${evs.filter((e) => e.goals && e.district === dist).length * 3 + evs.filter((e) => e.speedTrap && e.district === dist).length * 3} · ${evs.filter((e) => s.events[e.id]?.wins).length}/${evs.length} won`;
-      else summary = `${evs.filter((e) => s.events[e.id]?.wins).length}/${evs.length} won`;
-      const states = evs.map((e) => raceState(e).st);
-      const doneN = states.filter((x) => x === 'done').length, leftN = evs.length - doneN;
-      // one count for every district, the same rule as the row badges (a speed trap or time attack is done at gold)
-      if (dist === 'downtown') summary = `★ ${P.starsIn(s, dist)}/${evs.filter((e) => e.goals).length * 3 + evs.filter((e) => e.speedTrap).length * 3} · ${doneN}/${evs.length} done`;
-      else if (dist !== 'trials' && dist !== 'meets') summary = `${doneN}/${evs.length} won`;
-      const locked = !open.length;
-      if (locked) summary = `Locked · ${P.eventUnlocked(s, evs[0]).why}`;
-      else summary = leftN ? `${summary} · ${leftN} to go` : `✓ All complete · ${summary}`;
-      const bar = locked ? null : h('span', { class: `dist-bar${leftN ? '' : ' full'}`, 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round((doneN / evs.length) * 100)}%` }));
-      const rows: HTMLElement[] = [];
-      for (const e of evs) {
-        if (e.id === rec.id) continue;
-        const u = P.eventUnlocked(s, e);
-        const r = s.events[e.id];
-        const medal = s.medals?.[e.id] ?? 0;
-        const status = !u.ok && !u.switchCar ? `Locked · ${u.why}`
-          : e.knockout ? (s.knockout ? `Through to heat ${s.knockout.heat + 1} of ${e.knockout.heats.length}` : r?.wins ? `✓ Champion ×${r.wins}` : 'Three heats · knockout')
-          : e.speedTrap ? `${medal ? `${medalName[medal]} · ` : ''}${medal < 3 ? `${medalName[medal + 1]} at ${[e.speedTrap.bronze, e.speedTrap.silver, e.speedTrap.gold][medal]} mph` : 'all medals'}${r && P.bestTrapMph(r) ? ` · best ${P.bestTrapMph(r)} mph` : ''}`
-          : e.timeAttack ? (medal ? `${medalName[medal]}${medal < 3 ? ` · ${medalName[medal + 1]} at ${[e.timeAttack.bronze, e.timeAttack.silver, e.timeAttack.gold][medal].toFixed(2)} s` : ' · all medals'}` : `Bronze at ${e.timeAttack.bronze.toFixed(2)} s`) + (r?.bestTime ? ` · record ${r.bestTime.toFixed(2)} s` : '')
-          : e.boss && s.bosses.includes(e.boss.rival) ? `Rival beaten${r?.bestTime ? ` · record ${r.bestTime.toFixed(2)} s` : ''}`
-          : r?.wins ? `✓ Won · win pays $${e.payout.cash[0]} and ${e.payout.rep[0]} Rep`
-          : r ? `Best ${ordinal(r.bestPlace)} · first win +$${e.firstClear.cash}` : e.boss ? `Rival race · ${e.boss.reward.blueprint} paint` : `Win: $${e.payout.cash[0] + e.firstClear.cash} and ${e.payout.rep[0]} Rep the first time`;
-        const action = u.ok
-          ? h('div', { class: 'row-btns' }, quickPart(e, true), h('button', { class: 'btn sm pit-btn', 'data-pit': e.id, 'aria-label': `Pit Setup for ${e.name}`, onclick: () => this.openPit(e.id) }, icon('pit')), h('button', { class: `btn sm primary-lite${q?.eventId === e.id ? ' off' : ''}`, 'aria-label': `Race ${e.name}`, onclick: () => this.startLive(e.id) }, icon('flag'), 'Race'))
-          : u.switchCar && s.owned.includes(u.switchCar)
-            ? h('div', { class: 'row-btns' }, h('button', { class: 'btn sm pit-btn', 'data-pit': e.id, 'aria-label': `Pit Setup for ${e.name}`, onclick: () => this.openPit(e.id) }, icon('pit')), h('button', { class: 'btn sm', 'aria-label': `Race ${e.name} in the ${carById(u.switchCar).model}`, onclick: () => this.startLive(e.id) }, icon('flag'), carById(u.switchCar).model.split(' ')[0]))
-            : null;
-        const tags = [
-          e.series ? h('span', { class: 'tag' }, `Round ${e.series.round}/${e.series.of}`) : null,
-          e.carOnly ? h('span', { class: 'tag' }, 'Class meet') : null,
-          e.timeAttack ? h('span', { class: 'tag' }, 'Solo') : null,
-          e.speedTrap ? h('span', { class: 'tag' }, 'Speed trap') : null,
-          e.partCap ? h('span', { class: 'tag stock', title: stockRuleLine(e.partCap) }, stockRuleTag(e.partCap)) : null,
-          e.knockout ? h('span', { class: 'tag boss' }, 'Knockout') : null,
-          e.goals ? starTag(s.stars?.[e.id] ?? 0) : null,
-          e.trophy && s.badges.includes(e.trophy) ? h('span', { class: 'tag done' }, icon('trophy'), e.trophy) : null,
-        ];
-        const rs = raceState(e);
-        rows.push(h('div', { class: `evt-row st-${rs.st}${u.ok ? '' : ' locked'}`, 'data-state': rs.st },
-          h('div', { class: 'row-main' },
-            h('div', { class: 'name' }, stateBadge(e), e.name, ...tags),
-            h('div', { class: 'meta' }, course(e), ' ', u.ok || u.switchCar ? diffTag(e) : null, ` ${status}`)),
-          action,
-          u.ok || u.switchCar ? details(e) : null));
-      }
-      if (!rows.length) continue;
-      const shouldOpen = firstRender ? (!locked && evs.some((e) => !s.events[e.id]?.wins || (e.timeAttack && (s.medals?.[e.id] ?? 0) < 3))) : openSections.has(dist);
-      sections.push({ locked, el: h('details', { class: `district-sec${locked ? ' locked' : ''}`, 'data-district': dist, ...(shouldOpen ? { open: '' } : {}) },
-        h('summary', { class: 'district' }, h('span', {}, DISTRICTS[dist as keyof typeof DISTRICTS].name), h('span', { class: 'dist-sum' }, summary), bar),
-        ...rows, leftN ? null : h('p', { class: 'all-won' }, `✓ Every ${DISTRICTS[dist as keyof typeof DISTRICTS].name} race is complete`)) });
-    }
-    const openSecs = sections.filter((x) => !x.locked).map((x) => x.el);
-    const lockedSecs = sections.filter((x) => x.locked).map((x) => x.el);
+    // ---- every race: three sorts on one payout basis; locked races after, folded away
+    const sort = readSort();
+    const { available, locked } = sortEvents(s, sort, listEvents(), rec.id);
+    const rowFor = (x: EventPay) => {
+      const e = x.e;
+      const rs = raceState(e);
+      const sel = this.selected === e.id && this.closed !== e.id;
+      const head = h('button', { class: 'rm-head', 'aria-expanded': String(sel), 'aria-label': `${e.name}: ${raceType(e)}, 1st-place payout $${x.cash} and ${x.rep} Rep. ${sel ? 'Hide' : 'Show'} details`, onclick: () => this.toggle(e.id) },
+        h('div', { class: 'name' }, stateBadge(e), e.name, e.id === rec.id ? h('span', { class: 'tag pick' }, 'Pick') : null),
+        typeLine(e),
+        rewardBox(x),
+        h('span', { class: 'rm-chev', 'aria-hidden': 'true' }));
+      const row = h('div', { class: `evt-row rm-row st-${rs.st}${sel ? ' sel' : ''}`, 'data-state': rs.st, 'data-event': e.id }, head);
+      if (sel) row.append(this.rowMore(e, x, { quickPart, details, diffTag, reasonFor }));
+      return row;
+    };
     const hideDone = readHideDone();
+    const sortBar = h('div', { class: 'rm-sort', role: 'radiogroup', 'aria-label': 'Sort races' },
+      ...SORTS.map((o) => h('button', { class: `chip${sort === o.id ? ' on' : ''}`, role: 'radio', 'aria-checked': String(sort === o.id), 'data-sort': o.id,
+        onclick: () => { if (readSort() !== o.id) { writeSort(o.id); this.render(); this.list.querySelector('[data-jump="all"]')?.scrollIntoView({ block: 'start' }); } } }, o.label)));
     const filter = h('div', { class: 'race-filter', role: 'group', 'aria-label': 'Show races' },
-      ...([[false, 'All races'], [true, 'Still to win']] as const).map(([v, label]) => h('button', {
+      ...([[false, 'All'], [true, 'Still to win']] as const).map(([v, label]) => h('button', {
         class: `chip${hideDone === v ? ' on' : ''}`, 'aria-pressed': String(hideDone === v),
         onclick: () => { writeHideDone(v); this.list.classList.toggle('hide-done', v); for (const b of filter.querySelectorAll('button')) { const on = b.textContent === label; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } },
       }, label)));
     this.list.classList.toggle('hide-done', hideDone);
-    if (openSecs.length) out.push(h('div', { class: 'feat-label cat-label all-head', 'data-jump': 'all' }, h('span', {}, 'All races'), filter), ...openSecs);
-    if (lockedSecs.length) out.push(h('div', { class: 'feat-label cat-label', ...(openSecs.length ? {} : { 'data-jump': 'all' }) }, 'Still locked'), ...lockedSecs);
+    out.push(h('div', { class: 'rm-all-head', 'data-jump': 'all' },
+      h('div', { class: 'rm-all-title' }, h('span', { class: 'feat-label' }, 'All races'), h('small', { class: 'rm-basis' }, `Rewards: ${PAY_BASIS}`)),
+      sortBar, filter));
+    const rows = available.filter((x) => sort !== 'rec' || x.e.id !== rec.id).map(rowFor);
+    out.push(h('div', { class: 'rm-rows' }, ...rows, h('p', { class: 'all-won' }, '✓ Every open race is complete')));
+    if (locked.length) {
+      out.push(h('details', { class: 'rm-locked', ...(lockedOpen ? { open: '' } : {}) },
+        h('summary', {}, icon('lock'), `Locked · ${locked.length} race${locked.length > 1 ? 's' : ''}`, h('small', {}, 'what opens each one')),
+        ...locked.map((x) => h('div', { class: 'evt-row rm-row locked st-locked', 'data-event': x.e.id },
+          h('div', { class: 'rm-head' },
+            h('div', { class: 'name' }, x.e.name),
+            typeLine(x.e),
+            rewardBox(x),
+            h('div', { class: 'rm-why' }, `${DISTRICTS[x.e.district as keyof typeof DISTRICTS]?.name ?? ''} · ${x.why}`))))));
+    }
+
+    // ---- the rest of the Race tab: jobs, Rival Runs, competition progress
+    const jobs = jobBoardSection(this.app); // Job Board: short jobs for races
+    if (jobs) { jobs.dataset.jump = 'jobs'; out.push(jobs); }
+    const runs = rivalRunsSection(this.app, (id, car) => this.startRivalRun(id, car));
+    if (runs) { runs.dataset.jump = 'runs'; out.push(runs); }
+    const comp = competitionStrip(s, (id) => this.focusEvent(id));
+    if (comp) out.push(comp);
+
     // (a hidden rebuild keeps the list's scroll position by itself: reading it would lay out the hidden screen)
     const scroll = this.visible ? this.list.scrollTop : -1;
     this.list.replaceChildren(...out);
@@ -422,17 +406,99 @@ export class RaceView implements View {
     this.renderJump(s);
   }
 
-  /** Scroll to an event's row (opening its district) and flash it. */
-  jumpToEvent(id: string) {
-    const btn = this.list.querySelector<HTMLElement>(`[data-pit="${id}"]`);
-    const row = btn?.closest<HTMLElement>('.evt-row, .featured, .alt');
+  /** "Working toward": the current goal, the one thing missing, and one action that advances it. */
+  private goalStrip(recId: string): HTMLElement | null {
+    const s = this.app.game.state;
+    if (s.pendingReveal) {
+      const c = carById(s.pendingReveal);
+      return h('section', { class: 'rm-goal ready', 'aria-label': 'Working toward' },
+        h('div', { class: 'grow' }, h('small', {}, 'Car ready'), h('b', {}, c.model)),
+        h('button', { class: 'btn sm', onclick: () => this.app.openReveal(c.id) }, icon('inspect'), 'Reveal'));
+    }
+    const g = currentGoal(s);
+    if (!g) return null;
+    const a = g.action;
+    const isPick = a.kind === 'race' && a.eventId === recId;
+    return h('section', { class: 'rm-goal', 'aria-label': `Working toward ${g.title}. Still needed: ${g.missing}` },
+      h('div', { class: 'grow' },
+        h('small', {}, 'Working toward'),
+        h('b', {}, g.title),
+        h('span', { class: 'rm-miss' }, isPick ? `${g.missing} · the pick below does it` : g.missing),
+        h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round(Math.max(0, Math.min(1, g.progress)) * 100)}%` }))),
+      isPick ? null : h('button', { class: 'btn sm', 'aria-label': a.label, onclick: () => this.goalAct(a) }, icon(a.kind === 'race' || a.kind === 'run' ? 'flag' : a.kind === 'order' || a.kind === 'upgrade' ? 'shop' : a.kind === 'shelf' ? 'store' : a.kind === 'workshop' ? 'fit' : 'merge'), h('span', { class: 'rm-verb' }, /^\S+/.exec(a.label.trim())?.[0] ?? a.label)));
+  }
+
+  /** The goal's action; a race goal opens that race here instead of starting it unseen. */
+  private goalAct(a: GoalAction) {
+    if (a.kind === 'race') {
+      try { eventById(a.eventId); } catch { return; }
+      this.focusEvent(a.eventId);
+      return;
+    }
+    runGoalAction(this.app, a);
+  }
+
+  /** An opened row: why race it, its actions, then the full rules and prizes behind one more tap. */
+  private rowMore(e: RaceEvent, x: EventPay, f: {
+    quickPart: (e: RaceEvent, small: boolean) => HTMLElement | null; details: (e: RaceEvent) => HTMLElement;
+    diffTag: (e: RaceEvent) => HTMLElement; reasonFor: (e: RaceEvent) => string;
+  }): HTMLElement {
+    const s = this.app.game.state;
+    const q = s.pendingQuick;
+    const car = x.switchCar;
+    const tag = car ? carById(car).model.split(' ')[0] : null;
+    return h('div', { class: 'rm-more' },
+      h('p', { class: 'rm-reason' }, f.diffTag(e), ' ', f.reasonFor(e)),
+      e.goals ? goalList(s, e) : null,
+      e.knockout ? heatList(s, e) : null,
+      h('div', { class: 'row-btns' },
+        f.quickPart(e, true),
+        h('button', { class: 'btn sm pit-btn', 'data-pit': e.id, 'aria-label': `Pit Setup for ${e.name}`, onclick: () => this.openPit(e.id) }, icon('pit')),
+        h('button', { class: `btn sm primary-lite rm-go${q?.eventId === e.id ? ' off' : ''}`, 'aria-label': car ? `Race ${e.name} in the ${carById(car).model}` : `Race ${e.name}`, onclick: () => this.startLive(e.id) }, icon('flag'), tag ? `Race · ${tag}` : 'Race')),
+      f.details(e));
+  }
+
+  /** The selected race (persisted with the app's race context): opened in the list, restored on return. */
+  private get selected(): string | null { return this.app.raceCtx?.eventId ?? null; }
+
+  /** Tap a row: select and open it (another tap closes it). */
+  private toggle(id: string) {
+    const was = this.selected === id && !!this.list.querySelector(`.rm-row.sel[data-event="${id}"]`);
+    if (was) { this.closed = id; this.collapse(); return; }
+    this.closed = null;
+    this.app.setRaceContext(id, eventPay(this.app.game.state, eventById(id)).switchCar ?? this.app.game.state.activeCar);
+    this.render();
+    const row = this.list.querySelector<HTMLElement>(`.rm-row[data-event="${id}"]`);
+    if (row) row.scrollIntoView({ block: 'nearest', behavior: this.app.game.state.settings.reducedMotion ? 'auto' : 'smooth' });
+  }
+  /** A row the player closed again: it stays closed until another is picked. */
+  private closed: string | null = null;
+  private collapse() {
+    const row = this.list.querySelector<HTMLElement>('.rm-row.sel');
     if (!row) return;
+    row.classList.remove('sel');
+    row.querySelector('.rm-more')?.remove();
+    row.querySelector('.rm-head')?.setAttribute('aria-expanded', 'false');
+  }
+
+  /** Select a race and bring it into view, opened (its group unfolded), with a short flash. */
+  focusEvent(id: string) {
+    let e: RaceEvent;
+    try { e = eventById(id); } catch { return; }
+    if (e.heatOf) e = eventById(e.heatOf);
+    this.closed = null;
+    this.app.setRaceContext(e.id, this.app.raceCtx?.eventId === e.id ? this.app.raceCtx.car : undefined);
+    if (this.dirty || !this.list.querySelector(`[data-event="${e.id}"].rm-row.sel, .rm-lead[data-event="${e.id}"]`)) this.render();
+    const row = this.list.querySelector<HTMLElement>(`.rm-row[data-event="${e.id}"], .rm-lead[data-event="${e.id}"]`);
+    if (!row) return;
+    const grp = row.closest('details');
+    if (grp) (grp as HTMLDetailsElement).open = true;
     this.measureAll();
-    const sec = row.closest('details');
-    if (sec) (sec as HTMLDetailsElement).open = true;
-    row.scrollIntoView({ block: 'center', behavior: this.app.game.state.settings.reducedMotion ? 'auto' : 'smooth' });
+    row.scrollIntoView({ block: row.classList.contains('rm-lead') ? 'start' : 'center', behavior: 'auto' });
     row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
   }
+  /** (older name, used by the Showroom) */
+  jumpToEvent(id: string) { this.focusEvent(id); }
 
   /** Pit Setup for an event: fit the car that will race it, then start (or come back here after a merge/order). */
   openPit(id: string) {
@@ -480,6 +546,8 @@ export class RaceView implements View {
     }
     const setup = this.app.game.startRace(id);
     if (!setup) return;
+    this.app.setRaceContext(eventById(id).heatOf ?? id); // the race (and car) to come back to after the result
+    this.closed = null;
     this.app.busy = true;
     const rs = new RaceScreen(this.app, setup, this.app.game.pendingRaceId!, () => {
       this.app.busy = false;
@@ -522,3 +590,8 @@ function heatList(s: GameState, e: RaceEvent): HTMLElement {
 const HIDE_DONE_KEY = 'revup:raceFilter';
 function readHideDone(): boolean { try { return localStorage.getItem(HIDE_DONE_KEY) === 'todo'; } catch { return false; } }
 function writeHideDone(v: boolean) { try { localStorage.setItem(HIDE_DONE_KEY, v ? 'todo' : 'all'); } catch { /* private mode: filter just isn't remembered */ } }
+
+/** The chosen sort, remembered per device like the filter. */
+const SORT_KEY = 'revup:raceSort';
+function readSort(): RaceSort { try { const v = localStorage.getItem(SORT_KEY); return v === 'cash' || v === 'rep' ? v : 'rec'; } catch { return 'rec'; } }
+function writeSort(v: RaceSort) { try { localStorage.setItem(SORT_KEY, v); } catch { /* private mode: the sort just isn't remembered */ } }

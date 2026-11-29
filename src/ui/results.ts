@@ -3,7 +3,12 @@
 // now stands against the next threshold, and — separately — any craft or race win the next car still needs.
 import * as P from '../core/progression';
 import type { LastResult } from '../core/state';
-import { DISTRICTS, FAMILIES, MEDAL_REWARDS, styleItem, RIVALS, SIGNATURE_FINISHES, carById, eventById } from '../data/tables';
+import { DISTRICTS, EVENTS, FAMILIES, MEDAL_REWARDS, styleItem, RIVALS, SIGNATURE_FINISHES, carById, eventById, type RaceEvent } from '../data/tables';
+import type { GameState } from '../core/state';
+import { bestBuy } from '../core/tutorial';
+import { openMechanic } from './mechanic';
+import { openShop } from './shop';
+import { weekendResult } from './weekend';
 import type { App } from './app';
 import { repMilestones } from './app';
 import { fitStatus } from './benefit';
@@ -99,18 +104,38 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
     repBlock,
     realNotes.length ? h('details', { class: 'reward-more' }, h('summary', {}, 'Reward details'), ...realNotes) : null);
 
-  // ---- why it went that way, and the one next step (Racing's explanation when available, else the advice)
+  // ---- why it went that way, and the one next step. 1.16: the reward put to use first (a better part to fit, a
+  // race that just opened, a purchase this race paid for, the next Weekend round), each one tap away; closing that
+  // screen lands back on this race in the Race menu (App.raceCtx).
   const why = explainFinish(r);
   let next: { label: string; sub?: string; run: () => void } | null = null;
   const close = () => o.onClose();
+  const backTo = () => app.returnToRace(ev.heatOf ?? ev.id);
+  const uses = rewardUses(app, r, backTo);
+  let wk: ReturnType<typeof weekendResult> = null;
+  try { wk = weekendResult(app, r.eventId); } catch (err) { console.warn('weekendResult failed', err); }
+  const useIt = (u: RewardUse) => ({ label: u.label, sub: u.sub, run: () => { close(); u.run(); } });
+  const fresh = uses.filter((u) => u.fresh);
   if (s.pendingReveal) next = { label: 'Reveal car', sub: carById(s.pendingReveal).model, run: close };
+  else if (wk?.action) { const a = wk.action; next = { label: a.label, run: () => { close(); a.run(); } }; }
+  else if (fresh.length) next = useIt(fresh[0]);
   else if (why?.suggestion.action) { const a = why.suggestion.action; next = { label: a.label, run: () => { close(); runGoalAction(app, a); } }; }
-  else if (canFit) next = { label: 'Fit parts', sub: fs.empty.length ? `${fs.empty.length} empty slot${fs.empty.length > 1 ? 's' : ''}` : `better ${fs.better.map((f) => FAMILIES[f].name).join(' and ')} waiting`, run: () => { close(); openFitParts(app); } };
+  else if (canFit) next = { label: 'Fit parts', sub: fs.empty.length ? `${fs.empty.length} empty slot${fs.empty.length > 1 ? 's' : ''}` : `better ${fs.better.map((f) => FAMILIES[f].name).join(' and ')} waiting`, run: () => { close(); openFitParts(app, s.activeCar, undefined, { onClose: backTo }); } };
+  else if (uses.length) next = useIt(uses[0]);
   else {
     const goal = currentGoal(s);
     const a: GoalAction | undefined = goal?.action;
     if (goal && a && !(a.kind === 'race' && a.eventId === r.eventId)) next = { label: a.label, sub: goal.missing, run: () => { close(); runGoalAction(app, a); } };
   }
+  // a second use of the reward, when there is one the primary button does not already cover
+  const second = s.pendingReveal ? null : uses.find((u) => u.label !== next?.label) ?? null;
+  const lead = uses.find((u) => u.label === next?.label) ?? uses[0];
+  const useBlock = !s.pendingReveal && (uses.length || wk) ? h('div', { class: 'use-now', 'aria-label': 'Use your reward' },
+    wk ? h('p', { class: 'wk-line' }, h('b', {}, 'Race Weekend · '), wk.text) : null,
+    lead ? h('p', { class: 'use-line' }, lead.line) : null,
+    // (the first-run card hides the main next step: there the reward's own button shows here instead)
+    lead && next?.label === lead.label ? h('button', { class: 'btn sm use-alt use-lead', onclick: () => { close(); lead.run(); } }, h('span', { class: 'stack' }, lead.label, lead.sub ? h('small', {}, lead.sub) : null)) : null,
+    second ? h('button', { class: 'btn sm use-alt', onclick: () => { close(); second.run(); } }, h('span', { class: 'stack' }, second.label, second.sub ? h('small', {}, second.sub) : null)) : null) : null;
   // the race screen's own coach line already says what to try: no second copy of it
   // (1.10: the race's own "why" row — splits, exit speeds and one suggestion — counts too: notices never stack)
   const coached = !why && !s.pendingReveal && !!o.extras?.some((x) => x.classList.contains('race-coach') || x.classList.contains('cx-why') || !!x.querySelector?.('.race-coach, .cx-why'));
@@ -123,6 +148,7 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
     r.heat ? h('div', { class: `heat-result${r.heat.champion ? ' champ' : r.heat.advanced ? ' through' : ' out'}` },
       r.heat.champion ? `Main Event champion!` : r.heat.advanced ? `Through! Next: ${r.heat.next}` : `Knocked out in ${r.heat.name}. Change cars, build, and start again from heat 1.`) : null,
     rewards,
+    useBlock,
     // the one next step and the two ways out, right under the payoff (in reach without scrolling)
     next ? h('button', { class: 'btn primary wide next-act', onclick: next.run }, h('span', { class: 'stack' }, next.label, next.sub ? h('small', {}, next.sub) : null)) : null,
     h('div', { class: 'btns' },
@@ -178,4 +204,54 @@ function rivalRunCard(app: App, r: LastResult, rr: RR.RivalRunResult, o: ResultO
     o.extras?.length ? h('div', { class: 'extras' }, ...o.extras) : null,
     h('div', { class: 'standing' }, ...r.standings.map((st, i) => h('div', { class: st.isPlayer ? 'me' : '' }, `${i + 1}. ${st.name}${st.time ? ` — ${st.time.toFixed(2)} s` : ''}`))),
   );
+}
+
+/** One way to use what a race paid: the button, its detail, and a plain line for the card. */
+interface RewardUse { label: string; sub?: string; line: string; run: () => void; fresh: boolean }
+
+/**
+ * What the player can do now with what the race paid, most useful first: fit a better part, enter a race that
+ * just opened, or buy the Shop's best buy with the cash in hand. Each opens the screen that does it, and `back`
+ * runs when that screen closes. `fresh` marks a use this race made possible (it leads the result card).
+ */
+export function rewardUses(app: App, r: LastResult, back: () => void): RewardUse[] {
+  const s = app.game.state;
+  const out: RewardUse[] = [];
+  const ev = eventById(r.eventId);
+  const name = eventById(ev.heatOf ?? ev.id).name;
+  // a better or missing part on the bench for the car you race
+  const fs = fitStatus(s);
+  const fam = fs.better[0] ?? fs.empty[0];
+  if (fam) out.push({
+    label: `Fit ${FAMILIES[fam].name}`, sub: fs.better.includes(fam) ? 'a better part is on your bench' : 'fill the empty slot',
+    line: `A ${fs.better.includes(fam) ? 'better ' : ''}${FAMILIES[fam].name} is ready to fit on your ${carById(s.activeCar).model}.`,
+    run: () => openMechanic(app, { car: s.activeCar, family: fam, returnTo: { label: name, run: back } }),
+    fresh: r.crates > 0 || !!r.firstClear,
+  });
+  // a race this result opened (a Rep threshold crossed, or the next round after a first win)
+  const opened = newlyOpened(s, r);
+  if (opened) out.push({
+    label: `New race: ${opened.name}`, sub: 'open it in the Race menu', line: `${opened.name} is open now.`,
+    run: () => app.returnToRace(opened.id), fresh: true,
+  });
+  // cash: the Shop's best buy, when the cash in hand covers it
+  const { pick, affordable } = bestBuy(s);
+  if (pick && affordable) {
+    const before = s.cash - r.cash;
+    out.push({
+      label: `Buy ${pick.title}`, sub: `$${fmt(pick.price)} · you have $${fmt(s.cash)}`,
+      line: before < pick.price ? `This race paid for it: ${pick.title} costs $${fmt(pick.price)}.` : `$${fmt(s.cash)} in hand: enough for ${pick.title} ($${fmt(pick.price)}).`,
+      run: () => openShop(app, pick.kind === 'order' ? pick.fam : undefined, { tab: pick.kind === 'upgrade' ? 'garage' : 'parts', tier: pick.kind === 'order' ? pick.tier : undefined, onDone: back }),
+      fresh: before < pick.price,
+    });
+  }
+  return out;
+}
+
+/** A race this result just opened: one whose Rep bar was crossed, or the next round after a first win. */
+function newlyOpened(s: GameState, r: LastResult): RaceEvent | null {
+  const before = s.rep - r.rep;
+  return EVENTS.find((e) => !e.heatOf && !s.events[e.id]?.starts && P.eventUnlocked(s, e).ok && (
+    (e.requires.rep !== undefined && e.requires.rep > before && e.requires.rep <= s.rep)
+    || (!!r.firstClear && e.requires.afterWin === r.eventId))) ?? null;
 }

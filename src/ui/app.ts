@@ -5,7 +5,7 @@ import type { GameEvent } from '../core/events';
 import type { Game } from '../core/game';
 import * as P from '../core/progression';
 import type { GameState } from '../core/state';
-import { CARS, EVENTS, FAMILIES, MAX_TIER, carById, eventById } from '../data/tables';
+import { CARS, EVENTS, FAMILIES, MAX_TIER, carById, eventById, type CarId } from '../data/tables';
 import { progressSummary } from '../core/milestones';
 import { GuideCoach } from './coach';
 import { fmt, h } from './dom';
@@ -53,6 +53,9 @@ export class App {
   offlineReady = false;
   reveal: RevealOverlay | null = null;
   guide!: GuideCoach;
+  /** 1.16: the race the player picked and the car picked for it. It survives Garage / Showroom trips, sheets
+   *  opened from the result card and reloads, so coming back lands on the same race. */
+  raceCtx: RaceContext | null = readRaceCtx();
 
   constructor(public game: Game, mount: HTMLElement) {
     this.root = mount;
@@ -116,6 +119,22 @@ export class App {
 
     this.guide = new GuideCoach(this);
     this.fromHash(true);
+  }
+
+  /** Remember the race (and car) the player picked. */
+  setRaceContext(eventId: string, car: CarId = this.game.state.activeCar) {
+    if (this.raceCtx?.eventId === eventId && this.raceCtx.car === car) return;
+    this.raceCtx = { eventId, car };
+    try { localStorage.setItem(RACE_CTX_KEY, JSON.stringify(this.raceCtx)); } catch { /* private mode: kept for this visit only */ }
+  }
+
+  /** Back to the picked race: the Race tab, that race selected, opened and in view (one tap from Race). */
+  returnToRace(eventId = this.raceCtx?.eventId) {
+    if (this.busy) return;
+    if (eventId) this.setRaceContext(eventId, this.raceCtx?.eventId === eventId ? this.raceCtx.car : undefined);
+    if (this.route !== 'race') this.go('race');
+    const race = this.views.race as unknown as { focusEvent?(id: string): void };
+    if (eventId) race.focusEvent?.(eventId);
   }
 
   /** True while the title screen is up: no reveal, away claim or coach marks start underneath it. */
@@ -390,6 +409,18 @@ export class App {
 }
 
 const ROUTES: Route[] = ['garage', 'race', 'showroom'];
+
+export interface RaceContext { eventId: string; car: CarId }
+const RACE_CTX_KEY = 'revup:raceCtx';
+/** The saved race pick (a per-device convenience: unknown events and cars are dropped). */
+function readRaceCtx(): RaceContext | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(RACE_CTX_KEY) ?? 'null') as Partial<RaceContext> | null;
+    if (!v || typeof v.eventId !== 'string' || typeof v.car !== 'string') return null;
+    eventById(v.eventId); carById(v.car as CarId); // throw on ids this build does not know
+    return { eventId: v.eventId, car: v.car as CarId };
+  } catch { return null; }
+}
 
 /** The player's reduced-motion setting or the system's. */
 export function reducedMotion(setting = false): boolean {

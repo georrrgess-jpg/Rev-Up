@@ -157,8 +157,46 @@ function buildSky(v: SceneView, pal: Pal): HTMLCanvasElement {
   const band = c.createLinearGradient(0, horizon - 40 * dpr, 0, horizon + 2);
   band.addColorStop(0, 'rgba(255,255,255,0)'); band.addColorStop(1, 'rgba(255,255,255,0.16)');
   c.fillStyle = band; c.fillRect(0, horizon - 40 * dpr, W, 42 * dpr);
+  skyLight(c, v, pal, sx, sy, sr);
   hudScrim(c, v, W, false);
   return cv;
+}
+/** Each route's light, baked into the sky (1.16): shafts of light from a low or high sun, a lit city's glow dome over
+ *  the horizon at night, and a warmer horizon on the sun's side. */
+function skyLight(c: C2, v: SceneView, pal: Pal, sx: number, sy: number, sr: number) {
+  const { W, horizon: hz } = v;
+  const mood = moodOf(pal);
+  c.save();
+  if (mood === 'night') {
+    // the city's light on the haze: a wide low dome in the horizon colour
+    c.translate(W * 0.5, hz); c.scale(1, 0.42);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, W * 0.9);
+    g.addColorStop(0, hexA(mix2(pal.sky[2], '#ffffff', 0.15), 0.42)); g.addColorStop(0.5, hexA(pal.sky[2], 0.16)); g.addColorStop(1, hexA(pal.sky[2], 0));
+    c.fillStyle = g; c.fillRect(-W, -W, W * 2, W * 2);
+  } else {
+    // sun shafts: faint wedges fanning from the sun (longer and warmer when it is low)
+    const low = mood === 'low';
+    c.globalCompositeOperation = 'lighter';
+    const n = low ? 9 : 6, len = Math.max(W, hz) * (low ? 1.1 : 0.8);
+    for (let k = 0; k < n; k++) {
+      const a0 = (low ? Math.PI * 0.55 : Math.PI * 0.35) + (k / n) * Math.PI * (low ? 0.9 : 1.3) + (hash(k * 3.3) - 0.5) * 0.12;
+      const wdt = 0.025 + hash(k * 7.1) * 0.035;
+      const g = c.createRadialGradient(sx, sy, sr, sx, sy, len);
+      g.addColorStop(0, `rgba(255,236,190,${low ? 0.11 : 0.06})`); g.addColorStop(1, 'rgba(255,236,190,0)');
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(sx, sy);
+      c.lineTo(sx + Math.cos(a0 - wdt) * len, sy + Math.sin(a0 - wdt) * len);
+      c.lineTo(sx + Math.cos(a0 + wdt) * len, sy + Math.sin(a0 + wdt) * len);
+      c.fill();
+    }
+    c.globalCompositeOperation = 'source-over';
+    // the sun's side of the horizon runs warmer
+    const g = c.createLinearGradient(0, 0, W, 0);
+    const warm = low ? 0.16 : 0.08, sf = Math.max(0, Math.min(1, sx / W));
+    g.addColorStop(0, `rgba(255,190,120,${sf < 0.5 ? warm : 0})`); g.addColorStop(sf, `rgba(255,190,120,${warm})`); g.addColorStop(1, `rgba(255,190,120,${sf >= 0.5 ? warm : 0})`);
+    c.fillStyle = g; c.fillRect(0, hz * 0.55, W, hz * 0.45 + 2);
+  }
+  c.restore();
 }
 const disc = (c: C2, x: number, y: number, r: number, fill: string) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
 
@@ -322,6 +360,243 @@ export function drawRoadDressing(v: SceneView) {
       const x = drift(k * 211 * u - scroll, W + 200 * u) - 100 * u;
       ctx.beginPath(); ctx.ellipse(x, roadTop + (roadBot - roadTop) * (0.2 + hash(k) * 0.6), 18 * u, 5 * u, 0, 0, 7); ctx.fill();
     }
+  }
+  drawRoadside(v);
+}
+
+// ---------------------------------------------------------------- road light and trackside at road speed (1.16)
+//
+// Each route's light (time of day) reaches the road: a sky-tinted sheen on the far lanes and a darker near edge, a
+// soft glare under a low sun, pole shadows cast away from the sun, and pools of lamplight at night. Poles, lamps and
+// masts stand at the far kerb in world metres, so they pass at the road's own speed in front of the slower parallax
+// layers: that difference is what reads as speed and scale. Every sprite is painted once per track and size; a frame
+// draws a handful of small blits (2–4 poles, 3–5 kerb posts) plus two thin gradient bands.
+
+type Mood = 'day' | 'low' | 'night';
+type PoleKind = 'flood' | 'utility' | 'telegraph' | 'lamp' | 'neon' | 'lantern' | 'snow';
+
+/** The trackside furniture and how it is lit, per route (falling back on the area look). */
+const SIDE: Record<string, { pole: PoleKind; every: number; post: string; lit?: string; wires?: boolean }> = {
+  scrapyard: { pole: 'flood', every: 34, post: 'hazard', lit: '#ffcf7a' },
+  maple: { pole: 'utility', every: 30, post: '#f2efe6', wires: true },
+  foundry: { pole: 'flood', every: 30, post: 'hazard', lit: '#ff9a4a' },
+  harbor: { pole: 'lantern', every: 28, post: '#2c3a48' },
+  cliffs: { pole: 'utility', every: 32, post: '#f2efe6', wires: true },
+  coast: { pole: 'lantern', every: 30, post: '#f2efe6' },
+  downtown: { pole: 'lamp', every: 24, post: '#cfd2da', lit: '#ffd59a' },
+  bridge: { pole: 'lamp', every: 22, post: '#cfd2da', lit: '#ffb35a' },
+  skyline: { pole: 'neon', every: 24, post: '#38e1ff', lit: '#38e1ff' },
+  dunes: { pole: 'telegraph', every: 36, post: '#f4f1ea', wires: true },
+  canyon: { pole: 'telegraph', every: 34, post: '#f4f1ea', wires: true },
+  mesa: { pole: 'telegraph', every: 38, post: '#f4f1ea', wires: true },
+  airstrip: { pole: 'flood', every: 40, post: 'hazard' },
+  pass: { pole: 'snow', every: 18, post: '#ff6a2a' },
+  summit: { pole: 'snow', every: 20, post: '#ff6a2a' },
+  corniche: { pole: 'lantern', every: 26, post: '#efe6d2' },
+  port: { pole: 'lantern', every: 26, post: '#efe6d2' },
+  grand: { pole: 'lantern', every: 24, post: '#efe6d2', lit: '#ffd59a' },
+  esplanade: { pole: 'lantern', every: 26, post: '#efe6d2' },
+  causeway: { pole: 'lantern', every: 30, post: '#efe6d2', lit: '#ffcfa8' },
+};
+const SIDE_LOOK: Record<string, string> = { scrap: 'scrapyard', suburb: 'maple', foundry: 'foundry', coast: 'coast', night: 'downtown', desert: 'canyon', summit: 'summit', riviera: 'corniche', neon: 'skyline' };
+export const sideOf = (trackId: string, look: string) => SIDE[trackId] ?? SIDE[SIDE_LOOK[look] ?? 'maple'] ?? SIDE.maple;
+
+/** The route's light: night (moon or stars), a low sun (golden hour or sunset), or day. */
+export function moodOf(pal: Pal): Mood { return pal.moon || pal.stars ? 'night' : pal.sunY >= 0.6 ? 'low' : 'day'; }
+
+interface Side {
+  pole: HTMLCanvasElement; ax: number; ay: number; top: number; every: number;
+  post: HTMLCanvasElement; postEvery: number;
+  pool: HTMLCanvasElement | null; glare: HTMLCanvasElement | null; bands: HTMLCanvasElement;
+  shadowDx: number; shadowA: number; wires: string | null; length: number;
+}
+const sides = new WeakMap<Built, Side>();
+
+const hexA = (hex: string, a: number) => {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+
+/** A soft radial glow sprite (w × h) of one colour. */
+function glowSprite(w: number, h: number, col: string, a: number) {
+  const cv = canvas(w, h);
+  const c = cv.getContext('2d')!;
+  c.translate(w / 2, h / 2); c.scale(1, h / w);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, w / 2);
+  g.addColorStop(0, hexA(col, a)); g.addColorStop(0.45, hexA(col, a * 0.45)); g.addColorStop(1, hexA(col, 0));
+  c.fillStyle = g; c.fillRect(-w / 2, -w / 2, w, w);
+  return cv;
+}
+
+function buildSide(v: SceneView, b: Built): Side {
+  const { W, dpr: u, roadTop: rt, roadBot: rb, horizon: hz } = v;
+  const pal = b.pal;
+  const mood = moodOf(pal);
+  const cfg = sideOf(String(v.trackId), String(v.theme));
+  const lit = cfg.lit && mood !== 'day' ? cfg.lit : null;
+  // pole height: up past the horizon (scale against the far layers), clear of the HUD at the top
+  const ph = Math.min(150 * u, Math.max(70 * u, rt - 175 * u), (rt - hz) * 1.7);
+  const pw = 90 * u, padTop = 26 * u;
+  const pole = canvas(pw, ph + padTop + 2 * u);
+  const c = pole.getContext('2d')!;
+  const ax = 30 * u, base = ph + padTop; // the pole's foot inside the sprite
+  const rect = (x: number, y: number, w: number, h: number, f: string) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
+  const top = base - ph;
+  const glowAt = (x: number, y: number, r: number, col: string, a: number) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, hexA(col, a)); g.addColorStop(1, hexA(col, 0));
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  switch (cfg.pole) {
+    case 'flood': {
+      // a slim lattice mast with a bank of floodlights
+      const mc = mood === 'night' ? '#2a2c34' : '#4a4d55';
+      rect(ax - 2 * u, top + 8 * u, 4 * u, ph - 8 * u, mc);
+      c.strokeStyle = mc; c.lineWidth = 0.8 * u; c.beginPath();
+      for (let y = top + 14 * u; y < base - 6 * u; y += 9 * u) { c.moveTo(ax - 4 * u, y); c.lineTo(ax + 4 * u, y + 9 * u); c.moveTo(ax + 4 * u, y); c.lineTo(ax - 4 * u, y + 9 * u); }
+      c.stroke();
+      rect(ax - 4 * u, top + 8 * u, 1 * u, ph - 8 * u, mc); rect(ax + 3 * u, top + 8 * u, 1 * u, ph - 8 * u, mc);
+      rect(ax - 13 * u, top, 26 * u, 10 * u, '#2b2f38');
+      for (let k = 0; k < 3; k++) rect(ax - 11 * u + k * 8 * u, top + 2 * u, 6 * u, 5 * u, lit ?? '#c9ccd2');
+      if (lit) glowAt(ax, top + 5 * u, 26 * u, lit, 0.45);
+      break;
+    }
+    case 'utility':
+    case 'telegraph': {
+      const wood = cfg.pole === 'utility' ? '#6b4a32' : '#7a5636';
+      rect(ax - 2.2 * u, top, 4.4 * u, ph, wood);
+      rect(ax - 2.2 * u, top, 1.2 * u, ph, mix2(wood, '#ffffff', 0.18));
+      rect(ax - 14 * u, top + 6 * u, 28 * u, 3 * u, wood);
+      if (cfg.pole === 'utility') rect(ax - 10 * u, top + 16 * u, 20 * u, 2.4 * u, wood);
+      for (const dx of [-12, -5, 5, 12]) rect(ax + dx * u - 1 * u, top + 3 * u, 2 * u, 3.4 * u, '#d9e2ea');
+      if (cfg.pole === 'utility') { rect(ax + 3 * u, top + 24 * u, 7 * u, 10 * u, '#8f969e'); rect(ax + 3 * u, top + 24 * u, 7 * u, 1.4 * u, '#b8bec5'); }
+      break;
+    }
+    case 'lamp':
+    case 'neon': {
+      const pc = '#20222b';
+      rect(ax - 1.8 * u, top + 4 * u, 3.6 * u, ph - 4 * u, pc);
+      rect(ax - 3 * u, base - 10 * u, 6 * u, 10 * u, pc);
+      c.strokeStyle = pc; c.lineWidth = 2.4 * u;
+      c.beginPath(); c.moveTo(ax, top + 8 * u); c.quadraticCurveTo(ax, top, ax + 12 * u, top); c.lineTo(ax + 22 * u, top); c.stroke();
+      const lc = lit ?? '#ffe6a8';
+      if (cfg.pole === 'neon') { rect(ax + 10 * u, top - 1 * u, 16 * u, 3 * u, lc); rect(ax - 1 * u, top + 20 * u, 2 * u, 26 * u, '#ff2fb4'); glowAt(ax, top + 33 * u, 14 * u, '#ff2fb4', 0.35); }
+      else { rect(ax + 12 * u, top + 1 * u, 12 * u, 3.2 * u, lc); }
+      glowAt(ax + 18 * u, top + 3 * u, 24 * u, lc, 0.55);
+      break;
+    }
+    case 'lantern': {
+      // a cast-iron promenade lamp: a fluted post and a lantern head (lit at dusk)
+      const pc = cfg.post === '#2c3a48' ? '#2c3a48' : '#2a2f2a';
+      const lh = ph * 0.78, t2 = base - lh;
+      rect(ax - 1.6 * u, t2 + 8 * u, 3.2 * u, lh - 8 * u, pc);
+      rect(ax - 3.5 * u, base - 12 * u, 7 * u, 12 * u, pc); rect(ax - 4.5 * u, base - 3 * u, 9 * u, 3 * u, pc);
+      rect(ax - 3 * u, t2 + lh * 0.45, 6 * u, 2 * u, pc);
+      rect(ax - 4 * u, t2, 8 * u, 9 * u, pc);
+      rect(ax - 2.6 * u, t2 + 1.4 * u, 5.2 * u, 6 * u, lit ?? '#f4ecd0');
+      c.fillStyle = pc; c.beginPath(); c.moveTo(ax - 5 * u, t2); c.lineTo(ax + 5 * u, t2); c.lineTo(ax, t2 - 5 * u); c.fill();
+      if (lit) glowAt(ax, t2 + 4 * u, 18 * u, lit, 0.5);
+      break;
+    }
+    case 'snow': {
+      // a red-and-white snow pole with a small pennant
+      const sh = ph * 0.6, t2 = base - sh;
+      for (let y = t2, k = 0; y < base; y += 7 * u, k++) rect(ax - 1.6 * u, y, 3.2 * u, Math.min(7 * u, base - y), k % 2 ? '#f4f6fa' : '#e0322a');
+      c.fillStyle = '#ff6a2a'; c.beginPath(); c.moveTo(ax + 1.6 * u, t2); c.lineTo(ax + 13 * u, t2 + 4 * u); c.lineTo(ax + 1.6 * u, t2 + 8 * u); c.fill();
+      break;
+    }
+  }
+  // the kerb post: a short delineator (hazard stripes, a reflector that glows at night)
+  const post = canvas(8 * u, 16 * u);
+  const pc2 = post.getContext('2d')!;
+  if (cfg.post === 'hazard') { for (let k = 0; k < 4; k++) { pc2.fillStyle = k % 2 ? '#1b1b1f' : '#f2b21c'; pc2.fillRect(2 * u, 4 * u + k * 3 * u, 4 * u, 3 * u); } }
+  else { pc2.fillStyle = cfg.post; pc2.fillRect(2.5 * u, 3 * u, 3 * u, 13 * u); pc2.fillStyle = 'rgba(0,0,0,0.25)'; pc2.fillRect(4.5 * u, 3 * u, 1 * u, 13 * u); }
+  pc2.fillStyle = mood === 'night' ? '#ffb347' : '#e0322a'; pc2.fillRect(2.5 * u, 4 * u, 3 * u, 2.2 * u);
+  if (mood === 'night') { pc2.fillStyle = 'rgba(255,179,71,0.35)'; pc2.fillRect(0, 2 * u, 8 * u, 6 * u); }
+  // the light on the road: far-lane sheen toward the sky's horizon colour, a darker near edge
+  const roadH = Math.max(4, rb - rt);
+  const bands = canvas(2, roadH);
+  const bc = bands.getContext('2d')!;
+  const sheen = mood === 'night' ? 0.12 : mood === 'low' ? 0.2 : 0.14;
+  const g = bc.createLinearGradient(0, 0, 0, roadH);
+  g.addColorStop(0, hexA(pal.haze ?? pal.sky[2], sheen)); g.addColorStop(0.32, hexA(pal.haze ?? pal.sky[2], 0));
+  g.addColorStop(0.72, 'rgba(0,0,8,0)'); g.addColorStop(1, `rgba(0,0,8,${mood === 'night' ? 0.22 : 0.16})`);
+  bc.fillStyle = g; bc.fillRect(0, 0, 2, roadH);
+  // a low sun glares off the far lanes under it; lamps leave pools of light
+  const glare = mood === 'low' ? glowSprite(W * 0.7, roadH * 0.7, mix2(pal.sun, pal.sky[2], 0.3), 0.22) : null;
+  const pool = lit ? glowSprite(150 * u, roadH * 0.75, lit, mood === 'night' ? 0.2 : 0.12) : null;
+  // shadows fall away from the sun, longer when it is low
+  const sunX = pal.sunX ?? 0.76;
+  const shadowDx = mood === 'night' ? 0 : -(sunX - 0.5) * 2 * roadH * (mood === 'low' ? 0.7 : 0.3);
+  const T = (TRACKS as Record<string, Track | undefined>)[String(v.trackId)];
+  return {
+    pole, ax, ay: base, top: padTop, every: cfg.every, post, postEvery: 9, pool, glare, bands,
+    shadowDx, shadowA: mood === 'low' ? 0.13 : 0.09, wires: cfg.wires ? (mood === 'night' ? 'rgba(20,20,30,0.7)' : 'rgba(30,26,24,0.55)') : null,
+    length: T ? T.segments.reduce((a, s) => a + s.length, 0) : Infinity,
+  };
+}
+const mix2 = (a: string, b: string, t: number) => {
+  const p = (h: string) => { const n = parseInt(h.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const A = p(a), B2 = p(b);
+  return `#${A.map((x, i) => Math.round(x + (B2[i] - x) * t).toString(16).padStart(2, '0')).join('')}`;
+};
+
+/** Road light, lamp pools, pole shadows, kerb posts and poles, in world metres at the road's own speed. */
+function drawRoadside(v: SceneView) {
+  const b = ensure(v);
+  let s = sides.get(b);
+  if (!s) { s = buildSide(v, b); sides.set(b, s); }
+  const { ctx, W, roadTop: rt, roadBot: rb, camX, ppm, dpr: u } = v;
+  const roadH = rb - rt;
+  ctx.drawImage(s.bands, 0, rt, W, roadH);
+  if (s.glare && !v.light) ctx.drawImage(s.glare, W * (b.pal.sunX ?? 0.76) - s.glare.width / 2, rt - s.glare.height * 0.3);
+  const metres = W / ppm;
+  // the surface: resurfaced patches and joints in world metres, so the tarmac itself streams past at speed
+  const SE = 5, laneH = roadH / 4;
+  for (let m = Math.floor(camX / SE) * SE; m < camX + metres + SE; m += SE) {
+    const r = hash(m * 0.37 + 11);
+    if (r < 0.4) continue;
+    const x0 = (m - camX) * ppm;
+    if (r > 0.86) { ctx.fillStyle = 'rgba(0,0,0,0.13)'; ctx.fillRect(x0, rt, Math.max(1, 1.3 * u), roadH); continue; }
+    const lane = Math.floor(hash(m * 1.7 + 3) * 4), len = (1.2 + hash(m * 2.9) * 3.5) * ppm;
+    ctx.fillStyle = r > 0.62 ? 'rgba(0,0,0,0.075)' : 'rgba(255,255,255,0.035)';
+    ctx.fillRect(x0, rt + lane * laneH + laneH * (0.12 + hash(m * 4.1) * 0.2), len, laneH * 0.55);
+  }
+  // kerb posts (every postEvery m), skipping the start and finish lines
+  const pe = s.postEvery;
+  const pw = s.post.width, phh = s.post.height;
+  for (let m = Math.floor(camX / pe) * pe; m < camX + metres + pe; m += pe) {
+    if (Math.abs(m) < 6 || Math.abs(m - s.length) < 8) continue;
+    ctx.drawImage(s.post, Math.round((m - camX) * ppm - pw / 2), Math.round(rt - phh + 1 * u));
+  }
+  // poles: shadow and light pool on the road, then the pole (they stand on the far kerb)
+  const E = s.every;
+  const pad = s.pole.width / ppm + 2;
+  let prevTop: [number, number] | null = null;
+  const wireY = s.top + 5 * u - s.ay; // the crossarm, relative to the foot
+  if (s.wires) { ctx.strokeStyle = s.wires; ctx.lineWidth = Math.max(1, 0.9 * u); ctx.beginPath(); }
+  for (let m = Math.floor((camX - pad) / E) * E; m < camX + metres + pad; m += E) {
+    if (Math.abs(m) < 14 || Math.abs(m - s.length) < 16 || m < -40) { prevTop = null; continue; }
+    const x = Math.round((m - camX) * ppm);
+    if (s.pool && !v.light) ctx.drawImage(s.pool, x + 18 * u - s.pool.width / 2, rt + 2 * u);
+    if (s.shadowDx) {
+      // a short, soft shadow across the far lanes (the pole stands on the far kerb)
+      ctx.fillStyle = `rgba(0,0,10,${s.shadowA})`;
+      ctx.beginPath(); ctx.moveTo(x - 2.5 * u, rt); ctx.lineTo(x + 2.5 * u, rt); ctx.lineTo(x + 4 * u + s.shadowDx, rt + roadH * 0.38); ctx.lineTo(x - 4 * u + s.shadowDx, rt + roadH * 0.38); ctx.fill();
+    }
+    if (s.wires) {
+      for (const dx of [-12, 12]) {
+        const x2 = x + dx * u, y2 = rt + wireY;
+        if (prevTop) { const x1 = prevTop[0] + dx * u; ctx.moveTo(x1, prevTop[1]); ctx.quadraticCurveTo((x1 + x2) / 2, y2 + 14 * u, x2, y2); }
+      }
+      prevTop = [x, rt + wireY];
+    }
+  }
+  if (s.wires) ctx.stroke();
+  for (let m = Math.floor((camX - pad) / E) * E; m < camX + metres + pad; m += E) {
+    if (Math.abs(m) < 14 || Math.abs(m - s.length) < 16 || m < -40) continue;
+    const x = Math.round((m - camX) * ppm);
+    ctx.drawImage(s.pole, x - s.ax, Math.round(rt - s.ay + 1 * u));
   }
 }
 

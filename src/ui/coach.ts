@@ -121,7 +121,7 @@ export class Coach {
       const y = Math.max(minY, Math.min(maxY, y0));
       const side = y + hgt <= top ? 'above' : y >= bottom ? 'below' : 'over';
       const dist = side === 'above' ? top - (y + hgt) : side === 'below' ? y - bottom : 0;
-      const score = overlap(y, tg) * 10 + overlap(y, clear) + dist * 2 + (side !== prefer ? 30 : 0);
+      const score = overlap(y, tg) * 10 + overlap(y, clear) * 2 + dist * 2 + (side !== prefer ? 30 : 0); // 1.16: controls weigh more (the bubble's buttons take taps)
       if (score < bestScore) { bestScore = score; best = y; }
     }
     const side = best + hgt <= top ? 'above' : best >= bottom ? 'below' : 'over';
@@ -186,9 +186,13 @@ export class GuideCoach {
         || (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every((n) => n instanceof Element && n.matches(FX))))) return;
       this.update();
     }).observe(app.root, { childList: true, subtree: true });
+    // 1.16: the first part fitted by hand earns one short tip (shown once the fit sheet, if any, has closed)
+    app.game.subscribe((ev) => { if (ev.some((e) => e.type === 'install' || e.type === 'move-fit')) { this.fittedNow = true; this.update(); } });
     document.addEventListener('scroll', () => this.coach.place(), { capture: true, passive: true });
     window.addEventListener('resize', () => this.coach.place());
   }
+
+  private fittedNow = false;
 
   update() {
     if (this.raf) return;
@@ -218,6 +222,8 @@ export class GuideCoach {
     this.coach.show(cue);
     // a cue on a control scrolled out of view (inside a sheet or a list): bring it into view once
     if (isNew && cue && (!cue.ack || cue.targets[0]?.closest(".sheet"))) cue.targets[0]?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    // 1.16: a cue inside a sheet that is still sliding in is placed again once it has settled
+    if (isNew && cue && sheet) setTimeout(() => this.coach.place(), 480);
   }
 
   /**
@@ -227,7 +233,7 @@ export class GuideCoach {
   private keepClear(_cue: CoachStep): Element[] {
     if (this.app.route !== 'garage') return [];
     const all = (sel: string) => Array.from(this.app.root.querySelectorAll<HTMLElement>(sel)).filter(visible);
-    const list: Element[] = [...all(SEL.tray), ...all(SEL.press), ...all('.view.on .actions')];
+    const list: Element[] = [...all(SEL.tray), ...all(SEL.press), ...all('.view.on .actions'), ...all('.view.on .boardbar .btn')];
     // 1.10: the bubble may rest on empty bench cells, never on parts, the goal card, the car's slots or the top bar —
     // so a merge or fit cue sits beside what it teaches instead of over the controls around it
     list.push(...all('.view.on .board .cell').filter((c) => c.querySelector('.part')),...all('.view.on .goal-row'), ...all('.view.on .carrow'), ...all('.topbar'));
@@ -279,6 +285,16 @@ export class GuideCoach {
     if (step) {
       const c = this.stepCue(step, sheet, inShop);
       if (c) return c;
+    }
+    // 1.16 Parts Storage, first opened: what it is for, in one line
+    if (sheet?.querySelector('.storage-sheet') && !s.tips.storage) {
+      const t = this.find('.storage-sheet .st-title');
+      if (t) return { ...one('storage', t, 'Parts Storage keeps parts safe off the board: they never merge here. Fit puts one on your car; To board brings it back.', true)!, prefer: 'below' };
+    }
+    // 1.16 the first part fitted (outside the first session's own fit beat): where it shows and how to swap
+    if (!sheet && app.route === 'garage' && this.fittedNow && !s.tips.fitDone && !onboardActive(s)) {
+      const c = one('fitDone', this.find(SEL.fit), 'Fitted! These slots show what your car runs. Tap one to swap parts any time; the part it replaces is kept, never lost.', true);
+      if (c) return { ...c, prefer: 'below' };
     }
     // Race menu, first met: live vs Quick Race.
     if (!sheet && app.route === 'race' && !s.tips.quickRace) {

@@ -72,6 +72,11 @@ export class NitroFx {
   private quality = 1;
   private car = '';
 
+  /** Drawn over each car right after it (the race effects' overtake flash rides on this hook). */
+  over: ((ctx: CanvasRenderingContext2D, r: Racer, sx: number, gy: number, len: number, dpr: number) => void) | null = null;
+  /** 1 → 0 over the half second after a boost fires: the screen-edge pulse. */
+  private pulse = 0;
+
   constructor(private reduced: boolean, private lightSetting = false) {}
 
   /** Lighter effects this frame: the setting, the race's own quality drop, or reduced motion. */
@@ -82,7 +87,7 @@ export class NitroFx {
   /** Drop every transient effect (a new race, a retry, or leaving). */
   reset() {
     this.level = 0; this.perfect = false; this.ignite = 0; this.ready = 0; this.surge = 0; this.room = 0; this.finFade = 0;
-    this.embers = []; this.emitAcc = 0;
+    this.embers = []; this.emitAcc = 0; this.pulse = 0;
   }
 
   /** Advance one frame from the sim's boost state. */
@@ -90,7 +95,8 @@ export class NitroFx {
     this.quality = quality;
     const p = sim.player;
     this.car = p.car;
-    if (sim.nitroUsed !== this.lastUsed) { this.lastUsed = sim.nitroUsed; if (p.nitroLeft > 0) this.fired++; }
+    if (sim.nitroUsed !== this.lastUsed) { this.lastUsed = sim.nitroUsed; if (p.nitroLeft > 0) { this.fired++; this.pulse = 1; } }
+    this.pulse = Math.max(0, this.pulse - dt / 0.5);
     if (p.finishTime !== null) {
       // the line lifts the throttle: whatever boost was left settles over FINISH_SETTLE_S, then nothing glows
       if (!this.finished) { this.finished = true; this.finFade = this.level; this.embers = []; }
@@ -166,6 +172,7 @@ export class NitroFx {
 
   /** Over the player's car: ignition bloom at the exits, a rim light on the rear, embers, arcs, shock diamonds. */
   drawOver(ctx: CanvasRenderingContext2D, r: Racer, sx: number, gy: number, len: number, dpr: number) {
+    this.over?.(ctx, r, sx, gy, len, dpr);
     if (!r.isPlayer || this.paused || this.level <= 0.01) return;
     const st = nitroStyleOf(r.car);
     const c = this.colour();
@@ -241,6 +248,18 @@ export class NitroFx {
   drawStreaks(ctx: CanvasRenderingContext2D, player: Racer, camX: number, ppm: number, W: number, horizon: number, roadTop: number, roadBot: number, dpr: number) {
     if (this.reduced || this.light || player.v <= 18) return;
     const lvl = this.paused ? 0 : this.level;
+    if (this.pulse > 0 && !this.paused) {
+      // the boost's first half second: the screen edges dim around the road band (never over the HUD rows above
+      // the scenery or the controls below the road), easing out
+      const k = this.pulse * this.pulse * (this.perfect ? 0.34 : 0.24);
+      const y0 = horizon * 0.55, hgt = roadBot - y0, ew = W * 0.2;
+      for (const side of [0, 1]) {
+        const x0 = side ? W - ew : 0;
+        const g = ctx.createLinearGradient(side ? W : 0, 0, side ? W - ew : ew, 0);
+        g.addColorStop(0, `rgba(4,6,14,${k.toFixed(3)})`); g.addColorStop(1, 'rgba(4,6,14,0)');
+        ctx.fillStyle = g; ctx.fillRect(x0, y0, ew, hgt);
+      }
+    }
     const base = Math.min(0.22, (player.v - 18) / 80);
     const c: [number, number, number] = lvl > 0 ? this.colour() : [255, 255, 255];
     const a = base + lvl * (this.perfect ? 0.3 : 0.14);

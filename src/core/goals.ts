@@ -92,7 +92,7 @@ function altAction(s: GameState, main: GoalAction): GoalAction | undefined {
   const g = goalStatus(s);
   if (g && !g.keystoneDone && main.kind !== 'shelf') {
     const t = Math.max(1, Math.min(orderMaxTier(s), g.tier - 1));
-    if (autoTradePick(s, g.family, t)) return { kind: 'shelf', label: `Trade shelf surplus for a T${t} ${FAMILIES[g.family].name}` };
+    if (autoTradePick(s, g.family, t)) return { kind: 'shelf', label: `Trade spare parts for a T${t} ${FAMILIES[g.family].name}` };
   }
   for (const u of UPGRADES) {
     const c = upgradeCost(s, u.id);
@@ -121,7 +121,7 @@ function carAction(s: GameState, c: CarClass): GoalAction {
       const price = orderPrice(s, t);
       if (s.cash >= price) return { kind: 'order', family: u.family, tier: t, currency: 'cash', label: `Order a T${t} ${fam.name} for ${usd(price)}: two make the T${t + 1}` };
       if (s.scrap >= scrapOrderCost(t)) return { kind: 'order', family: u.family, tier: t, currency: 'scrap', label: `Order a T${t} ${fam.name} for ${scrapOrderCost(t)} scrap` };
-      if (autoTradePick(s, u.family, t)) return { kind: 'shelf', label: `Trade shelf surplus for a T${t} ${fam.name}` };
+      if (autoTradePick(s, u.family, t)) return { kind: 'shelf', label: `Trade spare parts for a T${t} ${fam.name}` };
     }
   }
   if (u.event && !unlockEventDone(s, u.event)) {

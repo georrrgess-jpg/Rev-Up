@@ -1,4 +1,5 @@
 import { EngineVoice, resolveEngine, runScript, showcaseRev, type PartLike, type VoiceExtras } from './audio-engine';
+import { soundPill } from './audio-pill';
 // Synthesized sound (no audio files to download). The AudioContext is created lazily on the first user gesture so
 // the initial load stays focused on the first merge.
 //
@@ -6,6 +7,13 @@ import { EngineVoice, resolveEngine, runScript, showcaseRev, type PartLike, type
 //       engine bus (ducked under timing cues, notched at the cue pitch) → effects bus
 //       music bus ───┴→ master (mute) → limiter (compressor) → speakers
 // The context suspends while the page is hidden and resumes when it returns (unless a paused race holds it).
+//
+// 1.16 Night Shift (iPhone): nothing in Rev Up uses a media element, so iOS never lists it in Now Playing; the
+// audio session is "ambient" (mixes with the player's own music, follows the Ring/Silent switch) and any Media
+// Session metadata or handlers are cleared. Every tap (pointerdown, pointerup, touchend, click, keys) tries to start
+// or resume sound, because iOS only grants audio to some of those events. If the context is suspended or
+// interrupted while the game expects sound (a call, Siri, a return from the background), a "Tap to resume sound"
+// pill appears until sound runs again.
 
 /** A built mix: used live, and by tests rendering offline. */
 export interface Mixer {
@@ -90,7 +98,7 @@ function applyBusGains() {
   mix.music.gain.setTargetAtTime(LEVELS.music * volCurve(musicVol), t, 0.05);
 }
 
-export function setMuted(m: boolean) { muted = m; applyBusGains(); }
+export function setMuted(m: boolean) { muted = m; applyBusGains(); if (m) soundPill(false); else if (ctx) checkStuck(); }
 export function setBusVolumes(music?: number, effects?: number) {
   if (music !== undefined && Number.isFinite(music)) musicVol = Math.max(0, Math.min(1, music));
   if (effects !== undefined && Number.isFinite(effects)) sfxVol = Math.max(0, Math.min(1, effects));
@@ -98,26 +106,69 @@ export function setBusVolumes(music?: number, effects?: number) {
 }
 export const busVolumes = () => ({ music: musicVol, effects: sfxVol });
 
-export function unlockAudio() {
-  if (ctx) {
-    if (ctx.state !== 'running' && !held && !document.hidden) void ctx.resume().catch(() => undefined);
-    return;
+/** Sound is expected now: unlocked, not muted, not held by a paused race, page visible. */
+const wantsSound = () => !!ctx && !muted && !held && typeof document !== 'undefined' && !document.hidden;
+
+/** Clear any Now Playing metadata, state and handlers (Rev Up sets none; this also drops anything stale). */
+export function clearMediaSession() {
+  const ms = typeof navigator !== 'undefined' ? (navigator as Navigator & { mediaSession?: MediaSession }).mediaSession : undefined;
+  if (!ms) return;
+  try { ms.metadata = null; } catch { /* unsupported */ }
+  try { ms.playbackState = 'none'; } catch { /* unsupported */ }
+  for (const a of ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack'] as MediaSessionAction[]) {
+    try { ms.setActionHandler(a, null); } catch { /* unsupported action */ }
   }
+}
+
+/** Ambient audio session where supported (Safari 16.4+): game sound mixes with other audio, no Now Playing entry. */
+function ambientSession() {
+  const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  try { if (s && s.type !== 'ambient') s.type = 'ambient'; } catch { /* read-only on some builds */ }
+}
+
+let pillTimer: ReturnType<typeof setTimeout> | null = null;
+/** Re-check soon whether sound is stuck (suspended / interrupted while expected): show or hide the pill. */
+function checkStuck(delay = 700) {
+  if (pillTimer) clearTimeout(pillTimer);
+  pillTimer = setTimeout(() => {
+    pillTimer = null;
+    const stuck = wantsSound() && ctx!.state !== 'running';
+    soundPill(stuck, () => tryResume());
+  }, delay);
+}
+
+/** Resume the context if sound is expected (inside a gesture this also unlocks it on iOS). */
+function tryResume() {
+  if (!ctx) return;
+  if (wantsSound() && ctx.state !== 'running') {
+    try { void ctx.resume().then(() => checkStuck(50), () => checkStuck(50)); } catch { /* closed */ }
+  }
+  checkStuck();
+}
+
+export function unlockAudio() {
+  if (ctx) { tryResume(); return; }
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AC) return;
+  ambientSession();
   try {
     ctx = new AC({ latencyHint: 'interactive' });
   } catch { return; }
   mix = buildMixer(ctx);
   noiseBuf = makeNoise(ctx);
   applyBusGains();
+  clearMediaSession();
+  if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+  ctx.addEventListener?.('statechange', () => checkStuck(ctx?.state === 'running' ? 0 : 700));
+  const back = () => { if (ctx && !held && !document.hidden && ctx.state !== 'running') void ctx.resume().catch(() => undefined); checkStuck(); };
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
-    if (document.hidden) void ctx.suspend().catch(() => undefined);
-    else if (!held) void ctx.resume().catch(() => undefined);
+    if (document.hidden) { soundPill(false); clearMediaSession(); void ctx.suspend().catch(() => undefined); }
+    else back();
   });
-  window.addEventListener('pagehide', () => { stopAllEngines(); void ctx?.suspend().catch(() => undefined); });
-  window.addEventListener('pageshow', () => { if (ctx && !held && !document.hidden) void ctx.resume().catch(() => undefined); });
+  window.addEventListener('pagehide', () => { stopAllEngines(); clearMediaSession(); void ctx?.suspend().catch(() => undefined); });
+  window.addEventListener('pageshow', back);
+  window.addEventListener('focus', back);
   // watchdog: an engine nobody drives any more (a screen that crashed or forgot to stop it) fades out
   setInterval(() => {
     if (!ctx || ctx.state !== 'running') return;
@@ -127,11 +178,17 @@ export function unlockAudio() {
     }
   }, 500);
   for (const fn of readyHooks.splice(0)) { try { fn(); } catch { /* a hook failing never blocks sound */ } }
+  checkStuck(1200);
+}
+
+// iOS grants audio on touchend / click, not on every pointerdown: every one of these taps tries to start sound.
+if (typeof document !== 'undefined') {
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown'] as const) document.addEventListener(ev, () => { if (ctx) tryResume(); }, { capture: true, passive: true });
 }
 
 /** Pause (a paused race): everything stops where it is until resumeAudio(). */
-export function suspendAudio() { held = true; if (ctx && ctx.state === 'running') void ctx.suspend().catch(() => undefined); }
-export function resumeAudio() { held = false; if (ctx && ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => undefined); }
+export function suspendAudio() { held = true; soundPill(false); if (ctx && ctx.state === 'running') void ctx.suspend().catch(() => undefined); }
+export function resumeAudio() { held = false; if (ctx && ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => undefined); if (ctx) checkStuck(); }
 
 /** A new engine voice on the engine bus (null when sound is locked or muted). `extras`: Tune-up stage, gearbox. */
 export function newEngine(car: string, engine?: PartLike | null, turbo?: PartLike | null, extras?: VoiceExtras): EngineVoice | null {

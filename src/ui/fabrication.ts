@@ -30,12 +30,12 @@ export function fabBench(app: App, rebuild: () => void, o: { highlight?: KitDef[
       h('div', { class: 'kit-top' },
         h('span', { class: 'kit-ico', 'aria-hidden': 'true' }, k.icon),
         h('div', { class: 'grow' }, h('div', { class: 't' }, k.name), h('div', { class: 'd' }, `${k.effect} · ${helpWord[k.helps]}`)),
-        h('span', { class: 'kit-n num', 'aria-label': `${n} on the shelf` }, `×${n}`)),
+        h('span', { class: 'kit-n num', 'aria-label': `${n} made` }, `×${n}`)),
       h('div', { class: 'kit-btns' },
         h('button', {
           class: `btn sm${short || full ? ' off' : ''}`, 'aria-label': `Make a ${k.name} for ${price} scrap`,
           onclick: () => { const ev = app.game.fabricate(k.id); if (ev.some((e) => e.type === 'fabricate')) { sfx.place(); app.toast(`${k.name} made · −${fmt(price)} scrap`); } rebuild(); },
-        }, h('span', { class: 'stack' }, 'Make', h('small', {}, full ? 'shelf full' : short ? `${fmt(price - s.scrap)} more` : `${fmt(price)} scrap`))),
+        }, h('span', { class: 'stack' }, 'Make', h('small', {}, full ? 'at the limit' : short ? `${fmt(price - s.scrap)} more` : `${fmt(price)} scrap`))),
         h('button', {
           class: `btn sm arm${on ? ' primary' : ''}${n ? '' : ' off'}`, 'aria-pressed': String(on),
           'aria-label': on ? `Disarm the ${k.name}` : `Arm the ${k.name} for the next race`,

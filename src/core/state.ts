@@ -2,6 +2,7 @@ import { installLegacyLoadout } from './install';
 import { sanitizeSurplus } from './projects'; // Scrap & surplus
 import { cleanGhosts } from './circuit'; // 1.9 Circuit ghosts
 import { cleanKit } from './style'; // 1.15 Sound & Style body kit
+import { cleanWeekends } from './weekend'; // 1.16 Race Weekends
 import {
   ACTIVE_FAMILIES, BOARD_BASE, CarId, Family, NITRO_CAP, Quality, STARTER_CRATES, TRAY_SLOTS,
 } from '../data/tables';
@@ -93,6 +94,8 @@ export interface LastResult {
   standings: { name: string; time: number | null; isPlayer: boolean }[];
   /** Where the cash came from: the place purse, skill (Perfect boosts), one-time rewards. */
   breakdown?: { label: string; cash: number; kind: 'base' | 'skill' | 'once' }[];
+  /** 1.16 A Race Weekend round: its points, whether they counted, and the standings after it. */
+  weekend?: import('./weekend').WeekendRoundInfo;
 }
 
 export interface LeanOutcome {
@@ -193,6 +196,10 @@ export interface GameState {
   upgradeCredit?: Partial<Record<string, number>>;
   /** 1.9 Time trials: personal-best ghost per event (compact samples of distance over time). */
   ghosts?: Record<string, { t: number; car: CarId; d: number[] }>;
+  /** 1.16 Race Weekends: each weekend's run (rounds raced, points, the gearing picked, reward paid). Optional. */
+  weekends?: Record<string, import('./weekend').WeekendRun>;
+  /** 1.16 Workshop Orders filled (a count, for the board). Optional. */
+  orders?: { done: number };
   // ---- end Scrap & surplus
   settings: { muted: boolean; reducedMotion: boolean; nitroCue: boolean; /** 0..1, default 0.7 */ musicVol?: number; /** 0..1, default 1 */ sfxVol?: number; /** the intro has been seen once (repeat launches are quick) */ introSeen?: boolean; /** 1.13 the id of the last intro film watched (a new film plays once for every player) */ filmSeen?: string; /** 1.10 lighter race effects (fewer particles, no heat shimmer or streaks) */ lightFx?: boolean };
   stats: { fusions: number; races: number; wins: number; mints: number; polished: number; scrapped: number; milestones: Record<string, number>; earned?: number; spent?: number };
@@ -443,6 +450,12 @@ export function migrate(raw: unknown): GameState | null {
   cleanGhosts(merged); // ---- 1.9 Circuit time-trial ghosts (core/circuit.ts): malformed ones dropped
   sanitizeRedline(merged, g); // ---- 1.10 Redline: onboarding, Test & Compare runs, light effects
   sanitizeStyle(merged, g); // ---- 1.15 Sound & Style: body kit per car
+  // ---- 1.16 Night Shift: Race Weekends and Workshop Orders (optional; malformed values dropped, never fatal)
+  const wk = cleanWeekends(g.weekends);
+  if (wk) merged.weekends = wk; else delete merged.weekends;
+  if (g.orders && typeof g.orders === 'object' && Number.isFinite((g.orders as { done?: unknown }).done)) merged.orders = { done: Math.max(0, Math.floor(g.orders.done)) };
+  else delete merged.orders;
+  if (merged.lastResult && typeof merged.lastResult === 'object' && merged.lastResult.weekend !== undefined && (typeof merged.lastResult.weekend !== 'object' || merged.lastResult.weekend === null)) delete merged.lastResult.weekend;
   if (fromV1) { merged.v = SAVE_VERSION; installLegacyLoadout(merged); }
   return validateState(merged).length === 0 ? merged : null;
 }

@@ -2,6 +2,7 @@
 // Values marked "tunable" are referenced by the playthrough test and README.
 import { CIRCUIT_EVENTS, CIRCUIT_RIVALS, CIRCUIT_TRACKS } from './circuit'; // 1.9 Circuit (Racing workstream; data/circuit.ts imports only types from here)
 import { REDLINE_EVENTS, REDLINE_RIVALS } from './redline'; // 1.10 Redline Series fields (type-only imports back)
+import { RIVAL_SPECIALITY, SPECIALITY_BIAS, WEEKENDS, WEEKEND_EVENTS, WEEKEND_PACE, WEEKEND_RIVALS } from './weekend'; // 1.16 Race Weekends (type-only imports back)
 
 export type Family = 'engine' | 'tires' | 'turbo' | 'transmission' | 'aero';
 export type Quality = 'std' | 'polished' | 'mint';
@@ -162,11 +163,11 @@ export const UPGRADES: UpgradeDef[] = [
     ],
   },
   {
-    id: 'storage', name: 'Parts Shelf', about: 'Storage off the merge board for over-cap and surplus parts.', path: 'storage', levels: [
-      { cost: 400, label: 'Shelf holds 10 parts (was 4)' },
-      { cost: 2500, label: 'Shelf holds 16, and reward parts that find no room on the bench go onto the shelf instead of waiting', opens: 'muscle' },
-      { cost: 9000, label: 'Shelf holds 24, and one tap stores every over-cap part on the bench', opens: 'super' },
-      { cost: 24000, label: 'Shelf holds 36 parts', opens: 'vireo' },
+    id: 'storage', name: 'Parts Storage', about: 'Storage off the merge board for over-cap and surplus parts.', path: 'storage', levels: [
+      { cost: 400, label: 'Storage holds 10 parts (was 4)' },
+      { cost: 2500, label: 'Storage holds 16, and reward parts that find no room on the board go into Storage instead of waiting', opens: 'muscle' },
+      { cost: 9000, label: 'Storage holds 24, and one tap stores every over-cap part on the board', opens: 'super' },
+      { cost: 24000, label: 'Storage holds 36 parts', opens: 'vireo' },
     ],
   },
   {
@@ -237,7 +238,7 @@ export const nitroCapFor = (tankLevel: number) => NITRO_CAP + tankLevel;
  *  car for players who don't land Perfect boosts; skilled players can save the money. Not used in the Stock Cup. */
 export const TUNE_STAGES = 3;
 export const TUNE_STEP = 0.02;
-export const TUNE_PRICE: Partial<Record<CarId, number>> = { junker: 120, beater: 260, hothatch: 600, muscle: 1300, tourer: 2200, tuner: 2200, super: 3600, rally: 4500, gt: 5500, proto: 7000, vireo: 8000, mako: 9000, sovereign: 11000, ardent: 7000, meridian: 9500, tempest: 12000, kestrelr: 8500 };
+export const TUNE_PRICE: Partial<Record<CarId, number>> = { junker: 120, beater: 260, hothatch: 600, muscle: 1300, tourer: 2200, tuner: 2200, super: 3600, rally: 4500, gt: 5500, proto: 7000, vireo: 8000, mako: 9000, sovereign: 11000, ardent: 7000, meridian: 9500, tempest: 12000, kestrelr: 8500, wisp: 4000, monsoon: 6000 };
 /** Stage 0→1, 1→2, 2→3: ×1, ×1.6, ×2.2 of the car's base, on a cash step (Tapeback $120 / $190 / $260). */
 export const tunePrice = (car: CarId, stage: number) => roundCash((TUNE_PRICE[car] ?? 1000) * (1 + stage * 0.6));
 
@@ -315,8 +316,9 @@ export interface CarClass {
   rev: { base: number; peak: number }; // reveal sound
   /** One line on how it drives, shown in the Showroom. */
   handling?: string;
-  /** 1.10: earned by a challenge chain instead of the Rep ladder (`unlock` is null): the chain's id. */
-  earnedBy?: 'redline';
+  /** 1.10: earned by a challenge chain instead of the Rep ladder (`unlock` is null): the chain's id. 1.16: 'weekend' — a
+   *  side car off the main ladder whose unlock race is a Race Weekend (it keeps a normal Rep + keystone `unlock`). */
+  earnedBy?: 'redline' | 'weekend';
   /** 1.10: the roster car this one is a variant of (Showroom: "an R version of the Kestrel 1600"). */
   variantOf?: CarId;
 }
@@ -451,16 +453,23 @@ export const CARS: CarClass[] = [
     offlineRate: 15, rev: { base: 105, peak: 390 },
     handling: 'The most grip and the sharpest launch in the game; the lowest top speed of the late cars. Wins hairpins, street circuits and stock-class races; loses long straights.',
   },
-  // ---- 1.16 Night Shift (placeholders until the content pass enables them: stats, unlock, district and prices are theirs)
+  // ---- 1.16 Night Shift: two side cars, each earned through a Race Weekend (data/weekend.ts)
+  // The Wisp S: a side car beside the Corvo Rally (opens with the Lumen RS). Earned by winning the Night Shift Weekend
+  // (with 4,200 Rep and a crafted T7 Tires). Measured at T7, clean shifts and Perfect boosts (tests/new-cars.test.ts):
+  // ~2 s quicker than a T7 Lumen RS or a T6 Kestrel on every tight course; slower than the Lumen on the Harbor Bridge
+  // and the Causeway. It gives the long Lumen stretch a second car to chase and a reason to race the corner events.
   {
-    id: 'wisp', name: 'Featherweight', model: 'Wisp S', district: 'summit', cap: 7,
-    base: { top: 40, accel: 6.2, grip: 1.6 }, unlock: null, enabled: false,
+    id: 'wisp', name: 'Featherweight', model: 'Wisp S', district: 'downtown', cap: 7,
+    base: { top: 39, accel: 6.2, grip: 1.5 }, unlock: { rep: 4200, family: 'tires', tier: 7, event: 'wk-night', after: 'super' }, earnedBy: 'weekend', enabled: true,
     paint: '#e8e4d8', trim: '#1f8a5b', blurb: 'A tiny open-wheel-arched featherweight: a bubble canopy, a short tail and almost nothing to slow it down in a bend.',
     offlineRate: 12, rev: { base: 120, peak: 400 }, handling: 'The lightest car in the game: carries speed through technical courses; short of power on long straights.',
   },
+  // The Monsoon GT-T: a side car beside the Strata GTR (opens with the Corvo Rally). Earned by winning the Desert Weekend
+  // (with 7,200 Rep and a crafted T8 Turbo). At T8 it is the fastest car of its tier on the Harbor Bridge and the Causeway
+  // (beats the Corvo, the Strata and the Ardent) and the slowest of them through hairpins.
   {
-    id: 'monsoon', name: 'Turbo coupe', model: 'Monsoon GT-T', district: 'riviera', cap: 8,
-    base: { top: 48, accel: 7.0, grip: 1.15 }, unlock: null, enabled: false,
+    id: 'monsoon', name: 'Turbo coupe', model: 'Monsoon GT-T', district: 'desert', cap: 8,
+    base: { top: 50, accel: 7.0, grip: 1.12 }, unlock: { rep: 7200, family: 'turbo', tier: 8, event: 'wk-desert', after: 'rally' }, earnedBy: 'weekend', enabled: true,
     paint: '#2a3b5c', trim: '#f2b134', blurb: 'A wide, long-hooded turbo coupe with box flares, a big intercooler grin and a fat single exit.',
     offlineRate: 14, rev: { base: 75, peak: 300 }, handling: 'A wide turbo coupe: huge pull from mid-revs and the best top end of its tier on fast routes; heavy in the tight stuff.',
   },
@@ -498,6 +507,8 @@ export const SIGNATURE_FINISHES: Partial<Record<CarId, { name: string; paint: st
   meridian: { name: 'Midnight Meridian', paint: '#13254a', stripe: '#e8edf3' },
   tempest: { name: 'Glacier Volt', paint: '#e9eef2', stripe: '#5ef2ff' },
   kestrelr: { name: 'Redline Graphite', paint: '#2a2d33', stripe: '#e0202e' },
+  wisp: { name: 'Mint Racer', paint: '#9fe0c0', stripe: '#1b1d21' }, // 1.16
+  monsoon: { name: 'Typhoon Amber', paint: '#e0901f', stripe: '#16233a' }, // 1.16
 };
 
 export const RAY_FINISH = { name: 'Ray’s Rust-Red', paint: '#a8432a' };
@@ -862,6 +873,10 @@ export interface RaceEvent {
   knockout?: { heats: string[] };
   /** A heat of a knockout (not listed on its own). */
   heatOf?: string;
+  /** 1.16 Race Weekend parent (data/weekend.ts): its rounds in order (raced one at a time; points carry). */
+  weekend?: { rounds: string[] };
+  /** 1.16 A round of a Race Weekend (not listed on its own; started through the weekend). */
+  roundOf?: string;
   advance?: number;
   blurb: string;
 }
@@ -1125,6 +1140,19 @@ export const EVENTS: RaceEvent[] = [
     boss: { rival: 'vesna', reward: { cash: 10000, crates: 8, blueprint: 'Storm Cyan', badge: 'Launch Control Champion' } },
     blurb: 'The last race: a long launch off the quay, one bend, one sprint, against Marta Kade. Four electric motors and a perfect start beat everything else here.',
   },
+  // ---- 1.16 Night Shift: one race for each new car, on the kind of course it was built for
+  {
+    id: 'featherweight-esses', name: 'Featherweight Esses', district: 'coastal', track: 'cliffs', rivals: ['kai', 'jules', 'ozzy'],
+    payout: { cash: [760, 540, 400, 300], rep: [76, 54, 38, 28], crates: [3, 2, 1, 1] }, firstClear: { cash: 1100, crates: 4 },
+    requires: { car: 'wisp' },
+    blurb: 'Three tight bends above the sea against the city’s quickest Kestrels. A Lumen is too heavy for it; the Wisp S carries its speed through every one.',
+  },
+  {
+    id: 'bridge-boost', name: 'Bridge Boost Run', district: 'downtown', track: 'bridge', rivals: ['mirelle', 'kenji', 'bex'],
+    payout: { cash: [900, 640, 480, 360], rep: [90, 63, 45, 34], crates: [4, 2, 1, 1] }, firstClear: { cash: 1300, crates: 4 },
+    requires: { car: 'monsoon' },
+    blurb: 'Half a kilometre of harbour bridge against the Summit GT teams. Their aero is no use here: the Monsoon’s turbo pulls all the way to the gate.',
+  },
   ...CIRCUIT_EVENTS, // 1.9 Circuit events (src/data/circuit.ts)
 ];
 
@@ -1180,6 +1208,8 @@ export const RIVAL_PACE: Record<string, number> = {
   'port-sprint': 0.903, // 1.14: re-probed after the smooth braking and shift physics
   'grand-riviera': 0.932,
   'launch-final': 1.03,
+  'featherweight-esses': 1.179, // 1.16 (tests/new-cars.test.ts): a clean Wisp S wins, a Lumen RS or a Kestrel does not
+  'bridge-boost': 1.21, // 1.16: a Monsoon GT-T shifting clean wins; a sloppy one, or a Corvo, Strata or Ardent, does not
 };
 const scaleStats = (st: Rival['stats'], k: number) => ({ top: +(st.top * k).toFixed(3), accel: +(st.accel * k).toFixed(3), grip: +(st.grip * k).toFixed(4) });
 for (const e of EVENTS) {
@@ -1211,8 +1241,23 @@ for (const e of SERIES_EVENTS) {
 }
 // ---- end 1.10 Redline
 
+// ---- 1.16 Race Weekends (src/data/weekend.ts): like the Redline fields, outside EVENTS. Each round races the weekend's
+// three rivals at that round's pace, a rival on the round that suits their speciality a little quicker.
+Object.assign(RIVALS, WEEKEND_RIVALS);
+for (const w of WEEKENDS) for (const r of w.rounds) {
+  const e = WEEKEND_EVENTS.find((x) => x.id === r.id)!;
+  const k = WEEKEND_PACE[r.id] ?? 1;
+  e.rivals = e.rivals.map((id) => {
+    const nid = `${id}@${r.id}`;
+    RIVALS[nid] = { ...RIVALS[id], id: nid, stats: scaleStats(RIVALS[id].stats, k * (RIVAL_SPECIALITY[id] === r.demand ? SPECIALITY_BIAS : 1)) };
+    return nid;
+  });
+}
+// ---- end 1.16 Race Weekends
+
 export const eventById = (id: string): RaceEvent => {
-  const e = EVENTS.find((x) => x.id === id) ?? SERIES_EVENTS.find((x) => x.id === id); // 1.10: + Redline fields
+  const e = EVENTS.find((x) => x.id === id) ?? SERIES_EVENTS.find((x) => x.id === id) // 1.10: + Redline fields
+    ?? WEEKEND_EVENTS.find((x) => x.id === id); // 1.16: + Race Weekends
   if (!e) throw new Error(`Unknown event ${id}`);
   return e;
 };
