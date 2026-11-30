@@ -97,6 +97,7 @@ export function nextRivalCard(app: App): HTMLElement | null {
 /** No chapter open: the main route's next named rival (from the competition summary) and when chapters start. */
 function fallbackCard(app: App): HTMLElement | null {
   const s = app.game.state;
+  if (s.stats.races < 3) return null; // the first races keep the page to Quick Race and Events
   const nr = competitionSummary(s)?.nextRival;
   const lockedCh = CH.nextLockedChapter(s);
   if (!nr && !lockedCh) return null;

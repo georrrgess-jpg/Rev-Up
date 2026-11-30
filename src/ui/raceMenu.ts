@@ -353,7 +353,7 @@ export class RaceView implements View {
     try { const nr = nextRivalCard(this.app); if (nr) { nr.dataset.jump = 'rival'; homeOut.push(nr); } } catch (err) { console.warn('nextRivalCard failed', err); }
     homeOut.push(h('div', { class: 'rm-choices' }, quickCard, eventsBtn));
     // 1.26 Spec Challenge: this week's loaner challenge, right under the two choices (Quick Race stays one tap)
-    try { homeOut.push(specCard(this.app)); } catch (err) { console.warn('specCard failed', err); }
+    if (s.stats.races >= 3) { try { homeOut.push(specCard(this.app)); } catch (err) { console.warn('specCard failed', err); } } // (not in the first races)
     // 1.16 Race Weekends (feature UI): right under the two choices
     try { const wk = weekendCard(this.app); if (wk) homeOut.push(wk); } catch (err) { console.warn('weekendCard failed', err); }
     const goalStrip = this.goalStrip(qe.id);
