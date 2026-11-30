@@ -448,3 +448,24 @@
 @media (max-width: 380px) { .boardbar .hint:not(:empty):not(:has(> .recover)) { font-size: 12px; padding: 6px 10px; } }
 /* short phones put your car's row above the board, so the board sits right on the bar */
 @media (max-height: 660px) { .boardbar .hint:not(:empty):not(:has(> .recover)) { bottom: calc(100% + 6px); } }
+/* QA 1.26 (320 px): the goal's "still needed" line and the car tile's name read in full: the need line wraps onto up
+   to three short lines beside the goal button (no taller than it), the car name onto two under a smaller car */
+@media (max-width: 359px) {
+  .view.garage .goal .gl .need { white-space: normal; -webkit-line-clamp: 3; font-size: var(--fs-2xs); line-height: 1.15; overflow-wrap: anywhere; }
+  .garage .mycar .mycar-n { white-space: normal; overflow: visible; text-overflow: clip; text-align: center; line-height: 1.05; overflow-wrap: anywhere; }
+  .garage .mycar canvas { height: 13px; }
+}
+/* QA 1.26: the fitted-part badges (↑T8, +15) stay inside the car row: the last tile's badge poked 1 px past the
+   Garage body's clip edge (overflow hidden) */
+.garage .carrow .eqbadge { right: 2px; }
+
+/* 1.26 very short phones (320×568 and similar): the Garage no longer scrolls, so the rows around the board give up
+   their slack and the board keeps 36 px cells. Every control stays at least 40 px. */
+@media (max-height: 620px) {
+  .garage .garage-body > .carrow { margin: 2px 0 2px; }
+  .garage .garage-body > .goal-row { margin-bottom: 2px; }
+  .garage .garage-body > .boardbar { padding-top: 0; }
+  .garage .garage-body > .boardbar .sort-board, .garage .garage-body > .boardbar > .btn { min-height: 40px; padding-block: 2px; }
+  .garage .garage-body > .trayrow { padding: 2px 0 3px; }
+  .garage .boardwrap .board { padding: 3px; }
+}

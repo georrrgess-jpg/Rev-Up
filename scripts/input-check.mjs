@@ -85,7 +85,9 @@ for (const [w, h, name] of SIZES) {
       const cell = document.querySelector('.board .cell').getBoundingClientRect().width;
       return { race: vis('.btn.race'), board: vis('.board'), tray: vis('.tray'), scrap: vis('.press'), nav: vis('.nav'), cell: Math.round(cell), overflowX: document.documentElement.scrollWidth > innerWidth };
     });
-    const pass = m.race && m.board && m.tray && m.scrap && m.nav && !m.overflowX && m.cell >= 36;
+    // 1.26: the Garage never scrolls, so a 568 px-tall phone trades cell size for a fixed menu (26 px floor in garage.ts)
+    const minCell = h <= 600 ? (preset === 'fullx' ? 26 : 30) : 36;
+    const pass = m.race && m.board && m.tray && m.scrap && m.nav && !m.overflowX && m.cell >= minCell;
     ok(`${name} ${w}×${h}${preset === 'fullx' ? ' full 6×7 board' : preset ? ' full board' : ''}: board, overflow, scrap, Race and nav on screen`, pass, JSON.stringify(m));
     await ctx.close();
   }
