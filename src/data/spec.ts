@@ -41,7 +41,7 @@ export const SPEC_CHALLENGES: SpecChallenge[] = [
     medals: { bronze: 15.10, silver: 14.05, gold: 13.35 } },
   { id: 'spec-kestrel', name: 'Shifting Only', car: 'tuner', tier: 6, track: 'cliffs', nitro: 0, seed: 26_003,
     twist: 'No nitro', blurb: 'A Kestrel 1600 through the Cliffside Esses with no nitro at all. Every shift counts.',
-    medals: { bronze: 19.60, silver: 19.40, gold: 19.25 } },
+    medals: { bronze: 19.55, silver: 19.25, gold: 19.10 } },
   { id: 'spec-corvo', name: 'Runway Rally', car: 'rally', tier: 8, track: 'airstrip', nitro: 2, seed: 26_004,
     twist: 'A 250 m launch', blurb: 'A Corvo Rally down the airfield. A quarter of the run is the launch.',
     medals: { bronze: 16.40, silver: 15.90, gold: 15.65 } },

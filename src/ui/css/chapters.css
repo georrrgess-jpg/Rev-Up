@@ -21,13 +21,14 @@
 .ch-prize { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-sm); color: var(--gold); margin: 2px 0 6px; overflow-wrap: anywhere; min-width: 0; }
 .ch-prize svg { flex: none; width: 18px; height: 18px; }
 .ch-prize span { min-width: 0; }
-.ch-tries { display: block; color: var(--muted); font-size: var(--fs-xs); margin: 0 0 6px; overflow-wrap: anywhere; }
+.ch-tries { display: block; color: var(--muted); font-size: var(--fs-xs); margin: -2px 0 6px; overflow-wrap: anywhere; }
 .ch-status { font-size: var(--fs-sm); margin: 4px 0 8px; overflow-wrap: anywhere; }
 .ch-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .ch-btns .btn { flex: 1 1 120px; min-height: 44px; min-width: 0; }
 .ch-btns .btn .stack small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ch-card .ch-go, .ch-res .ch-go { border-color: var(--amber); color: var(--amber2); font-weight: var(--w-heavy); }
-.ch-all { display: block; margin-top: 4px; background: none; border: 0; color: var(--blue); font: inherit; font-size: var(--fs-sm); padding: 6px 0; min-height: 44px; text-decoration: underline; cursor: pointer; text-align: left; }
+.ch-btns .btn.ch-all { flex: 0 0 44px; width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.ch-btns .btn.ch-all svg { width: 20px; height: 20px; }
 .ch-card.route { background: var(--panel); border-color: var(--line); }
 
 /* the part pick */
@@ -66,3 +67,5 @@
 .ch-res p { font-size: var(--fs-sm); margin: 4px 0; overflow-wrap: anywhere; }
 .ch-res .ch-help { color: var(--text); }
 .ch-res .res-mastery { margin: 6px 0 0; }
+.ch-card .ch-btns { flex-wrap: nowrap; }
+.ch-card .ch-btns .btn:not(.ch-all) { flex: 1 1 0; }

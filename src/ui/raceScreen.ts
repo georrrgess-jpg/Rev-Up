@@ -747,7 +747,7 @@ export class RaceScreen {
     try { observation = observeRun(o, this.finSim)?.text ?? null; } catch (err) { console.warn('observeRun failed', err); }
     try {
       const car = this.setup.player.car;
-      const ghost = this.ghost ? `Ghost: your best ${this.ghost.t.toFixed(2)} s runs beside you on this time trial.`
+      const ghost = this.ghost ? `Ghost: your best ${this.ghost.t.toFixed(2)} s${this.ghost.car !== car ? ` (in the ${carById(this.ghost.car).model})` : ''} runs beside you on this time trial.`
         : this.circuit?.newGhost ? 'Ghost saved: race it next time — it runs beside you.' : null;
       slip = slipBlock(timingSlip(o, this.bestSplits, this.sim.track.segments), {
         ghost,
@@ -1046,7 +1046,7 @@ export class RaceScreen {
         ctx.globalAlpha = 1;
         ctx.font = `800 ${Math.round(12 * this.dpr)}px Barlow, system-ui`;
         ctx.fillStyle = 'rgba(191,239,255,0.7)';
-        ctx.fillText('BEST', sx + len * 0.4, gy - (len / carLengthM(g.car)) * 1.7);
+        ctx.fillText(g.car === sim.player.car ? 'BEST' : `BEST · ${carById(g.car).model.split(' ').pop()!.toUpperCase()}`, sx + len * 0.4, gy - (len / carLengthM(g.car)) * 1.7); // 1.26: a ghost from another car says so
       }
     }
     for (const { r, lane } of draws) {

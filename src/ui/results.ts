@@ -272,7 +272,7 @@ function rivalRunCard(app: App, r: LastResult, rr: RR.RivalRunResult, o: ResultO
       h('button', { class: 'btn', onclick: () => { o.onClose(); openRivalBrief(app, run.id, (id, car) => race.startRivalRun(id, car), rr.car); } }, 'Car & parts'),
       h('button', { class: 'btn', onclick: () => o.onClose() }, 'Done')),
     o.runBack?.slip ?? null,
-    rr.prized ? h('div', { class: 'finish-earned' }, h('span', { 'aria-hidden': 'true' }, run.prize.kind === 'part' ? '🔧' : '🎨'), h('div', {}, h('strong', {}, RR.prizeText(run.prize)), h('div', {}, RR.prizeDetail(run.prize))))
+    rr.prized ? h('div', { class: 'finish-earned' }, h('span', { 'aria-hidden': 'true' }, run.prize.kind === 'part' || run.prize.kind === 'pick' ? '🔧' : '🎨'), h('div', {}, h('strong', {}, RR.prizeText(run.prize)), h('div', {}, RR.prizeDetail(run.prize))))
       : rec.claimed ? h('p', { class: 'explain' }, `Prize already won (${RR.prizeText(run.prize)}). Replay for a better time.`)
       : h('p', { class: 'explain' }, `Prize waiting: ${RR.prizeText(run.prize)} — paid once, the first time you meet the objective.`),
     h('p', { class: 'explain rr-best' }, `Best ${rec.best !== null ? `${rec.best.toFixed(2)} s` : '—'}${rec.bestGap !== null ? ` · best margin ${rec.bestGap >= 0 ? '+' : '−'}${Math.abs(rec.bestGap).toFixed(2)} s` : ''} · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}`),

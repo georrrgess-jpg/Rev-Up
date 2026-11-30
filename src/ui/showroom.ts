@@ -14,7 +14,7 @@ import { FACTORY_LOOKS, LIVERIES, PLATFORM_CARS, drawCar, drawCarGlow, fitCanvas
 import { drawMasteryStage, masteryStageLive } from '../render/masteryFx'; // 1.18 Mastery Tiers: the Legend aura, plinth medal
 import { kitColour } from '../data/kit'; // 1.15 Sound & Style
 import { openCustomize } from './customize';
-import { FINISH_HOW, activeLook, lookName, lookSaved } from '../core/looks'; // 1.26 Custom Garage
+import { FINISH_HOW } from '../core/looks'; // 1.26 Custom Garage: shared with Customize's Paint tab
 import { masteryRow } from './mastery'; // 1.17 Car Mastery (1.18: the rank row)
 import { mph } from '../core/units';
 import { openFitParts } from './fit';
@@ -349,7 +349,7 @@ export class ShowroomView implements View {
       owned.length > 1 ? h('button', { class: 'hero-nav prev', 'aria-label': 'Previous car', onclick: () => step(-1) }, icon('prev')) : null,
       owned.length > 1 ? h('button', { class: 'hero-nav next', 'aria-label': 'Next car', onclick: () => step(1) }, icon('next')) : null,
       h('div', { class: 'hero-id' },
-        h('small', {}, `${car.name} · ${DISTRICTS[car.district].name}${active ? ' · racing now' : ''}${lookSaved(s, id, activeLook(s, id) === 0 ? 1 : 0) ? ` · ${lookName(s, id, activeLook(s, id))}` : ''}`), // 1.26 the look on the car
+        h('small', {}, `${car.name} · ${DISTRICTS[car.district].name}${active ? ' · racing now' : ''}`),
         h('h1', {}, car.model),
         h('div', { class: 'hero-stats' },
           h('span', {}, h('b', { class: 'num' }, `${mph(lo.top)}`), 'mph'),

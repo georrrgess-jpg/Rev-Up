@@ -90,8 +90,8 @@ export function nextRivalCard(app: App): HTMLElement | null {
     rec.tries ? h('small', { class: 'ch-tries' }, `${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}${rec.bestGap !== null ? ` · closest ${rec.bestGap >= 0 ? 'win' : 'finish'} ${Math.abs(rec.bestGap).toFixed(2)} s ${rec.bestGap >= 0 ? 'ahead' : 'behind'}` : ''}`) : null,
     h('div', { class: 'ch-btns' },
       h('button', { class: 'btn ch-practice', 'aria-label': `Practice ${run.name}: wider boost zones, nothing counted`, onclick: () => goChapter(app, run.id, car, { practice: true }) }, h('span', { class: 'stack' }, 'Practice', h('small', {}, 'nothing counted'))),
-      h('button', { class: 'btn ch-go', 'aria-label': `Race ${rv.name}: ${run.name} in your ${carById(car).model}`, onclick: () => goChapter(app, run.id, car) }, icon('flag'), h('span', { class: 'stack' }, 'Race', h('small', {}, carById(car).model)))),
-    h('button', { class: 'linkish ch-all', onclick: () => openChapters(app) }, `All chapters · ${CH.CHAPTERS.filter((c) => CH.chapterView(s, c).complete).length}/${CH.CHAPTERS.length} won`));
+      h('button', { class: 'btn ch-go', 'aria-label': `Race ${rv.name}: ${run.name} in your ${carById(car).model}`, onclick: () => goChapter(app, run.id, car) }, icon('flag'), h('span', { class: 'stack' }, 'Race', h('small', {}, carById(car).model))),
+      h('button', { class: 'btn ch-all', 'aria-label': `All Rival Chapters: ${CH.CHAPTERS.filter((c) => CH.chapterView(s, c).complete).length} of ${CH.CHAPTERS.length} won`, onclick: () => openChapters(app) }, icon('sort'))));
 }
 
 /** No chapter open: the main route's next named rival (from the competition summary) and when chapters start. */
@@ -119,7 +119,7 @@ export function pickBlock(app: App, ch: Chapter, car: CarId, after: () => void):
       onclick: () => {
         const ev = app.game.chapterPick(ch.id, o.family as Family, usable);
         if (ev.some((e) => e.type === 'invalid')) return;
-        app.toast(`T${o.tier} ${FAMILIES[o.family].name} is on your bench`, { label: 'Fit it', run: () => openFitParts(app, usable, o.family) });
+        app.toast(`T${o.tier} ${FAMILIES[o.family].name} is on your bench`, o.gain ? { label: 'Fit it', run: () => openFitParts(app, usable, o.family) } : undefined);
         after();
       },
     }, h('b', {}, `T${o.tier} ${FAMILIES[o.family].name}`), h('small', {}, o.text))));

@@ -93,11 +93,21 @@ export function nextLockedChapter(s: GameState): ChapterView | null {
 // ---------------- the part pick after race 2 ----------------
 
 export interface PickOption { family: Family; tier: number; gain: string | null; text: string }
-/** The three parts on offer for a car: the chapter's tier at most the car's cap, and what each does on it now. */
-export function pickOptions(s: GameState, ch: Chapter, car: CarId): PickOption[] {
+/** The tier on offer in one family: the chapter's tier at most the car's cap; when the car already runs that tier,
+ *  one tier up for the chapter's next car (kept until it arrives: parts in hand arrive fitted). */
+function pickTier(s: GameState, ch: Chapter, car: CarId, family: Family): { tier: number; forCar: CarId } {
   const tier = Math.max(1, Math.min(ch.pickTier, carCap(s, car)));
+  const have = fitted(s, car)[family];
+  const later = ch.cars.find((c) => carById(c).cap > carCap(s, car));
+  if (have && have.t >= tier && later) return { tier: Math.min(tier + 1, carById(later).cap), forCar: later };
+  return { tier, forCar: car };
+}
+/** The three parts on offer for a car, and what each does on it now (or which car it is for). */
+export function pickOptions(s: GameState, ch: Chapter, car: CarId): PickOption[] {
   const before = computeLoadout(s, car).stats;
   return (['engine', 'tires', 'turbo'] as Family[]).map((family) => {
+    const { tier, forCar } = pickTier(s, ch, car, family);
+    if (forCar !== car) return { family, tier, gain: null, text: `Yours is T${fitted(s, car)[family]!.t} already: a T${tier} for the ${carById(forCar).model}` };
     const part = { id: -1, f: family, t: tier, q: 'std' as const };
     const after = loadoutWith(s, car, { [family]: part }).stats;
     const stat = FAMILIES[family].stat as 'top' | 'accel' | 'grip';
@@ -117,7 +127,7 @@ export function pickPart(s: GameState, chId: string, family: Family, car: CarId,
   if (!v.pickPending) return { ok: false, why: v.picked ? 'Already picked' : 'Win race 2 first' };
   if (!(['engine', 'tires', 'turbo'] as Family[]).includes(family)) return { ok: false, why: 'Pick Engine, Tires or Turbo' };
   const usable: CarId = s.owned.includes(car) ? car : s.activeCar;
-  const tier = Math.max(1, Math.min(ch.pickTier, carCap(s, usable)));
+  const { tier } = pickTier(s, ch, usable, family);
   RR.grantPrize(s, { kind: 'part', family, tier, why: '' }, events, usable);
   s.chapters = { ...save(s), picks: { ...(save(s).picks ?? {}), [ch.id]: family } };
   return { ok: true };

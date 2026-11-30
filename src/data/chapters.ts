@@ -124,9 +124,9 @@ export const CHAPTERS: Chapter[] = [
       { name: 'Bridge Drag', track: 'bridge', twist: 'Launch sprint', objective: launch, nitro: 1, shape: 'even',
         goal: 'Leave the line level with Carmen or ahead, then win the bridge drag',
         line: '“Straight bridge. Nowhere to hide a bad start.”' },
-      { name: 'Skyline Patience', track: 'skyline', twist: 'Hold your nitro', objective: late, nitro: 1, shape: 'early',
+      { name: 'Coast Road Patience', track: 'coast', twist: 'Hold your nitro', objective: late, nitro: 1, shape: 'early',
         goal: 'Carmen leads early: hold your one nitro for the last boost zone, fire it inside, and pass her',
-        line: '“Burn it early. Everybody does.”' },
+        line: '“Out of town, flat out. Burn your nitro early. Everybody does.”' },
       { name: 'Neon Final', track: 'downtown', twist: 'Clean shifts', objective: { kind: 'shift', clean: 5 }, nitro: 2, shape: 'even',
         goal: 'Beat Carmen round the Neon Mile with 5 clean shifts and none missed',
         line: '“Four corners. Twelve chances to get it wrong.”' },
@@ -160,7 +160,7 @@ export const CHAPTERS: Chapter[] = [
       { name: 'Gravel Start', track: 'dunes', twist: 'Launch sprint', objective: launch, nitro: 1, shape: 'even',
         goal: 'A loose launch: be level with Claudine or ahead after it, then beat her',
         line: '“Wheelspin is just patience you haven’t learned.”' },
-      { name: 'Glacier Wait', track: 'pass', twist: 'Hold your nitro', objective: late, nitro: 1, shape: 'early',
+      { name: 'Salt Flat Wait', track: 'mesa', twist: 'Hold your nitro', objective: late, nitro: 1, shape: 'early',
         goal: 'Claudine is quick early: keep your nitro for the last boost zone, fire it inside, and pass her',
         line: '“I start fast on purpose. You’ll panic.”' },
       { name: 'Summit Circuit', track: 'summit', twist: 'Clean shifts', objective: { kind: 'shift', clean: 4 }, nitro: 2, shape: 'even',
@@ -193,17 +193,17 @@ export const CHAPTERS: Chapter[] = [
 // same build with a Tune-up or two more loses it with missed shifts and no nitro (launch and finale-beat races), and
 // the objective races (hold the nitro, clean shifts, Perfect boosts) are lost by the driving that ignores them.
 export const CHAPTER_PACE: Record<string, number> = {
-  'ch-bolt-1': 1.22, 'ch-bolt-2': 1.12, 'ch-bolt-3': 1.205,
-  'ch-zoe-1': 1.024, 'ch-zoe-2': 0.955, 'ch-zoe-3': 0.945,
-  'ch-hank-1': 1.44, 'ch-hank-2': 1.28, 'ch-hank-3': 1.36,
-  'ch-carmen-1': 1.035, 'ch-carmen-2': 0.885, 'ch-carmen-3': 0.875,
-  'ch-dub-1': 0.985, 'ch-dub-2': 0.965, 'ch-dub-3': 0.957,
-  'ch-claudine-1': 1.125, 'ch-claudine-2': 1.02, 'ch-claudine-3': 1.045,
-  'ch-ravi-1': 1.1, 'ch-ravi-2': 1.0, 'ch-ravi-3': 1.055,
+  'ch-bolt-1': 1.22, 'ch-bolt-2': 1.213, 'ch-bolt-3': 1.205,
+  'ch-zoe-1': 1.024, 'ch-zoe-2': 1.008, 'ch-zoe-3': 0.945,
+  'ch-hank-1': 1.44, 'ch-hank-2': 1.333, 'ch-hank-3': 1.36,
+  'ch-carmen-1': 1.035, 'ch-carmen-2': 1.003, 'ch-carmen-3': 0.875,
+  'ch-dub-1': 0.985, 'ch-dub-2': 1.124, 'ch-dub-3': 0.957,
+  'ch-claudine-1': 1.125, 'ch-claudine-2': 1.057, 'ch-claudine-3': 1.045,
+  'ch-ravi-1': 1.1, 'ch-ravi-2': 1.036, 'ch-ravi-3': 1.055,
 };
 
-/** Rival stat shape: `early` trades a little top speed for launch and acceleration (quick first half). */
-const SHAPE = { early: { top: 0.965, accel: 1.1, grip: 1 }, even: { top: 1, accel: 1, grip: 1 } };
+/** Rival stat shape: `early` trades top speed for acceleration — ahead at halfway, caught on the last straight. */
+const SHAPE = { early: { top: 0.8, accel: 2, grip: 1 }, even: { top: 1, accel: 1, grip: 1 } };
 
 export const raceId = (ch: Chapter, i: number) => `${ch.id}-${i + 1}`;
 

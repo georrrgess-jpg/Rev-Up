@@ -58,7 +58,7 @@ export function drawPhotoCard(cv: HTMLCanvasElement, s: GameState, car: CarId, l
   ctx.fillStyle = sweep; ctx.fillRect(-160, -200, 320, H * 1.6);
   ctx.restore();
   // floor lines (a garage floor in perspective)
-  const gy = H * 0.6;
+  const gy = H * 0.56;
   ctx.save();
   ctx.strokeStyle = 'rgba(160,180,230,0.08)'; ctx.lineWidth = 2;
   for (let i = -8; i <= 8; i++) { ctx.beginPath(); ctx.moveTo(W / 2 + i * 40, gy - 10); ctx.lineTo(W / 2 + i * 220, H * 0.76); ctx.stroke(); }
@@ -67,8 +67,8 @@ export function drawPhotoCard(cv: HTMLCanvasElement, s: GameState, car: CarId, l
   floor.addColorStop(0, 'rgba(190,210,255,0.22)'); floor.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = floor; ctx.fillRect(0, gy - H * 0.1, W, H * 0.25);
   // ---- the car, big
-  const len = W * 0.86;
-  const x0 = (W - len) / 2 - len * 0.03;
+  const len = W * 0.8;
+  const x0 = (W - len) / 2 + len * 0.02; // the art's tail (wings) reaches back past x0
   drawCar(ctx, car, x0, gy, len, { paint, trim: cls.trim, livery: finishStripe(car, paint), style, detail: true, light: 0.85, wheelAngle: 0.35 });
   if (isSuperLook(car)) drawCarGlow(ctx, car, x0, gy, len, paint, accent, style, 0.8);
   // ---- the wordmark (top left) and the card label (top right)
@@ -90,17 +90,17 @@ export function drawPhotoCard(cv: HTMLCanvasElement, s: GameState, car: CarId, l
   }
   ctx.textAlign = 'left';
   // ---- the name plate
-  const py = H * 0.7;
+  const py = H * 0.645;
   ctx.fillStyle = '#ffce87';
   ctx.font = `800 30px ${FONT}`;
   const kicker = `${cls.name.toUpperCase()} · ${DISTRICTS[cls.district].name.toUpperCase()}`;
   fitFont(ctx, kicker, '800', 30, W - pad * 2);
   ctx.fillText(kicker, pad, py);
-  const fs = fitFont(ctx, cls.model, '800', 112, W - pad * 2, true);
+  const fs = fitFont(ctx, cls.model, '800', 104, W - pad * 2, true);
   ctx.fillStyle = '#f2f3f3';
   ctx.fillText(cls.model, pad, py + fs * 0.95);
   // the look: name chip with its paint and accent swatches
-  const ly = py + fs * 0.95 + 36;
+  const ly = py + fs * 0.95 + 30;
   const name = lookName(s, car, look);
   ctx.font = `800 34px ${FONT}`;
   const tw = ctx.measureText(name).width;
@@ -115,18 +115,18 @@ export function drawPhotoCard(cv: HTMLCanvasElement, s: GameState, car: CarId, l
   // ---- stats
   const lo = computeLoadout(s, car).stats;
   const stats: [string, string][] = [[`${mph(lo.top)}`, 'MPH TOP'], [lo.accel.toFixed(1), 'ACCEL'], [lo.grip.toFixed(2), 'GRIP'], [`T${cls.cap}`, 'PARTS']];
-  const sy = H - 230;
+  const sy = H - 196;
   const cw = (W - pad * 2) / stats.length;
   stats.forEach(([v, k], i) => {
     const x = pad + i * cw;
-    if (i) { ctx.fillStyle = 'rgba(91,106,152,0.6)'; ctx.fillRect(x - 1, sy - 56, 2, 92); }
+    if (i) { ctx.fillStyle = 'rgba(91,106,152,0.6)'; ctx.fillRect(x - 1, sy - 52, 2, 92); }
     ctx.fillStyle = '#f2f3f3'; ctx.font = `800 64px ${FONT}`;
     ctx.fillText(v, x + (i ? 24 : 0), sy, cw - 30);
     ctx.fillStyle = '#a3acc6'; ctx.font = `600 26px ${FONT}`;
     ctx.fillText(k, x + (i ? 24 : 0), sy + 36, cw - 30);
   });
   // ---- footer: an amber rule, the accent name, the date
-  ctx.fillStyle = '#ec9f4c'; ctx.fillRect(pad, H - 120, W - pad * 2, 4);
+  ctx.fillStyle = '#ec9f4c'; ctx.fillRect(pad, H - 116, W - pad * 2, 4);
   ctx.fillStyle = '#a3acc6'; ctx.font = `600 26px ${FONT}`;
   ctx.fillText(`Accent · ${accentName(style.accent)}`, pad, H - 70);
   ctx.textAlign = 'right';
