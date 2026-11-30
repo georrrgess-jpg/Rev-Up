@@ -529,57 +529,58 @@ export const CARS: CarClass[] = [
     paint: '#e7e9ee', trim: '#7a3cf0', blurb: 'A low, needle-nosed long-tail supercar with a narrow canopy and a tail that runs on forever. Built for precision at speed.',
     offlineRate: 17, rev: { base: 100, peak: 360 }, handling: 'Five tall, close gears: shifted clean, the fastest T9 car on a long road. Late shifts cost it dearly.',
   },
-  // ---- 1.23 Supercar Six: six late supercars after the Tempest, each a side car off the main ladder (its `after` chains
+  // ---- 1.23 Supercar Six (the Neon Skyline): six late supercars after the Tempest, each a side car off the main ladder (its `after` chains
   // it to the one before, so the Tempest stays the last main-line car) won in its own event (data/moreRaces.ts
   // sx-<id>) with Rep and a crafted keystone at its cap. Each is the best car in the game somewhere and loses most
-  // other courses (measured with the race sim, factory builds, clean shifts and Perfect boosts: tests/supercar-six.test.ts):
-  //   Spectre 88 (T9): turbo lag, then a huge surge: the quickest car of all down the Harbor Bridge and the Mesa trap
-  //     when shifted in the boost; a short shift drops the boost and costs it more than any other car.
-  //   Raijin RZ (T9): hybrid AWD: the hardest launch of the T9 cars and the best out of loose, slow corners (the Red
-  //     Canyon, the Port Sprint); runs out of top end on a long straight.
-  //   Corsair SV12 (T10): a screaming V12 on seven close gears: the fastest through fast sweepers (Glacier Pass, the
-  //     Summit Circuit, the Skyline Run); a peaky motor that bogs if you short-shift.
-  //   Zephyr E-One (T10): instant torque and a two-speed box: the quickest out of slow street corners (the Neon Mile,
-  //     the Cliffside Esses); fades at the very top.
-  //   Nocturne GT (T10): quad-turbo W16 and seven tall gears: the highest top speed in the game (the Causeway, the
-  //     Grand Riviera); heavy, the slowest of them in hairpins.
-  //   Vortex RS (T10): the most grip and downforce in the game on six short gears: unbeatable in hairpins and chicanes
-  //     (the Corniche, the Esplanade); the lowest top speed of the T10 cars.
+  // other courses. Measured with the race sim (clean shifts, Perfect boosts) at factory builds and Uprated to T15 against
+  // every late car (tests/supercar-six.test.ts):
+  //   Spectre 88 (T9): turbo lag (almost no pull below the boost), then a long surge: the fastest T9 car down a drag strip
+  //     (the Harbor Bridge, the Mesa trap); Uprated, the fastest of all there. A short shift falls off the boost.
+  //   Raijin RZ (T9): hybrid all-wheel drive: the hardest launch of the T9 cars (the Harbor Launch, the Port Sprint, the
+  //     Airfield Drag); Uprated, the fastest car of all off the line. Runs out of top end on a long straight.
+  //   Corsair SV12 (T10): a screaming V12 on seven close gears: the fastest on fast, flowing roads (the Grand Riviera;
+  //     Uprated, the Summit Circuit and the Skyline Run too). Peaky: short-shift it and it bogs.
+  //   Zephyr E-One (T10): instant torque and a two-speed box: on its factory build the quickest off the line and out of slow
+  //     corners (the launches, the Docklands, the Dune Wash); its pull fades near the top, so it loses the long roads.
+  //   Nocturne GT (T10): quad-turbo W16 on seven tall gears: the highest top speed in the game (the Causeway, the Neon
+  //     Overpass); heavy on low grip, so it is among the slowest of the late cars in hairpins.
+  //   Vortex RS (T10): the most grip and downforce of the late cars on six short gears: unbeatable through tight bends
+  //     (the Corniche, the Esplanade, Glacier Pass, the Red Canyon, the Cliffside Esses, the Neon Mile); the lowest top speed.
   {
-    id: 'spectre', name: 'Wedge supercar', model: 'Spectre 88', district: 'riviera', cap: 9,
-    base: { top: 53, accel: 6.2, grip: 1.12 }, unlock: { rep: 28000, family: 'engine', tier: 9, event: 'sx-spectre', after: 'tempest' }, side: true, enabled: true,
+    id: 'spectre', name: 'Wedge supercar', model: 'Spectre 88', district: 'neon', cap: 9,
+    base: { top: 50.5, accel: 6.1, grip: 1.13 }, unlock: { rep: 28000, family: 'engine', tier: 9, event: 'sx-spectre', after: 'tempest' }, side: true, enabled: true,
     paint: '#d2232a', trim: '#141414', blurb: 'A 1980s mid-engine wedge: pop-up lamps, slatted side strakes, rear louvres and a wing on stilts. Loud, square and proud of it.',
-    offlineRate: 18, rev: { base: 60, peak: 260 }, handling: 'Twin-turbo V8 with real lag: nothing below the boost, then a huge surge. Shifted in the boost, the fastest car down a drag strip; a short shift drops it.',
+    offlineRate: 18, rev: { base: 60, peak: 260 }, handling: 'Twin-turbo V8 with real lag: nothing below the boost, then a huge surge. Shifted in the boost, the fastest T9 car down a drag strip; a short shift drops it.',
   },
   {
-    id: 'raijin', name: 'Hybrid coupe', model: 'Raijin RZ', district: 'riviera', cap: 9,
-    base: { top: 46, accel: 6, grip: 1.2 }, unlock: { rep: 31000, family: 'turbo', tier: 9, event: 'sx-raijin', after: 'spectre' }, side: true, enabled: true,
+    id: 'raijin', name: 'Hybrid coupe', model: 'Raijin RZ', district: 'neon', cap: 9,
+    base: { top: 49, accel: 6.3, grip: 1.16 }, unlock: { rep: 31000, family: 'turbo', tier: 9, event: 'sx-raijin', after: 'spectre' }, side: true, enabled: true,
     paint: '#f3f4f6', trim: '#e0202e', blurb: 'A sharp, angular hybrid coupe from the far east of the map: ducktail, canards, white paint and a red lightning strike down each flank.',
-    offlineRate: 18, rev: { base: 85, peak: 330 }, handling: 'Hybrid all-wheel drive: the hardest launch of its tier and the best out of slow, loose corners. Runs out of top end on long straights.',
+    offlineRate: 18, rev: { base: 85, peak: 330 }, handling: 'Hybrid all-wheel drive: the hardest launch of its tier, and Uprated the hardest in the game. Runs out of top end on long straights.',
   },
   {
-    id: 'corsair', name: 'V12 supercar', model: 'Corsair SV12', district: 'riviera', cap: 10,
-    base: { top: 60, accel: 7, grip: 1.55 }, unlock: { rep: 35000, family: 'engine', tier: 10, event: 'sx-corsair', after: 'raijin' }, side: true, enabled: true,
+    id: 'corsair', name: 'V12 supercar', model: 'Corsair SV12', district: 'neon', cap: 10,
+    base: { top: 56.25, accel: 9, grip: 1.57 }, unlock: { rep: 35000, family: 'engine', tier: 10, event: 'sx-corsair', after: 'raijin' }, side: true, enabled: true,
     paint: '#7ed321', trim: '#111214', blurb: 'A scissor-door V12 wedge with hexagonal intakes, Y-shaped lamps and a glass engine cover. Acid green over black, all drama.',
-    offlineRate: 19, rev: { base: 110, peak: 400 }, handling: 'A screaming V12 on seven close gears: the fastest car through fast sweepers. Peaky: short-shift it and it bogs.',
+    offlineRate: 19, rev: { base: 110, peak: 400 }, handling: 'A screaming V12 on seven close gears: the fastest car on fast, flowing roads. Peaky: short-shift it and it bogs.',
   },
   {
-    id: 'zephyr', name: 'Electric hypercar', model: 'Zephyr E-One', district: 'riviera', cap: 10,
-    base: { top: 57, accel: 11.6, grip: 1.57 }, unlock: { rep: 40000, family: 'turbo', tier: 10, event: 'sx-zephyr', after: 'corsair' }, side: true, enabled: true,
+    id: 'zephyr', name: 'Electric hypercar', model: 'Zephyr E-One', district: 'neon', cap: 10,
+    base: { top: 62, accel: 12.8, grip: 1.61 }, unlock: { rep: 40000, family: 'turbo', tier: 10, event: 'sx-zephyr', after: 'corsair' }, side: true, enabled: true,
     paint: '#eef6fb', trim: '#16c8e0', blurb: 'An electric hypercar under a teardrop canopy, with a light bar the full width of the car. Ice white and cyan, and almost silent.',
-    offlineRate: 19, rev: { base: 130, peak: 440 }, handling: 'Instant torque and a two-speed box: the quickest car out of slow street corners. One shift a race, and it fades at the very top.',
+    offlineRate: 19, rev: { base: 130, peak: 440 }, handling: 'Instant torque and a two-speed box: the quickest car off the line and out of slow corners. One shift a race, and it fades at the very top.',
   },
   {
-    id: 'nocturne', name: 'Hyper-GT', model: 'Nocturne GT', district: 'riviera', cap: 10,
-    base: { top: 66, accel: 10, grip: 1.24 }, unlock: { rep: 46000, family: 'engine', tier: 10, event: 'sx-nocturne', after: 'zephyr' }, side: true, enabled: true,
+    id: 'nocturne', name: 'Hyper-GT', model: 'Nocturne GT', district: 'neon', cap: 10,
+    base: { top: 70, accel: 11.5, grip: 1.23 }, unlock: { rep: 46000, family: 'engine', tier: 10, event: 'sx-nocturne', after: 'zephyr' }, side: true, enabled: true,
     paint: '#101115', trim: '#c9a24a', blurb: 'A stealth front-engined hyper-GT: a bonnet that goes on forever, a long fastback, black paint and fine gold lines.',
-    offlineRate: 20, rev: { base: 55, peak: 240 }, handling: 'Quad-turbo W16 on seven tall gears: the highest top speed in the game. Heavy: the slowest of the late cars in hairpins.',
+    offlineRate: 20, rev: { base: 55, peak: 240 }, handling: 'Quad-turbo W16 on seven tall gears: the highest top speed in the game. Heavy: one of the slowest late cars in hairpins.',
   },
   {
-    id: 'vortex', name: 'Track hypercar', model: 'Vortex RS', district: 'riviera', cap: 10,
-    base: { top: 52, accel: 6.8, grip: 1.76 }, unlock: { rep: 54000, family: 'tires', tier: 10, event: 'sx-vortex', after: 'nocturne' }, side: true, enabled: true,
+    id: 'vortex', name: 'Track hypercar', model: 'Vortex RS', district: 'neon', cap: 10,
+    base: { top: 56.75, accel: 7.6, grip: 1.82 }, unlock: { rep: 54000, family: 'tires', tier: 10, event: 'sx-vortex', after: 'nocturne' }, side: true, enabled: true,
     paint: '#ff6a13', trim: '#1a1b1e', blurb: 'A track-only aero hypercar: a giant swan-neck wing, a shark fin, open arches and bare carbon. Not road legal, not sorry.',
-    offlineRate: 20, rev: { base: 120, peak: 420 }, handling: 'The most grip and downforce in the game, on six short gears: unbeatable in hairpins and chicanes. The lowest top speed of its tier.',
+    offlineRate: 20, rev: { base: 120, peak: 420 }, handling: 'The most grip and downforce of any late car, on six short gears: unbeatable through tight bends. The lowest top speed of its tier.',
   },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];

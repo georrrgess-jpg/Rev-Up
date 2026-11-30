@@ -163,13 +163,13 @@ export const MORE_EVENTS: RaceEvent[] = [
   // ================= early: the Scrapyard and the Suburbs
   {
     id: 'sx-tin-can', name: 'Tin Can Derby', district: 'scrapyard', track: 'scrapyard', rivals: ['sx_kiko', 'sx_bertie', 'sx_nan'],
-    payout: pay([100, 70, 52, 38], [16, 11, 8, 6], [1, 1, 0, 0]), firstClear: { cash: 110, crates: 2 },
+    payout: pay([100, 70, 50, 40], [16, 11, 8, 6], [1, 1, 0, 0]), firstClear: { cash: 110, crates: 2 },
     requires: { car: 'beater' },
     blurb: 'Three Scrapyard regulars in cars smaller than yours. Bring the Corsa Rojo and launch clean.',
   },
   {
     id: 'sx-haybale', name: 'Haybale Drag', district: 'scrapyard', track: 'scrapyard', rivals: ['sx_clem', 'sx_rosa', 'sx_wally'],
-    payout: pay([150, 105, 80, 60], [26, 18, 13, 10], [1, 1, 1, 0]), firstClear: { cash: 140, crates: 3 },
+    payout: pay([150, 100, 80, 60], [26, 18, 13, 10], [1, 1, 1, 0]), firstClear: { cash: 140, crates: 3 },
     requires: { beatBoss: 'ray' },
     blurb: 'A pickup, a parcel van and a tow truck on the strip. Work vehicles with work engines: the launch decides it.',
   },
@@ -181,13 +181,13 @@ export const MORE_EVENTS: RaceEvent[] = [
   },
   {
     id: 'sx-penny-cup', name: 'Penny Cup', district: 'suburbs', track: 'maple', rivals: ['sx_hattie', 'sx_sami', 'sx_otti'],
-    payout: pay([190, 135, 100, 75], [30, 21, 16, 12], [2, 1, 1, 0]), firstClear: { cash: 200, crates: 3 },
+    payout: pay([190, 140, 100, 75], [30, 21, 16, 12], [2, 1, 1, 0]), firstClear: { cash: 200, crates: 3 },
     requires: { car: 'hothatch' }, partCap: 3, trophy: 'Penny Cup',
     blurb: 'Every part runs as T3 at most, on any car, down Maple Highway. The base car and clean shifts decide it.',
   },
   {
     id: 'sx-sleeper', name: 'Sleeper Service', district: 'suburbs', track: 'maple', rivals: ['sx_ned', 'sx_dee', 'sx_rex'],
-    payout: pay([235, 170, 125, 95], [38, 27, 20, 15], [2, 1, 1, 0]), firstClear: { cash: 260, crates: 3 },
+    payout: pay([240, 170, 120, 95], [38, 27, 20, 15], [2, 1, 1, 0]), firstClear: { cash: 260, crates: 3 },
     requires: { car: 'muscle' },
     blurb: 'A bread van, a fastback and a wedge with its lamps up, flat out down the highway. Not one of them is as slow as it looks.',
   },
@@ -219,28 +219,28 @@ export const MORE_EVENTS: RaceEvent[] = [
   },
   {
     id: 'sx-rotary-night', name: 'Rotary Night', district: 'downtown', track: 'downtown', rivals: ['sx_shun', 'sx_lola', 'sx_ivo'],
-    payout: pay([430, 305, 225, 165], [58, 40, 29, 21], [3, 2, 1, 1]), firstClear: { cash: 500, crates: 3 },
+    payout: pay([430, 300, 220, 160], [58, 40, 29, 21], [3, 2, 1, 1]), firstClear: { cash: 500, crates: 3 },
     requires: { car: 'tuner' },
     blurb: 'Four tight corners under the shop signs against a rotary coupé, a drift car and a stripped Kestrel. Grip and short gears.',
   },
   {
     id: 'sx-courier-1', name: 'Courier Cup · Pickup', district: 'downtown', track: 'downtown', rivals: ['sx_fen', 'sx_tamsin', 'sx_moto'],
     series: { id: 'courier', name: 'Courier Cup', round: 1, of: 3 },
-    payout: pay([400, 285, 210, 155], [54, 38, 27, 20], [2, 2, 1, 1]), firstClear: { cash: 450, crates: 3 },
+    payout: pay([400, 280, 210, 160], [54, 38, 27, 20], [2, 2, 1, 1]), firstClear: { cash: 450, crates: 3 },
     requires: { car: 'tuner' },
     blurb: 'Round 1 of the Courier Cup: three night couriers race their last drop across the Neon Mile.',
   },
   {
     id: 'sx-courier-2', name: 'Courier Cup · Crossing', district: 'downtown', track: 'bridge', rivals: ['sx_tamsin', 'sx_moto', 'sx_fen'],
     series: { id: 'courier', name: 'Courier Cup', round: 2, of: 3 },
-    payout: pay([430, 300, 220, 165], [58, 40, 29, 22], [2, 2, 1, 1]), firstClear: { cash: 480, crates: 3 },
+    payout: pay([430, 300, 220, 160], [58, 40, 29, 22], [2, 2, 1, 1]), firstClear: { cash: 480, crates: 3 },
     requires: { afterWin: 'sx-courier-1' },
     blurb: 'Round 2: over the harbour bridge, flat out. Top speed and one well-timed boost.',
   },
   {
     id: 'sx-courier-3', name: 'Courier Cup · Last Drop', district: 'downtown', track: 'skyline', rivals: ['sx_moto', 'sx_fen', 'sx_tamsin'],
     series: { id: 'courier', name: 'Courier Cup', round: 3, of: 3 }, trophy: 'Courier Cup',
-    payout: pay([470, 330, 245, 180], [62, 44, 31, 23], [3, 2, 1, 1]), firstClear: { cash: 550, crates: 4 },
+    payout: pay([470, 330, 240, 180], [62, 44, 31, 23], [3, 2, 1, 1]), firstClear: { cash: 550, crates: 4 },
     requires: { afterWin: 'sx-courier-2' },
     blurb: 'The final round on the Skyline expressway. Win it for the Courier Cup.',
   },
@@ -304,7 +304,7 @@ export const MORE_EVENTS: RaceEvent[] = [
   },
   {
     id: 'sx-airfield-drag', name: 'Airfield Drag', district: 'desert', track: T('airstrip'), rivals: ['sx_odette', 'sx_kasimir', 'sx_ingrid'],
-    payout: pay([1750, 1220, 880, 660], [160, 110, 78, 58], [5, 3, 2, 1]), firstClear: { cash: 2100, crates: 5 },
+    payout: pay([1750, 1200, 880, 660], [160, 110, 78, 58], [5, 3, 2, 1]), firstClear: { cash: 2100, crates: 5 },
     requires: { car: 'sovereign' }, rivalShift: 'clean',
     blurb: 'A Kade Q4, a Meridian and a Stiletto on the runway. A 250 m standing start decides most of it.',
   },
@@ -317,7 +317,7 @@ export const MORE_EVENTS: RaceEvent[] = [
   },
   {
     id: 'sx-raijin', name: 'Lightning Run', district: 'neon', track: T('docklands'), rivals: ['sx_aiko', 'sx_kenta', 'sx_mei'],
-    payout: pay([2600, 1820, 1340, 990], [200, 140, 100, 74], [5, 3, 2, 1]), firstClear: { cash: 3400, crates: 5 },
+    payout: pay([2600, 1800, 1350, 990], [200, 140, 100, 74], [5, 3, 2, 1]), firstClear: { cash: 3400, crates: 5 },
     requires: { afterWin: 'sx-spectre' }, rivalShift: 'clean',
     blurb: 'Neon Skyline II: four corners between the container stacks against a hybrid, a prototype and a twin-turbo. Win it for the road to the Raijin RZ.',
   },
@@ -329,13 +329,13 @@ export const MORE_EVENTS: RaceEvent[] = [
   },
   {
     id: 'sx-corsair', name: 'Scissor Doors', district: 'neon', track: 'skyline', rivals: ['sx_valentina', 'sx_maxim', 'sx_noemi'],
-    payout: pay([2800, 1960, 1440, 1060], [210, 147, 105, 78], [5, 4, 2, 1]), firstClear: { cash: 3800, crates: 6 },
+    payout: pay([2800, 1950, 1450, 1050], [210, 147, 105, 78], [5, 4, 2, 1]), firstClear: { cash: 3800, crates: 6 },
     requires: { afterWin: 'sx-raijin' }, rivalShift: 'clean',
     blurb: 'Neon Skyline III: the Skyline expressway against three twelve-cylinder loudmouths. Win it for the road to the Corsair SV12.',
   },
   {
     id: 'sx-zephyr', name: 'Silent Running', district: 'neon', track: T('docklands'), rivals: ['sx_juno', 'sx_soren', 'sx_priyanka'],
-    payout: pay([3000, 2100, 1550, 1140], [220, 154, 110, 82], [5, 4, 2, 1]), firstClear: { cash: 4200, crates: 6 },
+    payout: pay([3000, 2100, 1550, 1150], [220, 154, 110, 82], [5, 4, 2, 1]), firstClear: { cash: 4200, crates: 6 },
     requires: { afterWin: 'sx-corsair' }, rivalShift: 'clean',
     blurb: 'Neon Skyline IV: an all-electric grid in the docklands: a Volt Arrow, a Tempest and a four-motor Kade. Instant torque everywhere; the launch and the exits decide it. Win it for the road to the Zephyr E-One.',
   },
@@ -348,7 +348,7 @@ export const MORE_EVENTS: RaceEvent[] = [
   },
   {
     id: 'sx-vortex', name: 'Vortex Trophy', district: 'neon', track: T('docklands'), rivals: ['sx_reina', 'sx_gideon', 'sx_zofia'],
-    payout: pay([3600, 2520, 1850, 1360], [250, 175, 125, 93], [6, 4, 2, 1]), firstClear: { cash: 0, crates: 0 },
+    payout: pay([3600, 2500, 1850, 1350], [250, 175, 125, 93], [6, 4, 2, 1]), firstClear: { cash: 0, crates: 0 },
     requires: { afterWin: 'sx-nocturne' }, rivalShift: 'clean',
     boss: { rival: 'sx_zofia', reward: { cash: 40000, crates: 10, blueprint: 'Vortex Orange', badge: 'Supercar Six' } },
     blurb: 'Neon Skyline VI: the docklands against more wing than the city has ever seen. Beat Zofia Kamińska for the road to the Vortex RS.',

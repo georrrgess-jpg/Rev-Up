@@ -181,6 +181,8 @@ export function applyPreset(game: Game, preset: string) {
           if (e.trophy) s.badges = s.badges.filter((b) => b !== e.trophy);
         }
         s.tune = { ...s.tune, tempest: 3 };
+        s.activeCar = 'tempest'; s.pendingReveal = null; s.revealed = [...new Set([...s.revealed, ...s.owned])];
+        s.installed.tempest = Object.fromEntries((['engine', 'tires', 'turbo'] as Family[]).map((f) => [f, { id: s.nextPartId++, f, t: 10, q: 'std' as const }]));
         s.cash = 150000;
         break;
       }
@@ -288,7 +290,7 @@ export function applyPreset(game: Game, preset: string) {
         s.crates = [];
         break;
       }
-      // 1.23 Supercar Six: the 'tempest' save with the main game won, all six new supercars owned and revealed (each on a
+      // 1.23 Supercar Six: the 'tempest' save with the main game won, every car (all six new supercars) owned and revealed (each on a
       // full factory build at its cap, three Tune-ups on the Vortex), their unlock races won, the Spectre 88 active
       case 'sx': {
         const six = ['spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'] as const;
@@ -297,8 +299,9 @@ export function applyPreset(game: Game, preset: string) {
           s.events[e.id] = { wins: 1, starts: 1, bestPlace: 1, bestTime: 20 } as never;
           if (e.boss && !s.bosses.includes(e.boss.rival)) { s.bosses.push(e.boss.rival); s.blueprints.push(e.boss.reward.blueprint); s.badges.push(e.boss.reward.badge); }
         }
-        for (const id of six) if (!s.owned.includes(id)) s.owned.push(id);
-        s.revealed = [...s.owned]; s.activeCar = 'spectre';
+        // every enabled car owned (the side cars too, so no older reveal queues up on load)
+        for (const c of ENABLED_CARS) if (!s.owned.includes(c.id)) s.owned.push(c.id);
+        s.revealed = [...s.owned]; s.activeCar = 'spectre'; s.pendingReveal = null;
         s.rep = 60000; s.cash = 400000; s.scrap = 6000; s.nitro = 4;
         const fams: Family[] = ['engine', 'tires', 'turbo'];
         for (const id of six) {

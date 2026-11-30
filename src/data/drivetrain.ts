@@ -45,7 +45,8 @@ export const BENCHMARK_MPH: Partial<Record<CarId, number>> = {
   kestrelr: 210, // 1.10 Redline (Progression): the Kestrel 1600 R, the lowest top end of the late cars
   wisp: 130, monsoon: 215, // 1.16 Night Shift: the featherweight runs out of top end early; the turbo coupe keeps pulling
   scamp: 98, vandal: 141, stiletto: 255, // 1.17 Car Mastery: a low-geared rally hatch, a launch-first V8, a long-legged long tail
-  spectre: 0, raijin: 0, corsair: 0, zephyr: 0, nocturne: 0, vortex: 0, // 1.23 Supercar Six (set from the probe)
+  // 1.23 Supercar Six: the 80s wedge and the hybrid coupe run out before the T10 cars; the W16 is the fastest car in the game
+  spectre: 210, raijin: 200, corsair: 245, zephyr: 230, nocturne: 280, vortex: 195,
 };
 
 export const DRIVETRAINS: Record<CarId, Drivetrain> = {
@@ -109,24 +110,25 @@ export const DRIVETRAINS: Record<CarId, Drivetrain> = {
   scamp: { poorShift: 1.15, gears: [0.34, 0.48, 0.61, 0.73, 0.86, 1.3], idle: 1100, redline: 8600, band: [0.8, 0.96], windowS: 0.45, shiftS: 0.016, autoS: 0.3, lowPull: 0.7, gaugeMph: 120, topScale: 0.82, accelScale: 1.15, pullExp: 2.2 },
   vandal: { gears: [0.34, 0.56, 0.8, 1.3], idle: 750, redline: 6400, band: [0.62, 0.93], shiftS: 0.04, lowPull: 0.95, gaugeMph: 160, topScale: 0.97, accelScale: 1.8, pullExp: 1.2 },
   stiletto: { poorShift: 2, gears: [0.36, 0.45, 0.54, 0.66, 1.3], idle: 1200, redline: 9600, band: [0.87, 0.975], windowS: 0.42, shiftS: 0.016, lowPull: 0.72, gaugeMph: 280, topScale: 1.6, accelScale: 0.9, pullExp: 3.6 },
-  // ---- 1.23 Supercar Six (CARSYS). Spectre 88: a twin-turbo V8 on a gated five-speed: real turbo lag (lowPull 0.5:
-  // almost nothing below the band, so a short shift falls off the boost and bogs, poorShift 1.5) and a huge surge once
-  // it spools (pullExp 3.4 keeps it pulling hard to the top); slower 1980s shifts. Raijin RZ: a hybrid twin-turbo V6
-  // on a six-speed dual clutch with all-wheel drive: the motors fill the lag (lowPull 0.92, the widest band of the late
-  // cars), accelScale 1.3 lifts its pull and its launch traction alike (the hardest launch of its tier), and pullExp 2.1
-  // fades it early (a modest top end). Corsair SV12: a naturally aspirated V12 to 9,600 rpm on seven close gears: a
-  // high, narrow band, peaky (lowPull 0.6), quick shifts and a short limiter grace — it wants the limiter. Zephyr E-One:
-  // two motor speeds (one shift a race, so a poor one costs double: poorShift 2.2), full torque from zero (lowPull 1), an
-  // 18,000 rpm motor and a pull that fades near the top (pullExp 1.9). Nocturne GT: a quad-turbo W16 on seven tall gears
-  // (first runs past 90 mph), a low 7,100 rpm redline, a fat band and strong pull below it, and the longest top end
-  // (pullExp 4.2, topScale 1.56): the top-speed king, slow to get going. Vortex RS: a race V10 on six short, close
-  // gears and a dog box (shiftS 0.012, autoS 0.28): the needle flies; peaky and grip-limited, the lowest top end.
-  spectre: { poorShift: 1.5, gears: [0.32, 0.5, 0.67, 0.84, 1.3], idle: 950, redline: 7800, band: [0.78, 0.95], windowS: 0.48, shiftS: 0.034, lowPull: 0.4, gaugeMph: 280, topScale: 1.25, accelScale: 1.25, pullExp: 4.2 },
-  raijin: { gears: [0.3, 0.45, 0.6, 0.74, 0.88, 1.3], idle: 1000, redline: 8800, band: [0.7, 0.96], windowS: 0.5, shiftS: 0.014, lowPull: 0.95, gaugeMph: 260, topScale: 1.22, accelScale: 1.38, pullExp: 1.8 },
-  corsair: { poorShift: 1.2, gears: [0.26, 0.37, 0.48, 0.6, 0.72, 0.86, 1.3], idle: 1100, redline: 9600, band: [0.87, 0.98], windowS: 0.42, shiftS: 0.015, autoS: 0.3, lowPull: 0.6, gaugeMph: 300, topScale: 1.4, accelScale: 0.9, pullExp: 3 },
-  zephyr: { poorShift: 2.2, gears: [0.62, 1.32], idle: 500, redline: 18000, band: [0.78, 0.97], windowS: 0.6, shiftS: 0.01, lowPull: 1, gaugeMph: 280, topScale: 1.2, accelScale: 0.93, pullExp: 1.3 },
-  nocturne: { gears: [0.33, 0.48, 0.62, 0.75, 0.88, 1.02, 1.34], idle: 800, redline: 7100, band: [0.74, 0.95], windowS: 0.5, shiftS: 0.02, lowPull: 0.88, gaugeMph: 320, topScale: 1.2, accelScale: 0.95, pullExp: 5 },
-  vortex: { gears: [0.27, 0.39, 0.51, 0.63, 0.76, 1.22], idle: 1500, redline: 10500, band: [0.86, 0.975], windowS: 0.44, shiftS: 0.012, autoS: 0.28, lowPull: 0.5, gaugeMph: 260, topScale: 1.12, accelScale: 0.95, pullExp: 2.3 },
+  // ---- 1.23 Supercar Six (CARSYS; stat lines and calibration tuned together with the race sim at factory builds and
+  // Uprated to T15: tests/supercar-six.test.ts). Spectre 88: a twin-turbo V8 on a gated five-speed with real turbo lag
+  // (lowPull 0.4: almost nothing below the band, so a short shift falls off the boost and bogs, poorShift 1.9) and a
+  // long surge once it spools (pullExp 3.9); slower 1980s shifts. Raijin RZ: a hybrid twin-turbo V6 on a six-speed dual
+  // clutch with all-wheel drive: the motors fill the lag (lowPull 1, a wide band), a high accelScale lifts its pull and
+  // its launch traction alike (the hardest launch of its tier), and pullExp 1.6 fades it early (a modest top end).
+  // Corsair SV12: a naturally aspirated V12 to 9,600 rpm on seven close gears: a high, narrow band, peaky (lowPull
+  // 0.69), quick shifts and a short limiter grace — it wants the limiter. Zephyr E-One: two motor speeds (one shift a
+  // race, so a poor one costs double: poorShift 2.2), full torque from zero (lowPull 1), an 18,000 rpm motor and a pull
+  // that fades near the top (pullExp 1.5). Nocturne GT: a quad-turbo W16 on seven gears with a towering top gear,
+  // a low 7,100 rpm redline, strong pull everywhere and the longest top end (pullExp 5.6): the top-speed king. Vortex
+  // RS: a race V10 on six short, close gears and a dog box (shiftS 0.012, autoS 0.28): the needle flies; peaky, grip
+  // decides its races, the lowest top end of the T10 cars.
+  spectre: { poorShift: 1.9, gears: [0.32, 0.5, 0.67, 0.84, 1.3], idle: 950, redline: 7800, band: [0.78, 0.95], windowS: 0.48, shiftS: 0.034, lowPull: 0.4, gaugeMph: 280, topScale: 1.25, accelScale: 1.25, pullExp: 3.9 },
+  raijin: { gears: [0.3, 0.45, 0.6, 0.74, 0.88, 1.3], idle: 1000, redline: 8800, band: [0.7, 0.96], windowS: 0.5, shiftS: 0.014, lowPull: 1, gaugeMph: 260, topScale: 1.25, accelScale: 1.38, pullExp: 1.6 },
+  corsair: { poorShift: 1.2, gears: [0.26, 0.37, 0.48, 0.6, 0.72, 0.86, 1.3], idle: 1100, redline: 9600, band: [0.87, 0.98], windowS: 0.42, shiftS: 0.015, autoS: 0.3, lowPull: 0.689, gaugeMph: 300, topScale: 1.28, accelScale: 0.938, pullExp: 2.9 },
+  zephyr: { poorShift: 2.2, gears: [0.62, 1.32], idle: 500, redline: 18000, band: [0.78, 0.97], windowS: 0.6, shiftS: 0.01, lowPull: 1, gaugeMph: 280, topScale: 1.17, accelScale: 0.943, pullExp: 1.5 },
+  nocturne: { gears: [0.28, 0.39, 0.5, 0.6, 0.7, 0.84, 1.34], idle: 800, redline: 7100, band: [0.74, 0.95], windowS: 0.5, shiftS: 0.02, lowPull: 0.992, gaugeMph: 340, topScale: 1.3, accelScale: 0.9, pullExp: 5.6 },
+  vortex: { gears: [0.27, 0.39, 0.51, 0.63, 0.76, 1.22], idle: 1500, redline: 10500, band: [0.86, 0.975], windowS: 0.44, shiftS: 0.012, autoS: 0.28, lowPull: 0.572, gaugeMph: 260, topScale: 1.03, accelScale: 0.95, pullExp: 2.8 },
   // ---- 1.16 Night Shift (content): the Wisp S, a featherweight with a screaming little four: six short, close gears,
   // a 9,800 rpm redline and a high, narrow band; light enough that grip, not power, decides its corners (~130 mph flat
   // out). The Monsoon GT-T, a wide turbo six: a low redline, the widest band of its tier and strong pull below it

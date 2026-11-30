@@ -194,7 +194,7 @@ describe('Kestrel 1600 R: an earned car with its own role', () => {
     expect(P.chaseableCars(s).map((x) => x.id)).not.toContain('kestrelr');
     // 1.16: with the ladder done, a Race Weekend side car not yet won can still be the next goal; never the Kestrel R
     expect(P.nextCar(s)?.id).not.toBe('kestrelr');
-    expect(P.nextCar({ ...s, owned: [...s.owned, 'wisp', 'monsoon', 'scamp', 'vandal', 'stiletto'] })).toBeNull(); // (+ the 1.17 side cars)
+    expect(P.nextCar({ ...s, owned: [...s.owned, 'wisp', 'monsoon', 'scamp', 'vandal', 'stiletto', 'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'] })).toBeNull(); // (+ the 1.17 side cars, + the 1.23 Supercar Six)
   });
 
   it('wins hairpins, street circuits and stock-class races at T9, and has the lowest top end of the late cars', () => {

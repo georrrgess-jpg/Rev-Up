@@ -396,8 +396,11 @@ export class Gauge {
     // the live window lights the screen's edge
     if (m.shape === 'bracket' || m.shape === 'late') {
       const hb = g.housing;
-      ctx.strokeStyle = this.markCol(m.shape, !!fr.launchArmed); ctx.lineWidth = Math.max(2 * s, g.bezelW * 0.7);
-      roundRect(ctx, hb.x + g.bezelW * 0.5, hb.y + g.bezelW * 0.5, hb.w - g.bezelW, hb.h - g.bezelW, Math.min(hb.h * 0.16, 14 * s) - g.bezelW * 0.3); ctx.stroke();
+      ctx.strokeStyle = this.markCol(m.shape, !!fr.launchArmed);
+      // (the Vortex's wide wheel hub keeps its buttons: only the screen's own edge lights)
+      const e = st.design === 'vortex' ? g.bezelW - 1.6 * s : g.bezelW * 0.5;
+      ctx.lineWidth = st.design === 'vortex' ? 3.2 * s : Math.max(2 * s, g.bezelW * 0.7);
+      roundRect(ctx, hb.x + e, hb.y + e, hb.w - 2 * e, hb.h - 2 * e, Math.max(2 * s, Math.min(hb.h * 0.16, 14 * s) - g.bezelW * 0.3)); ctx.stroke();
     }
     this.paintWindow(g, m, !!fr.launchArmed);
     if (g.layout === 'bar') {
@@ -600,7 +603,9 @@ export class Gauge {
 
   /** A small lettered lamp in the tag spot (the Spectre's TURBO lamp). */
   private paintTagLamp(g: Geo, label: string, on: boolean, lit: string, ink: string) {
-    const ctx = this.ctx, s = g.s, t = g.tag;
+    const ctx = this.ctx, s = g.s;
+    // bottom-left of the display, level with the unit (clear of the SHIFT pill and the digits)
+    const t = { x: g.housing.x + g.bezelW + 3 * s, y: g.unit.y, size: g.unit.size * 0.9 };
     ctx.font = `800 ${t.size}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     const w = ctx.measureText(label).width;
     if (on && !this.light) { ctx.fillStyle = lit; ctx.globalAlpha = 0.3; roundRect(ctx, t.x - 4 * s, t.y - t.size * 1.15, w + 8 * s, t.size * 1.6, 3 * s); ctx.fill(); ctx.globalAlpha = 1; }

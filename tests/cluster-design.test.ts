@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CARS } from '../src/data/tables';
 import { DESIGNS, boostStep, buildColour, clusterStyle, ersStep, needleStep, raceDelta, shiftLamps } from '../src/ui/clusterModel';
 
-const SUPER = ['super', 'proto', 'vireo', 'mako', 'meridian', 'sovereign', 'tempest', 'stiletto', 'ardent'] as const;
+const SUPER = ['super', 'proto', 'vireo', 'mako', 'meridian', 'sovereign', 'tempest', 'stiletto', 'ardent', 'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'] as const; // 1.23: + the Supercar Six
 
 /** Run the needle along a target path at a frame rate; returns the needle at the end and the worst overshoot. */
 function run(fps: number, path: (t: number) => number, T = 1) {
