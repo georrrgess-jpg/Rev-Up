@@ -61,8 +61,9 @@ export class GarageView implements View {
   private printerBar: HTMLElement;
   private mergeAllBtn: HTMLButtonElement;
   private raceBtn: HTMLButtonElement;
-  /** 1.20: the Race button's streaming chevrons and sheen (decoration; kept across re-renders). */
+  /** 1.20: the Race button's streaming chevrons and breathing glow (decoration; kept across re-renders). */
   private raceFx = h('span', { class: 'race-fx', 'aria-hidden': 'true' }, h('i', { class: 'rfx' }));
+  private raceGlow = h('span', { class: 'race-glow', 'aria-hidden': 'true' });
   private raceKey = '';
   private cells: HTMLButtonElement[] = [];
   private trayCells: HTMLButtonElement[] = [];
@@ -529,7 +530,7 @@ export class GarageView implements View {
       if (q) this.raceBtn.replaceChildren(icon('flag'), h('span', { class: 'stack' }, 'Crew racing', h('small', {}, `${eventById(q.eventId).name} · ${left2} s`)));
       else this.raceBtn.replaceChildren(icon('flag'), h('span', { class: 'stack' }, 'Race', h('small', {}, P.recommendedEvent(s).name)));
       // banked nitro rides on the Race button: it is spent in races
-      this.raceBtn.prepend(this.raceFx);
+      this.raceBtn.prepend(this.raceGlow, this.raceFx);
       this.raceBtn.append(h('span', { class: `nitro-badge${s.nitro ? ' on' : ''}`, 'aria-hidden': 'true' }, icon('nitro'), String(s.nitro)));
     }
     const cap = nitroCapFor(s.upgrades.nitroTank);

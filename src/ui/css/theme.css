@@ -43,7 +43,7 @@
 .amb-p:nth-child(3) { left: 86%; animation-duration: 25s; animation-delay: -10s; }
 @keyframes ambRise { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 12% { opacity: .6; } 85% { opacity: .35; } 100% { transform: translate3d(14px, -100vh, 0); opacity: 0; } }
 /* during a screen switch (app.ts sets data-sw for ~0.5 s) the decorative loops hold still */
-#app[data-sw] .amb-p, #app[data-sw] .race-fx > .rfx { animation-play-state: paused; }
+#app[data-sw] .amb-p, #app[data-sw] .race-fx > .rfx, #app[data-sw] .race-glow { animation-play-state: paused; }
 /* nothing ambient runs under a race, the reveal or the title */
 #app:has(> .racescreen) .ambient, #app:has(> .reveal) .ambient, .intro-pending .ambient { display: none; }
 
@@ -119,7 +119,7 @@
 @media (hover: hover) { .nav button:not(.on):hover { color: #dfe4f5; } }
 .nav .badge { background: linear-gradient(180deg, #ff7a9c, #ff3d6e); color: #fff; font-weight: var(--w-heavy); box-shadow: 0 0 0 2px #0d1122, 0 0 10px rgba(255,61,110,.6);
   animation: badgeIn .55s var(--ease-spring) both; }
-.nav .badge::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #ff7a9c; opacity: 0; animation: badgeRing 1.8s ease-out .6s infinite; }
+.nav .badge::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid #ff7a9c; opacity: 0; animation: badgeRing 1.8s ease-out .6s infinite; }
 @keyframes badgeIn { 0% { transform: scale(0); } 60% { transform: scale(1.3); } 100% { transform: none; } }
 @keyframes badgeRing { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2); opacity: 0; } }
 
@@ -214,7 +214,7 @@
 .view.garage .actions .btn.tool .ico-svg { color: #ffd590; }
 .view.garage .actions .btn.tool.off .ico-svg { color: var(--dim); }
 .view.garage .actions .btn.crates.pulse { border-color: var(--acc); animation: none; }
-.view.garage .actions .btn.crates.pulse::before { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 14px 2px rgba(255,171,77,.55); opacity: .5; }
+.view.garage .actions .btn.crates.pulse::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 14px 4px rgba(255,171,77,.55); opacity: .5; }
 .view.garage.on .actions .btn.crates.pulse::before { opacity: 0; animation: glowOp 1.2s ease-in-out infinite alternate; }
 .view.garage .actions .btn.tool .count { background: linear-gradient(180deg, #ffe2a6, #ffab4d); box-shadow: 0 0 0 2px #1d2440, 0 0 8px rgba(255,171,77,.6); }
 .view.garage .actions .btn.tool .count.full { background: linear-gradient(180deg, #ff8a9c, #ff3d6e); color: #fff; }
@@ -228,10 +228,10 @@
 .view.garage .actions .btn.race:not([disabled]):not(.off):active { box-shadow: 0 1px 0 #a82a4a, 0 0 12px rgba(255,79,126,.3), inset 0 2px 6px rgba(120,0,30,.35); }
 .view.garage .actions .btn.race.pulse { animation: none; }
 .view.garage .actions .btn.race > .ico, .view.garage .actions .btn.race > .stack { position: relative; z-index: 1; }
-.view.garage .actions .btn.race:not(.off):not([disabled])::before { content: ''; position: absolute; inset: -3px; z-index: -1; border-radius: 15px; pointer-events: none;
-  box-shadow: 0 0 18px 4px rgba(255,90,110,.6); opacity: .5; }
-.view.garage.on .actions .btn.race:not(.off):not([disabled])::before { opacity: 0; animation: glowOp 1.7s ease-in-out infinite alternate; }
-.view.garage.on .actions .btn.race.pulse::before { animation-duration: .9s; }
+.race-glow { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; box-shadow: 0 0 18px 7px rgba(255,90,110,.6); opacity: .5; }
+.view.garage.on .race-glow { opacity: 0; animation: glowOp 1.7s ease-in-out infinite alternate; }
+.view.garage.on .btn.race.pulse .race-glow { animation-duration: .9s; }
+.btn.race:is(.off, [disabled]) .race-glow { display: none; }
 .race-fx { position: absolute; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(90deg, transparent 25%, #000 85%); mask-image: linear-gradient(90deg, transparent 25%, #000 85%); }
 .race-fx > .rfx { position: absolute; top: 0; bottom: 0; left: -24px; right: 0;
@@ -309,18 +309,18 @@
 /* screen entry: the screen's cards arrive in a short stagger (fx.ts staggerIn, Web Animations: no style recalc) */
 
 /* ================================================================ reduced motion: none of it moves */
-.reduced .amb-p, .reduced .btn.primary::after, .reduced .view.on .btn.primary::after, .reduced .view.on .race-fx > .rfx, .reduced .view.on .btn.primary.rm-quick-go::before, .reduced .view.garage.on .actions .btn::before, .reduced .race-fx, .reduced .btn.primary.rm-quick-go::before, .reduced .nav .badge, .reduced .nav .badge::after,
-.reduced .toast, .reduced .toast .toast-ico, .reduced .topbar .chip::before, .reduced .topbar .chip .cico, .reduced .view.garage .actions .btn.race::before,
+.reduced .amb-p, .reduced .btn.primary::after, .reduced .view.on .btn.primary::after, .reduced .view.on .race-fx > .rfx, .reduced .view.on .btn.primary.rm-quick-go::before, .reduced .view.garage.on .actions .btn::before, .reduced .race-glow, .reduced .race-fx, .reduced .btn.primary.rm-quick-go::before, .reduced .nav .badge, .reduced .nav .badge::after,
+.reduced .toast, .reduced .toast .toast-ico, .reduced .topbar .chip::before, .reduced .topbar .chip .cico,
 .reduced .view.garage .actions .btn.crates.pulse::before, .reduced .fx-rip, .reduced .fx-sparks { animation: none !important; }
 .reduced .race-fx, .reduced .fx-rip, .reduced .fx-sparks, .reduced .amb-p { display: none; }
 .reduced .nav .nav-pill, .reduced .btn, .reduced .carcard, .reduced .topbar .iconbtn, .reduced .topbar .iconbtn .ico-svg, .reduced .nav button .ni { transition: none; }
 .reduced .btn:hover, .reduced .carcard:hover, .reduced .carcard:active { transform: none; }
-.reduced .view.garage .actions .btn.race::before, .reduced .view.garage .actions .btn.crates.pulse::before { opacity: .6 !important; }
+.reduced .race-glow, .reduced .view.garage .actions .btn.crates.pulse::before { opacity: .6 !important; }
 @media (prefers-reduced-motion: reduce) {
-  .amb-p, .btn.primary::after, .view.on .btn.primary::after, .view.on .race-fx > .rfx, .view.on .btn.primary.rm-quick-go::before, .view.garage.on .actions .btn::before, .race-fx, .btn.primary.rm-quick-go::before, .nav .badge, .nav .badge::after, .toast, .toast .toast-ico, .topbar .chip::before,
-  .topbar .chip .cico, .view.garage .actions .btn.race::before, .view.garage .actions .btn.crates.pulse::before, .fx-rip, .fx-sparks { animation: none !important; }
+  .amb-p, .race-glow, .btn.primary::after, .view.on .btn.primary::after, .view.on .race-fx > .rfx, .view.on .btn.primary.rm-quick-go::before, .view.garage.on .actions .btn::before, .race-fx, .btn.primary.rm-quick-go::before, .nav .badge, .nav .badge::after, .toast, .toast .toast-ico, .topbar .chip::before,
+  .topbar .chip .cico, .view.garage .actions .btn.crates.pulse::before, .fx-rip, .fx-sparks { animation: none !important; }
   .race-fx, .fx-rip, .fx-sparks, .amb-p { display: none; }
   .nav .nav-pill, .btn, .carcard, .topbar .iconbtn, .topbar .iconbtn .ico-svg, .nav button .ni { transition: none; }
   .btn:hover, .carcard:hover, .carcard:active { transform: none; }
-  .view.garage .actions .btn.race::before, .view.garage .actions .btn.crates.pulse::before { opacity: .6 !important; }
+  .race-glow, .view.garage .actions .btn.crates.pulse::before { opacity: .6 !important; }
 }
