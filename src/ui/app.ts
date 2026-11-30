@@ -123,7 +123,7 @@ export class App {
       current: () => this.route, go: (r) => this.go(r), reduced: () => reducedMotion(this.game.state.settings.reducedMotion), tick: () => sfx.place() });
     // 1.20: the ambient night behind every screen: coloured light per screen (the garage wall in the Garage), and
     // three tiny motes drifting up
-    const ambient = h('div', { class: 'ambient', 'aria-hidden': 'true' }, h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }));
+    const ambient = h('div', { class: 'ambient', 'aria-hidden': 'true' }, ...ROUTES.map((r) => h('i', { class: 'amb-l', 'data-l': r })), h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }));
 
     this.ambientEl = ambient;
     this.root.append(ambient, top, views, nav);
@@ -185,7 +185,13 @@ export class App {
     else maybeOfflineClaim(this);
     // the other screens build in idle time once the first one has settled: the first tap on a tab only shows it
     setTimeout(() => {
-      for (const [k, v] of Object.entries(this.views)) if (k !== this.route && v.prerender) onIdle(() => { if (k !== this.route && !this.busy) v.prerender!(); }, { timeout: 4000 });
+      for (const [k, v] of Object.entries(this.views)) if (k !== this.route && v.prerender) onIdle(() => {
+        if (k === this.route || this.busy) return;
+        v.prerender!();
+        // 1.25: and lay it out once while still invisible, in its own idle slot: a hidden screen keeps that rendering
+        // state, so the first switch to it costs a paint instead of a 150-200 ms style and layout of the whole screen
+        onIdle(() => { if (k === this.route || this.busy) return; v.el.classList.add('prewarm'); void v.el.offsetHeight; v.el.classList.remove('prewarm'); }, { timeout: 4000 });
+      }, { timeout: 4000 });
     }, 800);
   }
 
@@ -213,7 +219,7 @@ export class App {
       // frame of the switch); an attribute only selectors with class features read, so this restyles a few elements
       this.root.setAttribute('data-sw', '');
       clearTimeout(this.swTimer);
-      this.swTimer = window.setTimeout(() => this.root.removeAttribute('data-sw'), 480);
+      this.swTimer = window.setTimeout(() => this.root.removeAttribute('data-sw'), 520);
     }
     for (const [k, b] of Object.entries(this.navBtns)) {
       b.classList.toggle('on', k === r);
@@ -224,15 +230,19 @@ export class App {
     this.views[r].show();
     if (r === 'garage' && !this.intro) music.play('garage');
     this.maybeShowUpdate();
-    this.guide?.update();
+    // 1.25: the coach measures its targets on the new screen (a forced layout of the whole screen); after a switch it
+    // waits until the slide has finished instead of doing that in the slide's first frame
+    if (prev !== r && this.started) { this.guide?.hideNow(); clearTimeout(this.guideTimer); this.guideTimer = window.setTimeout(() => this.guide?.update(), 360); }
+    else this.guide?.update();
   }
+  private guideTimer = 0;
 
   /**
    * Screen change: a shared-axis slide and fade on the compositor (transform and opacity only, ~240 ms). The views
    * stay mounted (hidden ones skip style, layout and paint through content-visibility), so coming back to a screen
    * re-uses its layout instead of rebuilding it. A tap mid-transition starts the next one from where this one is.
    */
-  private viewAnims = new Map<HTMLElement, Animation>();
+  private viewAnims = new Map<HTMLElement, Animation[]>();
   private swap(out: HTMLElement, inn: HTMLElement, dir: number) {
     // an interrupted transition continues from the views' current look instead of jumping
     const now = (el: HTMLElement) => {
@@ -241,26 +251,29 @@ export class App {
       return { opacity: cs.opacity, transform: cs.transform };
     };
     const inFrom = now(inn), outFrom = now(out);
-    for (const a of this.viewAnims.values()) a.cancel();
+    for (const list of this.viewAnims.values()) for (const a of list) a.cancel();
     this.viewAnims.clear();
     for (const v of Object.values(this.views)) v.el.classList.remove('leaving');
     if (!this.started || typeof inn.animate !== 'function' || reducedMotion(this.game.state.settings.reducedMotion)) return;
     out.classList.add('leaving');
-    const enter = inn.animate([
-      { opacity: inFrom?.opacity ?? '0', transform: inFrom?.transform ?? `translate3d(${dir * 28}px, 0, 0)` },
-      { opacity: '1', transform: 'translate3d(0, 0, 0)' },
-    ], { duration: 240, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-    const exit = out.animate([
-      { opacity: outFrom?.opacity ?? '1', transform: outFrom?.transform ?? 'translate3d(0, 0, 0)' },
-      { opacity: '0', transform: `translate3d(${dir * -20}px, 0, 0)` },
-    ], { duration: 170, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
+    // 1.25 a shared-axis switch with the fade and the move on separate clocks: the old screen fades out quickly
+    // (gone in ~110 ms, so the two never sit on top of each other as a double image) while it drifts away; the new one
+    // fades in just behind it and glides in from a little further with a hint of depth on a long ease-out
+    const enter = [
+      inn.animate([{ opacity: inFrom?.opacity ?? '0' }, { opacity: '1' }], { duration: 200, delay: inFrom ? 0 : 45, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'backwards' }),
+      inn.animate([{ transform: inFrom?.transform ?? `translate3d(${dir * 42}px, 0, 0) scale(.985)` }, { transform: 'translate3d(0, 0, 0) scale(1)' }], { duration: 360, easing: 'cubic-bezier(.22, 1, .36, 1)' }),
+    ];
+    const exit = [
+      out.animate([{ opacity: outFrom?.opacity ?? '1' }, { opacity: '0' }], { duration: 110, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }),
+      out.animate([{ transform: outFrom?.transform ?? 'translate3d(0, 0, 0)' }, { transform: `translate3d(${dir * -30}px, 0, 0) scale(.99)` }], { duration: 200, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' }),
+    ];
     this.viewAnims.set(inn, enter).set(out, exit);
-    enter.onfinish = () => { if (this.viewAnims.get(inn) === enter) this.viewAnims.delete(inn); };
-    exit.onfinish = () => {
+    enter[1].onfinish = () => { if (this.viewAnims.get(inn) === enter) this.viewAnims.delete(inn); };
+    exit[1].onfinish = () => {
       if (this.viewAnims.get(out) !== exit) return;
       this.viewAnims.delete(out);
       out.classList.remove('leaving');
-      exit.cancel();
+      for (const a of exit) a.cancel();
     };
   }
 

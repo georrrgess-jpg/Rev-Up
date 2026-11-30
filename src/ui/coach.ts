@@ -196,6 +196,9 @@ export class GuideCoach {
 
   private fittedNow = false;
 
+  /** 1.25: hide the current tip at once (a screen switch); update() brings back whatever fits the new screen. */
+  hideNow() { if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; } this.coach.show(null); }
+
   update() {
     if (this.raf) return;
     this.raf = requestAnimationFrame(() => { this.raf = 0; this.render(); });

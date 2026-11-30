@@ -8,6 +8,8 @@
    assistive tech (visibility). The leaving screen stays drawn while it slides out. */
 .view { display: flex; visibility: hidden; content-visibility: hidden; pointer-events: none; }
 .view.on, .view.leaving { visibility: visible; content-visibility: visible; }
+/* 1.25: laid out once in idle time while still invisible (app.ts), so a first visit doesn't pay for it mid-slide */
+.view.prewarm { content-visibility: visible; }
 .view.on { pointer-events: auto; }
 .view.leaving { pointer-events: none; z-index: 0; }
 .view.on { z-index: 1; }
@@ -120,3 +122,12 @@
   .mfly, .mfx { display: none; }
   .part.merged, .part.land, .cell.target::before, .fitstrip .eq.target::before { animation: none; }
 }
+
+/* ---------------------------------------------------------------- 1.25 into and out of a race
+   The race screen rises out of the menu (a fade with a hint of zoom) under its opening curtain, so a race start is
+   a soft dip instead of a cut to black; on the way out it fades and settles back over the menu (fx.ts fadeRemove). */
+.racescreen { animation: rsIn .26s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes rsIn { from { opacity: 0; transform: scale(.975); } }
+.racescreen.leaving { animation: none; }
+.reduced .racescreen { animation: none; }
+@media (prefers-reduced-motion: reduce) { .racescreen { animation: none; } }

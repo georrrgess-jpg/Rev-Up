@@ -87,3 +87,17 @@ export function staggerIn(view: HTMLElement) {
     [{ opacity: 0, transform: 'translate3d(0, 10px, 0)' }, { opacity: 1, transform: 'none' }],
     { duration: 260, delay: i * 30, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' })));
 }
+
+/**
+ * 1.25: an overlay screen (a race, a test drive) leaves by fading and settling back instead of vanishing, while the
+ * menu underneath is already shown. It stops taking taps at once; removed when the fade ends (at once with reduced motion).
+ */
+export function fadeRemove(el: HTMLElement) {
+  el.classList.add('leaving');
+  const reduced = document.documentElement.classList.contains('reduced') || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || typeof el.animate !== 'function') { el.remove(); return; }
+  el.style.pointerEvents = 'none';
+  const a = el.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.025)' }], { duration: 260, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+  a.onfinish = () => el.remove();
+  setTimeout(() => el.remove(), 600); // never left behind
+}

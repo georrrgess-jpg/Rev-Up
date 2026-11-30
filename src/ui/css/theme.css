@@ -21,31 +21,36 @@
    per screen change into one plain layer, plus three tiny glowing motes drifting up. Measured at 4x CPU: full-screen
    animated layers cost every frame of a tab switch, so the light itself never animates; only the motes move. */
 .ambient { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
-.ambient[data-route=garage] { background:
+.amb-l[data-l=garage] { background:
   linear-gradient(180deg, transparent 0 13.6%, rgba(255,171,77,.3) 13.8%, rgba(255,213,144,.5) 14%, rgba(255,171,77,.3) 14.2%, transparent 14.5%),
   linear-gradient(90deg, transparent 0 6%, rgba(255,79,126,.26) 6.2% 6.6%, transparent 6.8%) 0 0 / 100% 40% no-repeat,
   repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 64px) 0 0 / 100% 40% no-repeat,
   radial-gradient(60% 30% at 88% 10%, rgba(255,138,61,.26), transparent 70%),
   radial-gradient(55% 35% at 4% 46%, rgba(255,171,77,.12), transparent 72%),
   radial-gradient(90% 26% at 50% 104%, rgba(255,79,126,.16), transparent 70%); }
-.ambient[data-route=race] { background:
+.amb-l[data-l=race] { background:
   radial-gradient(70% 32% at 12% 8%, rgba(255,61,127,.26), transparent 70%),
   radial-gradient(60% 40% at 100% 52%, rgba(255,122,98,.14), transparent 72%),
   radial-gradient(90% 26% at 50% 104%, rgba(157,123,255,.16), transparent 70%); }
-.ambient[data-route=showroom] { background:
+.amb-l[data-l=showroom] { background:
   radial-gradient(70% 34% at 85% 6%, rgba(157,123,255,.30), transparent 70%),
   radial-gradient(60% 40% at 0% 58%, rgba(79,224,255,.13), transparent 72%),
   radial-gradient(90% 26% at 50% 104%, rgba(255,61,127,.12), transparent 70%); }
+/* 1.25: each screen's light is its own layer and they crossfade (opacity only, on the compositor) instead of the
+   whole background snapping to the next screen's colours */
+.amb-l { position: absolute; inset: 0; opacity: 0; transition: opacity .42s cubic-bezier(.4, 0, .2, 1); will-change: opacity; }
+.ambient[data-route=garage] > .amb-l[data-l=garage], .ambient[data-route=race] > .amb-l[data-l=race], .ambient[data-route=showroom] > .amb-l[data-l=showroom] { opacity: 1; }
+.reduced .amb-l { transition: none; }
 .amb-p { position: absolute; bottom: -10px; display: block; width: 3px; height: 3px; border-radius: 50%; background: var(--acc2); box-shadow: 0 0 6px 1px var(--acc);
   opacity: 0; animation: ambRise 22s linear infinite; will-change: transform, opacity; }
-.amb-p:nth-child(1) { left: 14%; animation-delay: -4s; }
-.amb-p:nth-child(2) { left: 57%; animation-duration: 28s; animation-delay: -17s; width: 2px; height: 2px; }
-.amb-p:nth-child(3) { left: 86%; animation-duration: 25s; animation-delay: -10s; }
+.amb-p:nth-child(4) { left: 14%; animation-delay: -4s; }
+.amb-p:nth-child(5) { left: 57%; animation-duration: 28s; animation-delay: -17s; width: 2px; height: 2px; }
+.amb-p:nth-child(6) { left: 86%; animation-duration: 25s; animation-delay: -10s; }
 @keyframes ambRise { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 12% { opacity: .6; } 85% { opacity: .35; } 100% { transform: translate3d(14px, -100vh, 0); opacity: 0; } }
 /* during a screen switch (app.ts sets data-sw for ~0.5 s) the decorative loops hold still */
 #app[data-sw] .amb-p, #app[data-sw] .race-fx > .rfx, #app[data-sw] .race-glow { animation-play-state: paused; }
 /* nothing ambient runs under a race, the reveal or the title */
-#app:has(> .racescreen) .ambient, #app:has(> .reveal) .ambient, .intro-pending .ambient { display: none; }
+#app:has(> .racescreen:not(.leaving)) .ambient, #app:has(> .reveal) .ambient, .intro-pending .ambient { display: none; }
 
 /* ---------------------------------------------------------------- top bar: lively chips on a glass strip */
 .topbar { position: relative; z-index: 2; background: linear-gradient(180deg, rgba(8,10,22,.94), rgba(10,13,28,.6)); }

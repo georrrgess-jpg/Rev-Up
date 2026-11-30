@@ -17,6 +17,7 @@ import { h } from './dom';
 import { RaceScreen } from './raceScreen';
 import { runGoalAction } from './goalCard';
 import { openShop } from './shop';
+import { fadeRemove } from './fx'; // 1.25 the race screen fades out over the menu
 
 export interface TestDriveOpts { car?: CarId; family?: Family; partId?: number; tier?: number }
 
@@ -87,7 +88,7 @@ function runLive(app: App, car: CarId, side: TD.BuildSide, c: TD.Candidate, labe
   let result: TD.TestMetrics | null = null;
   const rs: RaceScreen = new RaceScreen(app, setup, -1, () => {
     app.busy = false;
-    rs.el.remove();
+    fadeRemove(rs.el);
     done(result);
   }, { test: { label, probe, onDone: (o: RaceOutcome | null, sim: RaceSim) => { result = o ? probe.result(sim) : null; } } });
   app.root.append(rs.el);

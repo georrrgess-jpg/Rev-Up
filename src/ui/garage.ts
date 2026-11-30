@@ -148,17 +148,18 @@ export class GarageView implements View {
     this.bindPointer();
     this.bindKeys();
     this.bindStrip();
-    window.addEventListener('resize', () => this.visible && this.layout());
-    window.visualViewport?.addEventListener('resize', () => this.visible && this.layout());
+    // 1.25: a size change while the Garage is hidden marks it for one re-fit when it shows again (instead of re-fitting on every show)
+    window.addEventListener('resize', () => (this.visible ? this.layout() : (this.layoutDirty = true)));
+    window.visualViewport?.addEventListener('resize', () => (this.visible ? this.layout() : (this.layoutDirty = true)));
     // the view also changes height without a window resize (the top bar can take a second row)
     let lastH = 0;
-    new ResizeObserver(() => { const hh = this.el.clientHeight; if (this.visible && hh !== lastH) { lastH = hh; this.layout(); } }).observe(this.el);
+    new ResizeObserver(() => { const hh = this.el.clientHeight; if (hh !== lastH) { lastH = hh; if (this.visible) this.layout(); else this.layoutDirty = true; } }).observe(this.el);
     // the bar under the board (hint + Sort) can change height with its text: re-fit the board so nothing hides under it
     let barH = 0;
-    new ResizeObserver(() => { const hh = this.boardBar.offsetHeight; if (this.visible && hh !== barH) { barH = hh; this.layout(); } }).observe(this.boardBar);
+    new ResizeObserver(() => { const hh = this.boardBar.offsetHeight; if (hh !== barH) { barH = hh; if (this.visible) this.layout(); else this.layoutDirty = true; } }).observe(this.boardBar);
     // the board's row is what the other rows leave: re-fit when one of them changes height (a hint line, the goal card)
     // (not mid-drag: the hint line comes and goes under the finger; the board re-fits once the part is let go)
-    const rows = new ResizeObserver(() => { if (!this.visible) return; if (this.drag) this.refitAfterDrag = true; else this.layout(); });
+    const rows = new ResizeObserver(() => { if (!this.visible) { this.layoutDirty = true; return; } if (this.drag) this.refitAfterDrag = true; else this.layout(); });
     for (const k of Array.from(this.el.querySelector('.garage-body')!.children)) if (!k.classList.contains('boardwrap')) rows.observe(k);
   }
 
@@ -167,8 +168,17 @@ export class GarageView implements View {
   show() {
     this.visible = true;
     this.render();
-    requestAnimationFrame(() => this.layout());
+    // 1.25: re-fit only when something changed while hidden (a resize, a row that changed height, a new board size).
+    // Re-fitting on every show forced a full layout of the Garage in the first frame of the slide (~26 ms at 4x CPU).
+    const key = `${innerWidth}x${innerHeight}:${this.s.cols}x${this.s.rows}`;
+    if (this.layoutDirty || key !== this.shownKey) {
+      this.layoutDirty = false;
+      this.shownKey = key;
+      requestAnimationFrame(() => this.visible && this.layout());
+    } else window.setTimeout(() => { if (this.visible) this.coach?.place(); }, 360); // after the slide (it measures)
   }
+  private layoutDirty = true;
+  private shownKey = '';
   private coach!: Coach;
   private selBar!: HTMLElement;
   private actionsEl!: HTMLElement;

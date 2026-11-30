@@ -28,6 +28,7 @@ import { competitionSummary, currentGoal, type GoalAction } from './contracts';
 import { advancesPinned } from '../core/mastery';
 import { runGoalAction } from './goalCard';
 import { weekendCard } from './weekend';
+import { fadeRemove } from './fx'; // 1.25 the race screen fades out over the menu
 import { areasOf, eligibility, eventPay, listEvents, PAY_BASIS, quickPick, raceType, SORTS, sortEvents, stillToWin, type EventPay, type RaceSort } from './raceSort';
 import './css/race-menu.css';
 import { icon } from './icons';
@@ -179,7 +180,10 @@ export class RaceView implements View {
       this.dirty = true;
       setTimeout(() => onIdle(() => { if (this.visible && this.dirty) this.render(); }, { timeout: 400 }), 260);
     } else this.drawHead();
-    this.restoreScroll();
+    // 1.25: a hidden screen keeps its scroll position (content-visibility keeps its rendering state), so a scroll
+    // restore here only forced a full layout of the menu in the first frame of the slide (~60 ms at 4x CPU). It is
+    // needed only when the page changed while hidden (applyPage toggles the panes, which resets their scroll).
+    if (this.page !== this.pageAtHide && (this.page === 'events' ? this.scrollAt.events : this.scrollAt.home)) this.restoreScroll();
     if (this.pitReturn && !this.app.busy) {
       const id = this.pitReturn;
       this.pitReturn = null;
@@ -199,8 +203,10 @@ export class RaceView implements View {
       else if (m.dataset.q === 'note') m.textContent = `Your crew is racing ${eventById(q.eventId).name} · ${left} s left`;
     }
   }
-  hide() { this.keepScroll(); this.visible = false; clearInterval(this.timer); }
-  prerender() { if (!this.visible && this.dirty) this.render(); }
+  hide() { this.keepScroll(); this.pageAtHide = this.page; this.visible = false; clearInterval(this.timer); }
+  /** The page shown when the menu was hidden (null: rebuilt or never shown since, so its scroll must be restored). */
+  private pageAtHide: string | null = null;
+  prerender() { if (!this.visible && (this.dirty || !this.home.childElementCount)) this.render(); }
   onEvents(ev: GameEvent[]) {
     if (this.visible) { if (ev.length) this.render(); return; }
     // (any change counts while hidden, event or not: e.g. a car switch in the Showroom emits none)
@@ -227,6 +233,7 @@ export class RaceView implements View {
   }
 
   render() {
+    if (!this.visible) this.pageAtHide = null; // a rebuild while hidden resets the panes' scroll
     const s = this.app.game.state;
     this.dirty = false;
     this.renderedAt = performance.now();
@@ -544,7 +551,7 @@ export class RaceView implements View {
     this.app.busy = true;
     const rs = new RaceScreen(this.app, setup, this.app.game.pendingRaceId!, () => {
       this.app.busy = false;
-      rs.el.remove();
+      fadeRemove(rs.el);
       this.app.views[this.app.route].show();
       this.app.guide?.update();
     });
@@ -587,7 +594,7 @@ export class RaceView implements View {
     this.app.busy = true;
     const rs = new RaceScreen(this.app, setup, this.app.game.pendingRaceId!, () => {
       this.app.busy = false;
-      rs.el.remove();
+      fadeRemove(rs.el);
       this.app.views[this.app.route].show();
       if (this.app.game.state.pendingReveal) this.app.openReveal(this.app.game.state.pendingReveal);
       else this.app.maybeShowUpdate();

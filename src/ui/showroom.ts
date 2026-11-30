@@ -488,6 +488,7 @@ export class ShowroomView implements View {
   private drawHero() {
     const id = this.heroId;
     if (!id || !this.visible) return;
+    this.heroDrawnId = id;
     const s = this.app.game.state;
     // a still stage is copied from the cache (1.15 smoothness); an animated one draws live below
     // (not cached yet: drawn straight onto the stage as before, and kept as a still in idle time)
@@ -546,12 +547,20 @@ export class ShowroomView implements View {
       this.renderHero();
       this.drainCards();
       setTimeout(() => onIdle(() => { if (this.visible && (this.dirty || performance.now() - this.renderedAt > 30_000)) this.render(); }, { timeout: 400 }), 260);
-    } else { this.drawHero(); this.drainCards(); }
+    } else {
+      // 1.25: the stage canvas still holds this car's last frame while the screen was hidden, so the slide-in shows it
+      // as is and the live stage (a supercar's breathing light, ~30 fps of drawing) starts once the slide has finished
+      if (this.heroDrawnId === this.heroId) { clearTimeout(this.heroDefer); this.heroDefer = window.setTimeout(() => { if (this.visible) this.drawHero(); }, 300); }
+      else this.drawHero();
+      this.drainCards();
+    }
   }
+  private heroDrawnId: CarId | null = null;
+  private heroDefer = 0;
   /** Show a car on the hero stage (e.g. from the Race menu). */
   showCar(id: CarId) { this.heroId = id; if (this.visible) this.renderHero(); }
   hide() { this.visible = false; this.closeDialog?.(); }
-  prerender() { if (!this.visible && this.dirty) this.render(); }
+  prerender() { if (!this.visible && (this.dirty || !this.grid.childElementCount)) this.render(); }
   /** 1.16.2 Any change to the game (a reveal finished, a car bought, a part fitted) marks the collection stale; while
    *  the Showroom is on screen it rebuilds right after (an unlock at once). Before, a change made while it was showing
    *  left a card saying "Ready to reveal" after the reveal had played, and tapping it did nothing. */

@@ -6,6 +6,12 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Barlow, three weights, ~68 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.25 · Seamless menus
+
+- **Tab switches:** a shared-axis move with the fade and the slide on separate clocks (`App.swap`): the old screen fades out in about 110 ms while it drifts away, and the new one fades in just behind it and glides in from a little further, with a hint of depth, on a long ease-out. Every frame shows one screen, never a double image. Each screen's background light is its own layer and they crossfade instead of the colours snapping. The Garage's tips hide the moment you switch and come back once the slide has settled.
+- **No work in the slide's first frame:** screens are built and laid out once in idle time after start (so a first visit no longer stalls 150–200 ms at 4x CPU); the Garage re-fits its board only when something changed while it was hidden; the Race menu restores its scroll only when its page changed; the Showroom keeps the car already on its stage and starts the live stage after the slide; the coach measures its targets after the slide.
+- **Into and out of races:** the race screen rises out of the menu under its opening curtain instead of cutting to black, and on the way out it fades and settles back over the menu (shown underneath) instead of vanishing.
+
 ## Update 1.24 · Liquid glass tab bar
 
 - **Hold or drag along the bottom bar** and the tab highlight lifts into a clear glass lens (`src/ui/navLens.ts`): it follows your finger, stretches with its speed and rubber-bands at the ends, magnifies and lights the tab beneath it in that tab's colour, ticks as it crosses a tab, and springs onto the nearest tab when you let go. A plain tap still switches tabs straight away. Transform-only motion; reduced motion keeps the lens but drops the stretch and wobble.
