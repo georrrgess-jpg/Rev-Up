@@ -41,6 +41,7 @@ const atRank = (s: GameState, car: CarId, t: Tier) => {
 function openedGame(): GameState {
   const s = newGame(0);
   s.owned = ENABLED_CARS.map((c) => c.id); s.rep = 1e7; s.bosses = ['ray'];
+  s.uprate = { vortex: 5 }; // 1.29: the Apex events need a car Uprated to T12–T15 (requires.cap)
   for (const e of EVENTS) { s.events[e.id] = { wins: 1, starts: 1, bestPlace: 1, bestTime: null }; if (e.goals) s.stars[e.id] = 7; }
   return s;
 }

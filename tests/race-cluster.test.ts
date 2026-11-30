@@ -86,7 +86,7 @@ describe('race cluster', () => {
       const full = gaugeRange(c.id, build(c.id));
       expect(full).toBeGreaterThanOrEqual(stock);
       expect(full % 20).toBe(0);
-      expect(full).toBeLessThanOrEqual(400);
+      expect(full).toBeLessThanOrEqual(c.id === 'zenith' ? 420 : 400); // 1.29: the Zenith streamliner's dial reads to 420
     }
     // the busiest highway runs with Perfect boosts never pass the dial
     for (const [ev, car] of [['causeway-run', 'meridian'], ['bridge-trap', 'super'], ['grand-riviera', 'sovereign'], ['coast-crown', 'tourer'], ['maple-mile', 'beater'], ['launch-final', 'tempest']] as [string, CarId][]) {

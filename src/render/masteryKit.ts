@@ -90,8 +90,8 @@ export const SIG_ART: Record<string, SigArt> = {
   vortex: A('turbine', '#2a2d33', '#ff6a12', 'apex', ['#ff6a12', '#16171b'], 'lance', ['#ffffff', '#ffb05a', '#ff4a12'], '#ffa040'),
   // 1.29 Apex
   zenith: A('aeroblade', '#dfe3e7', '#2349ff', 'horizon', ['#2349ff', '#f4f6f8'], 'lance', ['#ffffff', '#8ab0ff', '#2349ff'], '#8ab0ff'),
-  obsidian: A('splitY', '#17181c', '#ff4d2e', 'shards', ['#5b6068', '#ff4d2e'], 'plasma', ['#fff2e0', '#ff6a3a', '#9a3aff'], '#9a3aff'),
-  aurora: A('ribbon', '#eef0ec', '#3fe0b0', 'aurora', ['#3fe0b0', '#a070ff'], 'ribbon', ['#ffffff', '#7affd8', '#a070ff'], '#a070ff'),
+  obsidian: A('splitY', '#17181c', '#ff4d2e', 'slash', ['#5b6068', '#ff4d2e'], 'plasma', ['#fff2e0', '#ff6a3a', '#9a3aff'], '#9a3aff'),
+  aurora: A('ribbon', '#eef0ec', '#3fe0b0', 'feather', ['#3fe0b0', '#a070ff'], 'ribbon', ['#ffffff', '#7affd8', '#a070ff'], '#a070ff'),
   tachyon: A('hexmesh', '#202226', '#ffd21a', 'circuit', ['#ffd21a', '#16171a'], 'fork', ['#fffbe0', '#ffd21a', '#4a8bff'], '#4a8bff'),
   helion: A('starburst', '#d9dee3', '#e9e4d6', 'pinline', ['#e9e4d6', '#24385a'], 'twin', ['#fff6e0', '#ffc878', '#e05a2a'], '#ffc878'),
 };

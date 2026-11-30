@@ -140,11 +140,11 @@ export const DRIVETRAINS: Record<CarId, Drivetrain> = {
   // gears, a high, narrow band and a long, slow-fading pull (the flaps lie flat on the straights). Helion Sixteen: a
   // naturally aspirated V16 on five long gears: a low redline, a wide low band and pull everywhere (lowPull 0.98), the
   // biggest accelScale of the late cars (the roll-on), fading early at the top (pullExp 2.2).
-  zenith: { gears: [0.3, 0.42, 0.53, 0.64, 0.75, 0.88, 1.36], idle: 900, redline: 8200, band: [0.8, 0.96], windowS: 0.5, shiftS: 0.018, lowPull: 0.8, gaugeMph: 360, topScale: 1.3, accelScale: 0.85, pullExp: 6 },
-  obsidian: { poorShift: 1.3, gears: [0.29, 0.44, 0.59, 0.73, 0.87, 1.3], idle: 1000, redline: 9000, band: [0.82, 0.97], windowS: 0.46, shiftS: 0.014, lowPull: 0.6, gaugeMph: 320, topScale: 1.28, accelScale: 0.92, pullExp: 3 },
+  zenith: { gears: [0.26, 0.36, 0.46, 0.56, 0.66, 0.8, 1.36], idle: 900, redline: 8200, band: [0.8, 0.96], windowS: 0.5, shiftS: 0.018, lowPull: 0.8, gaugeMph: 360, topScale: 1.3, accelScale: 0.88, pullExp: 6.2 },
+  obsidian: { poorShift: 1.3, gears: [0.29, 0.44, 0.59, 0.73, 0.87, 1.3], idle: 1000, redline: 9000, band: [0.82, 0.97], windowS: 0.46, shiftS: 0.014, lowPull: 0.64, gaugeMph: 320, topScale: 1.28, accelScale: 0.89, pullExp: 2.8 },
   aurora: { poorShift: 0.8, gears: [0.4, 0.62, 0.86, 1.32], idle: 500, redline: 16000, band: [0.7, 0.97], windowS: 0.6, shiftS: 0.01, lowPull: 1, gaugeMph: 310, topScale: 1.25, accelScale: 0.92, pullExp: 2.6 },
-  tachyon: { poorShift: 1.2, gears: [0.27, 0.38, 0.49, 0.6, 0.72, 0.86, 1.3], idle: 1100, redline: 10000, band: [0.84, 0.975], windowS: 0.44, shiftS: 0.012, autoS: 0.3, lowPull: 0.8, gaugeMph: 320, topScale: 1.25, accelScale: 0.95, pullExp: 3.2 },
-  helion: { poorShift: 1.3, gears: [0.36, 0.56, 0.76, 0.98, 1.34], idle: 700, redline: 7000, band: [0.66, 0.95], windowS: 0.52, shiftS: 0.022, lowPull: 0.98, gaugeMph: 330, topScale: 1.27, accelScale: 1.2, pullExp: 2.2 },
+  tachyon: { poorShift: 1.2, gears: [0.27, 0.38, 0.49, 0.6, 0.72, 0.86, 1.3], idle: 1100, redline: 10000, band: [0.84, 0.975], windowS: 0.44, shiftS: 0.012, autoS: 0.3, lowPull: 0.6, gaugeMph: 320, topScale: 1.23, accelScale: 0.87, pullExp: 3.2 },
+  helion: { poorShift: 1.3, gears: [0.36, 0.56, 0.76, 0.98, 1.34], idle: 700, redline: 7000, band: [0.7, 0.95], windowS: 0.52, shiftS: 0.022, lowPull: 0.78, gaugeMph: 330, topScale: 1.35, accelScale: 1.05, pullExp: 2.2 },
   // ---- 1.16 Night Shift (content): the Wisp S, a featherweight with a screaming little four: six short, close gears,
   // a 9,800 rpm redline and a high, narrow band; light enough that grip, not power, decides its corners (~130 mph flat
   // out). The Monsoon GT-T, a wide turbo six: a low redline, the widest band of its tier and strong pull below it
