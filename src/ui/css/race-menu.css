@@ -200,3 +200,9 @@
   .race-view .rm-evtitle .race-filter .chip { padding-inline: 7px; }
   .race-view .rm-sort .chip { min-height: 36px; }
 }
+/* 1.23 the Events list's area filter (one district at a time), beside the payout basis */
+.race-view .rm-basis-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.race-view .rm-basis-row .rm-basis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-view .rm-area { flex: 0 1 auto; min-width: 0; max-width: 60%; }
+.race-view .rm-area select { width: 100%; min-height: 36px; padding: 4px 26px 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: #1a212b; color: var(--text, #e8ecf2); font: inherit; font-size: var(--fs-xs); font-weight: var(--w-heavy); text-overflow: ellipsis; }
+.race-view .rm-area select:focus-visible { outline: 2px solid var(--amber2); outline-offset: 2px; }

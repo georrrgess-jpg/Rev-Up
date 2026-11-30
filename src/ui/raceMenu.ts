@@ -28,7 +28,7 @@ import { competitionSummary, currentGoal, type GoalAction } from './contracts';
 import { advancesPinned } from '../core/mastery';
 import { runGoalAction } from './goalCard';
 import { weekendCard } from './weekend';
-import { eligibility, eventPay, listEvents, PAY_BASIS, quickPick, raceType, SORTS, sortEvents, stillToWin, type EventPay, type RaceSort } from './raceSort';
+import { areasOf, eligibility, eventPay, listEvents, PAY_BASIS, quickPick, raceType, SORTS, sortEvents, stillToWin, type EventPay, type RaceSort } from './raceSort';
 import './css/race-menu.css';
 import { icon } from './icons';
 import { onIdle, quietly, sizeCanvas, watchBox } from './artCache';
@@ -380,15 +380,26 @@ export class RaceView implements View {
         onclick: () => { writeHideDone(v); this.list.classList.toggle('hide-done', v); for (const b of filter.querySelectorAll('button')) { const on = b.textContent === label; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } },
       }, label)));
     this.list.classList.toggle('hide-done', hideDone);
+    // 1.23 the area filter: with the longer list (data/moreRaces.ts), races in one district at a time
+    const areas = areasOf([...available, ...locked].map((x) => x.e));
+    const area = areas.includes(readArea() as RaceEvent['district']) ? readArea() : '';
+    const inArea = (x: EventPay) => !area || x.e.district === area;
+    const shown = available.filter(inArea), shownLocked = locked.filter(inArea);
+    const areaPick = areas.length > 2 ? h('label', { class: 'rm-area' },
+      h('select', { 'aria-label': 'Show races in one area', 'data-area': area || 'all',
+        onchange: (ev: Event) => { writeArea((ev.target as HTMLSelectElement).value); this.scrollAt.events = 0; this.render(); this.list.scrollTop = 0; } },
+      h('option', { value: '', ...(area ? {} : { selected: '' }) }, `All areas · ${available.length + locked.length}`),
+      ...areas.map((d) => h('option', { value: d, ...(area === d ? { selected: '' } : {}) }, `${DISTRICTS[d]?.name ?? d} · ${[...available, ...locked].filter((x) => x.e.district === d).length}`)))) : null;
     this.evHead.replaceChildren(
       h('div', { class: 'rm-evtitle' },
         h('button', { class: 'btn sm secondary rm-back', 'aria-label': 'Back to Quick Race', onclick: () => this.setPage('home') }, h('span', { class: 'rm-backchev', 'aria-hidden': 'true' }), 'Race'),
         h('h2', {}, 'Events'), filter),
       sortBar,
-      h('small', { class: 'rm-basis' }, `Rewards shown: ${PAY_BASIS}`));
+      h('div', { class: 'rm-basis-row' }, h('small', { class: 'rm-basis' }, `Rewards shown: ${PAY_BASIS}`), areaPick));
     const evOut: HTMLElement[] = [];
-    evOut.push(h('div', { class: 'rm-rows' }, ...available.map(rowFor), h('p', { class: 'all-won' }, '✓ Every open race is complete')));
-    if (locked.length) {
+    evOut.push(h('div', { class: 'rm-rows' }, ...shown.map(rowFor), h('p', { class: 'all-won' }, area ? '✓ Every open race here is complete' : '✓ Every open race is complete')));
+    if (shownLocked.length) {
+      const locked = shownLocked;
       evOut.push(h('details', { class: 'rm-locked', ...(lockedOpen ? { open: '' } : {}) },
         h('summary', {}, icon('lock'), `Locked · ${locked.length} race${locked.length > 1 ? 's' : ''}`, h('small', {}, 'what opens each one')),
         ...locked.map((x) => h('div', { class: 'evt-row rm-row locked st-locked', 'data-event': x.e.id },
@@ -622,6 +633,9 @@ function readHideDone(): boolean { try { return localStorage.getItem(HIDE_DONE_K
 function writeHideDone(v: boolean) { try { localStorage.setItem(HIDE_DONE_KEY, v ? 'todo' : 'all'); } catch { /* private mode: filter just isn't remembered */ } }
 
 /** The chosen sort, remembered per device like the filter. */
+const AREA_KEY = 'revup:raceArea';
+function readArea(): string { try { return localStorage.getItem(AREA_KEY) ?? ''; } catch { return ''; } }
+function writeArea(v: string) { try { if (v) localStorage.setItem(AREA_KEY, v); else localStorage.removeItem(AREA_KEY); } catch { /* private mode: the area just isn't remembered */ } }
 const SORT_KEY = 'revup:raceSort';
 function readSort(): RaceSort { try { const v = localStorage.getItem(SORT_KEY); return v === 'cash' || v === 'rep' ? v : 'rec'; } catch { return 'rec'; } }
 function writeSort(v: RaceSort) { try { localStorage.setItem(SORT_KEY, v); } catch { /* private mode: the sort just isn't remembered */ } }

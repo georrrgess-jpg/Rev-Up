@@ -460,3 +460,93 @@ describe('beyond-ten part art', () => {
     expect(h.toString(16)).toBe('69b85f57');
   });
 });
+
+// ---------------------------------------------------------------- 1.23 Supercar Six
+import { SIX_ART, SIX_RIMS, SIX_RACE_RIMS } from '../src/render/supercarSix';
+import { SIG_ART } from '../src/render/masteryKit';
+import { SUPER_LOOK_CARS, kitFitBlock, kitItem } from '../src/data/kit';
+import { drawRevealSignature } from '../src/render/revealFx';
+
+describe('Supercar Six art', () => {
+  // the cached race path builds its sprites on offscreen canvases
+  (globalThis as unknown as { document: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => fakeCtx().ctx }) };
+  const SIX = ['spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'];
+  const wb = (id: string) => { const a = carAnchors(id, 0, 0, carLengthM(id)); return a.front.x - a.rear.x; };
+  /** Bonnet length: from the base of the windscreen to the nose. */
+  const bonnet = (id: string) => { const g = _geometryForTest(id); const i = g.tags.lastIndexOf('g'); return carLengthM(id) - g.out[(i + 1) % g.out.length].x; };
+
+  it('gives all six their own body on the showroom platform, with the supercar look and a reveal moment', () => {
+    for (const id of SIX) {
+      expect(ART_CARS as readonly string[], id).toContain(id);
+      expect(PLATFORM_CARS, id).toContain(id);
+      expect(SUPER_LOOK_CARS as readonly string[], id).toContain(id);
+      expect(REVEAL_SIGNATURE_CARS, id).toContain(id);
+      expect(FACTORY_LOOKS[id], id).toEqual(SIX_ART[id].look);
+    }
+    // mid-engined wedges and track cars open the rear cover; the Raijin and the Nocturne lift a front bonnet
+    for (const id of ['spectre', 'corsair', 'zephyr', 'vortex']) expect(MID_ENGINE_CARS).toContain(id);
+    for (const id of ['raijin', 'nocturne']) expect(MID_ENGINE_CARS).not.toContain(id);
+  });
+
+  it('reads as itself: a distinct length and wheelbase from every car and rival, the Nocturne with the longest bonnet', () => {
+    const sig = (id: string) => `${carLengthM(id)}|${wb(id).toFixed(2)}`;
+    const others = [...ART_CARS.filter((id) => !SIX.includes(id)), ...RIVAL_ART_IDS].map(sig);
+    for (const id of SIX) expect(others, id).not.toContain(sig(id));
+    expect(new Set(SIX.map(sig)).size).toBe(6);
+    for (const id of ART_CARS) if (id !== 'nocturne') expect(bonnet('nocturne'), id).toBeGreaterThan(bonnet(id));
+    // the wedges carry their nose low: the Spectre's and the Corsair's fascia tops out under the Raijin's
+    const faceTop = (id: string) => Math.max(..._geometryForTest(id).front.map((p) => p.y));
+    expect(faceTop('corsair')).toBeLessThan(faceTop('raijin'));
+    expect(faceTop('spectre')).toBeLessThan(faceTop('raijin'));
+  });
+
+  it('draws each one close up, lit, open in the bay, at race size, as a silhouette and under its cover', () => {
+    for (const id of SIX) {
+      const lk = SIX_ART[id].look;
+      for (const o of [{ detail: true, headlights: 1, light: 0.7 }, { detail: true, hood: 1, focus: 'engine' as const }, { detail: false, nitro: 1.2, brake: true, blur: 0.8 }, { silhouette: true }, { cover: 1 }]) {
+        const f = fakeCtx();
+        drawCar(f.ctx, id, 0, 300, 400, { paint: lk.paint, trim: lk.trim, ...o });
+        expect(f.fills(), `${id} ${JSON.stringify(o)}`).toBeGreaterThan(10);
+      }
+      const a = carAnchors(id, 0, 100, 400);
+      expect(a.nose.x).toBeGreaterThan(a.front.x);
+      expect(a.roofY).toBeLessThan(a.sillY);
+    }
+  });
+
+  it('has six new rim designs, each readable blurred at race speed', () => {
+    const kinds = SIX.map((id) => SIX_ART[id].def.wheel.kind);
+    expect(new Set(kinds).size).toBe(6);
+    for (const k of kinds) { expect(SIX_RIMS[k as keyof typeof SIX_RIMS], k).toBeTruthy(); expect(SIX_RACE_RIMS[k as keyof typeof SIX_RACE_RIMS].n, k).toBeGreaterThan(0); }
+  });
+
+  it('takes every customization: wheel sets, finishes, kits (no exhaust on the electric Zephyr), liveries and the mastery rewards', () => {
+    const builds = [
+      { wheel: 'forged' as const, livery: 'flames', material: 'chrome' as const, kit: { rimfin: 'gold', spoiler: 'swan', front: 'splitter', arches: 'widebody', hood: 'carbon', exhaust: 'quad', tint: 'dark', decal: 'number', underglow: 'violet', caliper: 'red', leds: 'gold' } },
+      { wheel: 'disc' as const, livery: 'twotone', material: 'pearl' as const, kit: { spoiler: 'active', skirts: 'lit', decal: 'bolt' } },
+    ];
+    for (const id of SIX) {
+      const v = `m-${id}`;
+      const legend = { kit: { badge: v, underglow: v, caliper: v, rimfin: v, decal: v, flame: v, leds: v }, tier: 'legend' as const, material: 'legend' as const };
+      for (const style of [...builds, legend]) for (const cache of [false, true]) {
+        const f = fakeCtx();
+        expect(() => drawCar(f.ctx, id, 0, 300, cache ? 120 : 400, { paint: SIX_ART[id].look.paint, trim: SIX_ART[id].look.trim, style, cache, nitro: 1, wheelAngle: 1, blur: cache ? 0.8 : 0 }), `${id}`).not.toThrow();
+      }
+      const art = SIG_ART[id];
+      expect(art, id).toBeTruthy();
+    }
+    // the six signature liveries are new designs, not shared with any other car
+    const mine = new Set(SIX.map((id) => SIG_ART[id].livery));
+    expect(mine.size).toBe(6);
+    for (const [car, a] of Object.entries(SIG_ART)) if (!SIX.includes(car)) expect(mine.has(a.livery), car).toBe(false);
+    const ex = kitItem('kit:exhaust:quad');
+    if (ex) { expect(kitFitBlock(ex, 'zephyr')).toBeTruthy(); expect(kitFitBlock(ex, 'nocturne')).toBeNull(); }
+  });
+
+  it('plays each reveal moment (and a still one with reduced motion)', () => {
+    for (const id of SIX) for (const reduced of [false, true]) for (const [ph, t] of [['lights', 0.3], ['turn', 0.4], ['done', 0]] as const) {
+      const f = fakeCtx();
+      expect(() => drawRevealSignature(f.ctx, id, 0, 300, 400, ph, t, reduced), `${id} ${ph}`).not.toThrow();
+    }
+  });
+});

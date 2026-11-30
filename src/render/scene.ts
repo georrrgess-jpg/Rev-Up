@@ -415,6 +415,8 @@ const SIDE: Record<string, { pole: PoleKind; every: number; post: string; lit?: 
   grand: { pole: 'lantern', every: 14, post: '#efe6d2', lit: '#ffd59a' },
   esplanade: { pole: 'lantern', every: 16, post: '#efe6d2' },
   causeway: { pole: 'lantern', every: 18, post: '#efe6d2', lit: '#ffcfa8' },
+  overpass: { pole: 'neon', every: 18, post: '#ff2fb4', lit: '#ff5fd0' }, // 1.23 Neon Skyline
+  docklands: { pole: 'flood', every: 20, post: 'hazard', lit: '#7ff0ff' },
 };
 const SIDE_LOOK: Record<string, string> = { scrap: 'scrapyard', suburb: 'maple', foundry: 'foundry', coast: 'coast', night: 'downtown', desert: 'canyon', summit: 'summit', riviera: 'corniche', neon: 'skyline' };
 export const sideOf = (trackId: string, look: string) => SIDE[trackId] ?? SIDE[SIDE_LOOK[look] ?? 'maple'] ?? SIDE.maple;

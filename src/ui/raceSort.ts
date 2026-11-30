@@ -6,6 +6,7 @@ import { uprateOpen } from '../core/uprate'; // 1.22 Beyond Ten
 import * as P from '../core/progression';
 import type { GameState } from '../core/state';
 import { carById, EVENTS, TRACKS, type CarId, type RaceEvent } from '../data/tables';
+import { MORE_AFTER } from '../data/moreRaces'; // 1.23 more races: where each side race sits in the campaign
 
 export type RaceSort = 'rec' | 'cash' | 'rep';
 export const SORTS: { id: RaceSort; label: string }[] = [
@@ -55,6 +56,28 @@ export function eventPay(s: GameState, e: RaceEvent): EventPay {
 /** Events a player can pick in the list (knockout heats are raced inside their event). */
 export const listEvents = (): RaceEvent[] => EVENTS.filter((e) => !e.heatOf);
 
+/** 1.23 Campaign order of a list: the main route as it stands, each side race (data/moreRaces.ts MORE_AFTER) right
+ *  after the main event of its stage, so a longer list still reads from the Scrapyard to the Neon Skyline. */
+export function campaignOrder(events: RaceEvent[]): Map<string, number> {
+  const main = new Map<string, number>();
+  events.forEach((e, i) => { if (!MORE_AFTER[e.id]) main.set(e.id, i); });
+  const all = new Map<string, number>();
+  events.forEach((e, i) => {
+    const at = MORE_AFTER[e.id];
+    const anchor = at === undefined ? undefined : main.get(at) ?? EVENTS.findIndex((x) => x.id === at);
+    all.set(e.id, at === undefined ? i : (anchor ?? i) + 0.5 + i / 10000);
+  });
+  return all;
+}
+
+/** 1.23 The areas (districts) in a list, in campaign order: the Events list's area filter. */
+export function areasOf(events: RaceEvent[]): RaceEvent['district'][] {
+  const idx = campaignOrder(events);
+  const out: RaceEvent['district'][] = [];
+  for (const e of [...events].sort((a, b) => idx.get(a.id)! - idx.get(b.id)!)) if (!out.includes(e.district)) out.push(e.district);
+  return out;
+}
+
 /** Not yet completed: unwon, a medal short of gold, or an unbeaten rival. */
 export function stillToWin(s: GameState, e: RaceEvent): boolean {
   if (e.timeAttack || e.speedTrap) return (s.medals?.[e.id] ?? 0) < 3;
@@ -70,7 +93,7 @@ export function stillToWin(s: GameState, e: RaceEvent): boolean {
 export function sortEvents(s: GameState, sort: RaceSort, events: RaceEvent[] = listEvents(), recId?: string): { available: EventPay[]; locked: EventPay[] } {
   // 1.22 Beyond Ten: the Beyond events stay out of the list until Uprates open (you own the Sovereign)
   const all = events.filter((e) => !e.requires.cap || uprateOpen(s)).map((e) => eventPay(s, e));
-  const idx = new Map(events.map((e, i) => [e.id, i]));
+  const idx = campaignOrder(events);
   const campaign = (a: EventPay, b: EventPay) => idx.get(a.e.id)! - idx.get(b.e.id)!;
   const available = all.filter((x) => x.available);
   const locked = all.filter((x) => !x.available).sort(campaign);

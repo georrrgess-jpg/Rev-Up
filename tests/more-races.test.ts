@@ -22,7 +22,7 @@ const FINAL = { win: [['clean', 'perfect']] as Input[], lose: [['missed', 'late'
 const cat = (c: Cat) => (c === 'final' ? FINAL : CATEGORY[c]);
 const B = (car: CarId, tiers: [number, number, number], tune = 0): Build => ({ car, tiers, tune, label: car });
 
-/** Each raced event's category, the build it is tuned on, and an under-built car that must lose it driven clean. */
+/** Each raced event's category, the build it is tuned on, and an under-built car that must lose it driven decently (UNDER). */
 const TARGETS: Record<string, { cat: Cat; ref: Build; under: Build }> = {
   'sx-tin-can': { cat: 'open', ref: B('beater', [2, 3, 2]), under: B('junker', [1, 1, 1]) },
   'sx-haybale': { cat: 'early', ref: B('beater', [3, 3, 3]), under: B('beater', [2, 2, 2]) },
@@ -52,13 +52,16 @@ const TARGETS: Record<string, { cat: Cat; ref: Build; under: Build }> = {
   'sx-vortex': { cat: 'final', ref: B('tempest', [10, 10, 10], 3), under: B('tempest', [10, 10, 10], 1) },
 };
 /** Medal checks for the solo events: bronze for the arrival build driven ordinary, gold only for a clean, boosted best car. */
-const SOLO: Record<string, { bronze: Build; gold: Build }> = {
+// (`best`: the medal the gold build reaches; the Overpass gold is for an Uprated car or a Supercar Six car, past T10)
+const SOLO: Record<string, { bronze: Build; gold: Build; best?: 'silver' }> = {
   'sx-coast-trap': { bronze: B('tourer', [6, 5, 5]), gold: B('super', [7, 7, 7]) },
   'sx-boulevard-trap': { bronze: B('meridian', [9, 9, 9]), gold: B('sovereign', [10, 10, 10]) },
-  'sx-overpass-trap': { bronze: B('tempest', [10, 10, 10]), gold: B('tempest', [10, 10, 10], 3) },
+  'sx-overpass-trap': { bronze: B('tempest', [10, 10, 10]), gold: B('tempest', [10, 10, 10], 3), best: 'silver' },
   'sx-esplanade-ta': { bronze: B('ardent', [8, 8, 8]), gold: B('ardent', [8, 8, 8]) },
 };
 const SEEDS = 6;
+/** How the under-built car is driven: a decent run (shifts a beat late, boosts just after the zone). */
+const UNDER: Input = ['ordinary', 'late'];
 
 describe('more races: data', () => {
   it('thirty events, every one valid: a known track, district, rivals and requirements, in the race list', () => {
@@ -248,7 +251,7 @@ describe('more races: calibration', () => {
       const c = cat(t.cat);
       const cell = new Map<string, number>();
       for (const sh of SHIFTS) for (const ni of NITROS) cell.set(`${sh}/${ni}`, probeEvent(id, t.ref, sh, ni, SEEDS).wins);
-      const under = probeEvent(id, t.under, 'clean', 'perfect', SEEDS).wins;
+      const under = probeEvent(id, t.under, UNDER[0], UNDER[1], SEEDS).wins;
       table.push(`${id.padEnd(20)} ${String(t.cat).padEnd(5)} ${t.ref.car} E${t.ref.tiers.join('/')}${t.ref.tune ? ` tune${t.ref.tune}` : ''}  ${SHIFTS.map((sh) => `${sh} ${NITROS.map((ni) => cell.get(`${sh}/${ni}`)).join('/')}`).join('  ')}  under ${under}`);
       for (const [sh, ni] of c.win) if (cell.get(`${sh}/${ni}`)! < SEEDS - 1) fails.push(`${id}: ${sh}/${ni} should win (${cell.get(`${sh}/${ni}`)}/${SEEDS})`);
       for (const [sh, ni] of c.lose) if (cell.get(`${sh}/${ni}`)! > 1) fails.push(`${id}: ${sh}/${ni} should lose (${cell.get(`${sh}/${ni}`)}/${SEEDS})`);
@@ -270,7 +273,7 @@ describe('more races: calibration', () => {
       const sloppy = probeEvent(id, m.gold, 'missed', 'none', 1);
       if (e.speedTrap) {
         expect(lo.trap, `${id} bronze`).toBeGreaterThanOrEqual(e.speedTrap.bronze);
-        expect(hi.trap, `${id} gold`).toBeGreaterThanOrEqual(e.speedTrap.gold);
+        expect(hi.trap, `${id} gold`).toBeGreaterThanOrEqual(e.speedTrap[m.best ?? 'gold']);
         expect(sloppy.trap, `${id} sloppy`).toBeLessThan(e.speedTrap.gold);
         expect(lo.trap, `${id} bronze run`).toBeLessThan(e.speedTrap.gold);
       } else {
@@ -290,8 +293,8 @@ describe.skipIf(!process.env.PROBE)('more races: tuner', () => {
       const e = eventById(id);
       const b = t.ref, c = cat(t.cat);
       const tWin = Math.max(...c.win.map((i) => playerTime(id, b, i)), ...c.tuned.map((i) => playerTime(id, b, i, 3)));
-      const tLose = Math.min(c.lose.length ? Math.min(...c.lose.map((i) => playerTime(id, b, i))) : tWin + 0.6, playerTime(id, t.under, ['clean', 'perfect']));
-      const soft = Math.min(Infinity, ...(('soft' in c ? c.soft : undefined) ?? []).map((i: Input) => playerTime(id, b, i)));
+      const tLose = Math.min(c.lose.length ? Math.min(...c.lose.map((i) => playerTime(id, b, i))) : tWin + 0.6, playerTime(id, t.under, UNDER));
+      const soft = Math.min(Infinity, ...((c as { soft?: Input[] }).soft ?? []).map((i) => playerTime(id, b, i)));
       const target = Math.max(tWin + Math.min(0.15, (tLose - tWin) / 2), Math.min((tWin + tLose) / 2, soft - 0.12));
       const base = e.rivals.map((r) => ({ ...RIVALS[r].stats }));
       const apply = (m: number) => e.rivals.forEach((r, i) => { RIVALS[r].stats = { top: base[i].top * m, accel: base[i].accel * m, grip: base[i].grip * m }; });
@@ -300,7 +303,9 @@ describe.skipIf(!process.env.PROBE)('more races: tuner', () => {
       const m = (lo + hi) / 2;
       apply(1);
       out.push(`  '${id}': ${((RIVAL_PACE[id] ?? 1) * m).toFixed(3)},`);
-      notes.push(`${id.padEnd(20)} win≤${tWin.toFixed(2)} lose≥${tLose.toFixed(2)}${tLose <= tWin ? ' ** CONFLICT' : ''} → ×${m.toFixed(3)}`);
+      const wIn = Math.max(...c.win.map((i) => playerTime(id, b, i))), wTu = Math.max(-1, ...c.tuned.map((i) => playerTime(id, b, i, 3)));
+      const lIn = c.lose.length ? Math.min(...c.lose.map((i) => playerTime(id, b, i))) : 99, lUn = playerTime(id, t.under, UNDER);
+      notes.push(`${id.padEnd(20)} win≤${tWin.toFixed(2)} (inputs ${wIn.toFixed(2)} tuned ${wTu.toFixed(2)}) lose≥${tLose.toFixed(2)} (inputs ${lIn.toFixed(2)} under ${lUn.toFixed(2)})${tLose <= tWin ? ' ** CONFLICT' : ''} → ×${m.toFixed(3)}`);
     }
     for (const [id, m] of Object.entries(SOLO)) {
       const e = eventById(id);

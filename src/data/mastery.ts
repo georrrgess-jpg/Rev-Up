@@ -506,6 +506,103 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
       }),
     ],
   },
+  // ---- 1.23 Supercar Six: each path's home is the car's own unlock race (data/moreRaces.ts), raced again in the car
+  spectre: {
+    lesson: 'Twin turbos with real lag: keep it in the boost. Shift on the green and it surges; shift short and it falls flat.',
+    sig: { name: 'Miami Nights', paint: '#ff3d7a', glow: '#35e0ff', caliper: '#f4f4f6', leds: '#ff6aa0', rim: '#e8e8ec' },
+    home: HOME('sx-spectre', 'Wedge Night'),
+    steps: [
+      cs('bronze', 'spool', 'Spool Up', 12, 'Spectre'),
+      S('bronze', 'full-boost', 'Full Boost', 'Reach 190 mph in one race', { k: 'topSpeed', mph: 190 }, 190, { course: 'fast' }),
+      S('silver', 'wedge-life', 'Wedge Life', 'Win with every shift clean', { k: 'allClean', win: true }, 1),
+      perfs('silver', 'surge', 'Surge', 20),
+      ...upper('spectre', {
+        short: 'Spectre', home: HOME('sx-spectre', 'Wedge Night'),
+        gold: pod('gold', 'poster-car', 'Poster Car', 32, 'fast', VARIED),
+        t: ['Clean Boost', 'Wedge Night King', 'Bedroom Wall', 'Wedge Launch', 'Spectre Flawless', 'Turbo Era', 'Perfect 88'],
+      }),
+    ],
+  },
+  raijin: {
+    lesson: 'All-wheel drive and a hybrid kick: nail the launch, then let the motors pull you out of every slow corner.',
+    sig: { name: 'Thunder God', paint: '#1b1d24', glow: '#ff2a3a', caliper: '#ff2a3a', leds: '#ffd23f', rim: '#d8dde4' },
+    home: HOME('sx-raijin', 'Lightning Run'),
+    steps: [
+      launches('bronze', 'strike', 'Strike', 2),
+      S('bronze', 'bolt', 'Bolt from the Blue', 'A perfect launch, then the win', { k: 'launchWin' }, 1),
+      S('silver', 'raiden', 'Raiden', 'Win by 0.5 s on a long-launch course', { k: 'winBy', s: 0.5 }, 1, { course: 'launch' }),
+      launches('silver', 'storm-cell', 'Storm Cell', 8),
+      ...upper('raijin', {
+        short: 'Raijin', home: HOME('sx-raijin', 'Lightning Run'),
+        gold: pod('gold', 'four-wheels', 'Four Wheels', 32, 'launch', VARIED),
+        t: ['Clean Strike', 'Lightning King', 'Storm Front', 'Lightning Launch', 'Raijin Flawless', 'God of Thunder', 'Perfect Raijin'],
+      }),
+    ],
+  },
+  corsair: {
+    lesson: 'A screaming V12 that lives at the limiter: hold every gear to the green and never short-shift it.',
+    sig: { name: 'Verde Furioso', paint: '#c8ff1a', glow: '#9dff3a', caliper: '#111214', leds: '#d8ff6a', rim: '#111214' },
+    home: HOME('sx-corsair', 'Scissor Doors'),
+    steps: [
+      cs('bronze', 'shriek', 'Shriek', 14, 'Corsair'),
+      S('bronze', 'seven-up', 'Seven Up', '6 clean shifts in one race', { k: 'cleanInRace' }, 6),
+      S('silver', 'scissor', 'Scissor Doors', '2 clean shifts into 5th and 6th above 160 mph in one race', { k: 'highShifts', gear: 5, mph: 160 }, 2, { course: 'fast' }),
+      cs('silver', 'twelve', 'Twelve Cylinders', 60, 'Corsair'),
+      ...upper('corsair', {
+        short: 'Corsair', home: HOME('sx-corsair', 'Scissor Doors'),
+        gold: pod('gold', 'sweepers', 'Sweepers', 32, 'fast', VARIED),
+        t: ['Clean Shriek', 'Scissor King', 'Drama Queen', 'Scissor Launch', 'Corsair Flawless', 'Full Opera', 'Perfect SV12'],
+      }),
+    ],
+  },
+  zephyr: {
+    lesson: 'Two motor speeds and torque from zero: one shift a race, so make it count, and save your boosts for the exits.',
+    sig: { name: 'Glacier', paint: '#bff4ff', glow: '#16c8e0', caliper: '#16c8e0', leds: '#7af0ff', rim: '#f6fbff' },
+    home: HOME('sx-zephyr', 'Silent Running'),
+    steps: [
+      perfs('bronze', 'charge', 'Charge', 3),
+      S('bronze', 'one-shift', 'One Shift', 'Win with every shift clean', { k: 'allClean', win: true }, 1),
+      S('silver', 'silent', 'Silent Running', '2 Perfect boosts in one race, and the win', { k: 'perfectsInRace', win: true }, 2),
+      perfs('silver', 'kilowatts', 'Kilowatts', 20),
+      ...upper('zephyr', {
+        short: 'Zephyr', home: HOME('sx-zephyr', 'Silent Running'),
+        gold: pod('gold', 'current', 'Current', 32, 'twisty', VARIED),
+        t: ['Clean Current', 'Silent King', 'Full Charge', 'Silent Launch', 'Zephyr Flawless', 'Zero Emission', 'Perfect E-One'],
+      }),
+    ],
+  },
+  nocturne: {
+    lesson: 'Sixteen cylinders and four turbos: it is heavy, so be patient in the bends and let it run on the long straights.',
+    sig: { name: 'Black Gold', paint: '#0b0b0e', glow: '#e8c877', caliper: '#c9a24a', leds: '#ffe2a0', rim: '#c9a24a' },
+    home: HOME('sx-nocturne', 'Midnight Grand Tour'),
+    steps: [
+      cs('bronze', 'grand-tour', 'Grand Tour', 12, 'Nocturne'),
+      S('bronze', 'vmax', 'V-Max', 'Reach 210 mph in one race', { k: 'topSpeed', mph: 210 }, 210, { course: 'fast' }),
+      S('silver', 'midnight', 'Midnight', 'Start a Perfect boost above 160 mph, then win', { k: 'boostAtSpeed', mph: 160 }, 1),
+      pod('silver', 'autobahn', 'Autobahn', 10, 'fast', 4),
+      ...upper('nocturne', {
+        short: 'Nocturne', home: HOME('sx-nocturne', 'Midnight Grand Tour'),
+        gold: pod('gold', 'long-road', 'Long Road', 32, 'fast', VARIED),
+        t: ['Clean Midnight', 'Grand Tourer', 'After Dark', 'Midnight Launch', 'Nocturne Flawless', 'Top Speed King', 'Perfect Nocturne'],
+      }),
+    ],
+  },
+  vortex: {
+    lesson: 'More grip than anything on the road: brake late, carry the speed through every bend and shift fast on the short gears.',
+    sig: { name: 'Downforce', paint: '#1a1b1e', glow: '#ff6a13', caliper: '#ff6a13', leds: '#ffa04a', rim: '#ff6a13' },
+    home: HOME('sx-vortex', 'Vortex Trophy'),
+    steps: [
+      cs('bronze', 'dog-box', 'Dog Box', 14, 'Vortex'),
+      pod('bronze', 'apex', 'Apex', 5, 'twisty'),
+      S('silver', 'downforce', 'Downforce', 'Win by 0.5 s on a tight-bend course', { k: 'winBy', s: 0.5 }, 1, { course: 'twisty' }),
+      pod('silver', 'pit-lane', 'Pit Lane', 10, 'twisty', 4),
+      ...upper('vortex', {
+        short: 'Vortex', home: HOME('sx-vortex', 'Vortex Trophy'),
+        gold: wins('gold', 'track-day', 'Track Day', 15, 'twisty', VARIED),
+        t: ['Clean Lap', 'Trophy Winner', 'Lap Record', 'Trophy Launch', 'Vortex Flawless', 'Slipstream', 'Perfect RS'],
+      }),
+    ],
+  },
 };
 
 /** The 1.17 last step of each path (its Signature look): a save that finished it is ranked to Silver on load and keeps

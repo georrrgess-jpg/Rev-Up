@@ -20,6 +20,8 @@ export interface SixKit extends RivalKit {
   lt: number;
   /** The near-side body outline (for clipping). */
   out: P[];
+  /** A livery or a decal is fitted (the car leaves off its own number). */
+  dressed: boolean;
 }
 
 export interface SixArt {
@@ -262,7 +264,7 @@ const spectre: SixArt = {
   },
   engine: { x0: 0.3, x1: 1.45, mid: true, kind: 'v8', col: '#c8201e', turbo: 2, lid: 'louvre' },
   tail: { x: 0.04, y: 0.68, len: 0.08 }, lampY: 0.42, gloss: 0.92, number: '88',
-  look: { paint: '#c8201e', trim: '#16171a' },
+  look: { paint: '#d2232a', trim: '#141414' },
   trail: { ys: [0.27, 0.33], len: 1.15, cols: ['rgba(255,250,230,0.98)', 'rgba(255,170,70,0.92)', 'rgba(120,160,255,0.45)', 'rgba(80,110,255,0)'] },
   side(k) {
     const { ctx, d, paint } = k, lo = d.sill + 0.05;
@@ -283,7 +285,7 @@ const spectre: SixArt = {
     k.rect(4.16, 0.46, 0.14, 0.04, '#e5932a', 0.015);
     sideLamp(k, [[0, 0.58], [0.1, 0.58], [0.1, 0.78], [0, 0.78]], [[0, 0.63], [0.085, 0.63], [0.085, 0.72], [0, 0.72]], '#d8181c');
     for (let i = 0; i < 4; i++) k.rect(0, 0.64 + i * 0.022, 0.085, 0.006, 'rgba(0,0,0,0.35)');
-    if (k.detail) { k.label('88', 3.62, 0.5, 0.085, k.acc === '#16171a' ? '#f2efe6' : k.acc, 'italic 900'); k.handle(2.42, 0.68); }
+    if (k.detail) { k.label('88', 3.62, 0.5, 0.085, accOr(k, '#f2efe6'), 'italic 900'); k.handle(2.42, 0.68); }
     mirrorStalk(k, 2.76, 0.86, paint, 0.16);
     void ctx;
   },
@@ -344,6 +346,13 @@ const spectre: SixArt = {
   },
 };
 function lit2(k: SixKit, c: string, t: number) { return k.lit(c, t); }
+/** The accent, unless it is near-black (a black trim): then the car's own accent colour. */
+function accOr(k: SixKit, fallback: string): string {
+  const m = /^#([a-f\d]{6})$/i.exec(k.acc);
+  if (!m) return fallback;
+  const n = parseInt(m[1], 16), l = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return l < 0.15 ? fallback : k.acc;
+}
 
 // ---------------------------------------------------------------- Raijin RZ
 
@@ -361,7 +370,7 @@ const raijin: SixArt = {
   },
   engine: { x0: 2.86, x1: 4.25, kind: 'v6', col: '#e0262f', turbo: 2, hybrid: true },
   tail: { x: 0.05, y: 0.85, len: 0.12 }, lampY: 0.52, gloss: 0.9, number: '21',
-  look: { paint: '#eef0f2', trim: '#d8202a' },
+  look: { paint: '#f3f4f6', trim: '#e0202e' },
   trail: { ys: [0.3], len: 1.7, cols: ['rgba(255,255,255,0.98)', 'rgba(255,90,90,0.92)', 'rgba(120,120,255,0.45)', 'rgba(80,80,255,0)'] },
   body(k) {
     // the hard shoulder crease: lit above, a shadowed fall below, running nose to tail
@@ -445,7 +454,7 @@ const corsair: SixArt = {
   },
   engine: { x0: 0.38, x1: 1.78, mid: true, kind: 'v12', col: '#9be22a', lid: 'glass' },
   tail: { x: 0.12, y: 0.66, len: 0.22 }, lampY: 0.34, gloss: 1, number: '12',
-  look: { paint: '#8fd61c', trim: '#141518' },
+  look: { paint: '#7ed321', trim: '#111214' },
   trail: { ys: [0.44, 0.5], len: 1.3, x0: -0.02, cols: ['rgba(250,255,236,0.98)', 'rgba(190,255,110,0.92)', 'rgba(255,140,40,0.45)', 'rgba(255,90,20,0)'] },
   body(k) {
     // carbon lower body: the flank below a rising line is bare carbon (two-tone)
@@ -454,7 +463,7 @@ const corsair: SixArt = {
     line(k, [[0.3, 0.425], [1.9, 0.335], [3.4, 0.335], [4.9, 0.245]], k.lit(k.paint, 0.35), 0.012);
   },
   side(k) {
-    const { ctx, paint } = k, acc = k.acc === '#141518' ? '#9be22a' : k.acc;
+    const { ctx, paint } = k, acc = accOr(k, '#9be22a');
     // the scissor door's cut: up the A-pillar base, along the waist and down ahead of the intake
     k.seam([[3.3, 0.79], [3.36, 0.5], [3.32, 0.35]]);
     k.seam([[2.16, 0.83], [2.2, 0.6], [2.14, 0.36]]);
@@ -481,7 +490,7 @@ const corsair: SixArt = {
     mirrorStalk(k, 3.24, 0.86, '#141518', 0.16);
   },
   top(k) {
-    const { ctx, paint } = k, acc = k.acc === '#141518' ? '#9be22a' : k.acc;
+    const { ctx, paint } = k, acc = accOr(k, '#9be22a');
     k.fill(k.topPatch(1.9, 2.45, 0.12, 0.88, 0.002, 6), '#121315');
     if (!k.open) {
       // the glass engine cover: the green-capped V12 under hexagon-cut louvres, a black spine
@@ -510,7 +519,7 @@ const corsair: SixArt = {
     void paint;
   },
   face(k) {
-    const acc = k.acc === '#141518' ? '#9be22a' : k.acc;
+    const acc = accOr(k, '#9be22a');
     // two big hexagonal intakes either side of a body-colour nose, Y lamps at the corners, a carbon splitter
     for (const s of [1, -1]) {
       const U = (u: number) => (s > 0 ? u : 1 - u);
@@ -538,7 +547,7 @@ const zephyr: SixArt = {
   },
   engine: { x0: 0.34, x1: 1.6, mid: true, kind: 'e4', col: '#2fd8f0', hybrid: true },
   tail: { x: 0.2, y: 0.69, len: 0.4 }, lampY: 0.4, gloss: 1, number: 'E1',
-  look: { paint: '#e9f1f6', trim: '#18c8e8' },
+  look: { paint: '#eef6fb', trim: '#16c8e0' },
   trail: { ys: [0.5], len: 3.0, cols: ['rgba(255,255,255,0.98)', 'rgba(110,236,255,0.92)', 'rgba(170,200,255,0.45)', 'rgba(150,180,255,0)'] },
   body(k) {
     // the sculpted channel along the flank: a soft concave shadow between the wheels, lit on its lower lip
@@ -613,7 +622,7 @@ const nocturne: SixArt = {
   },
   engine: { x0: 2.86, x1: 4.72, kind: 'v12', col: '#c9a24a', turbo: 2 },
   tail: { x: 0.04, y: 0.82, len: 0.08 }, lampY: 0.5, gloss: 1, number: '16',
-  look: { paint: '#121318', trim: '#c9a24a' },
+  look: { paint: '#101115', trim: '#c9a24a' },
   trail: { ys: [0.25, 0.3], len: 1.4, cols: ['rgba(255,252,236,0.98)', 'rgba(255,214,120,0.92)', 'rgba(255,150,60,0.45)', 'rgba(200,110,30,0)'] },
   body(k) {
     // a long lit swell over each wheel and a sculpted lower crease (dark paint needs its shapes drawn in light)
@@ -700,7 +709,7 @@ const vortex: SixArt = {
   },
   engine: { x0: 0.36, x1: 1.75, mid: true, kind: 'v8', col: '#ff6a12', hybrid: true, lid: 'louvre' },
   tail: { x: 0.2, y: 0.72, len: 0.36 }, lampY: 0.3, gloss: 0.95, number: '07',
-  look: { paint: '#ff6a12', trim: '#1b1c20' },
+  look: { paint: '#ff6a13', trim: '#1a1b1e' },
   trail: { ys: [0.36], len: 1.25, x0: -0.04, cols: ['rgba(255,255,240,0.98)', 'rgba(255,160,60,0.92)', 'rgba(190,90,255,0.45)', 'rgba(140,60,255,0)'] },
   body(k) {
     // carbon sidepods: the whole lower flank is bare carbon under an orange upper body
@@ -721,9 +730,11 @@ const vortex: SixArt = {
     poly(k, [[4.36, 0.62], [4.82, 0.45], [4.86, 0.41], [4.4, 0.57]], '#0a0b0c');
     poly(k, [[4.42, 0.6], [4.8, 0.455], [4.82, 0.44], [4.44, 0.585]], k.glow > 0 ? '#ffffff' : '#e8f2ff');
     // the race number on the door in a white roundel, a red rain light, the tail light bar
-    ctx.fillStyle = '#f5f3ee'; ctx.beginPath(); ctx.arc(1.74, 0.69, 0.12, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#1b1c20'; ctx.lineWidth = 0.014; ctx.stroke();
-    ctx.save(); ctx.translate(1.74, 0.69); ctx.scale(0.0125, -0.0125); ctx.fillStyle = '#101216'; ctx.font = 'italic 900 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('07', 0, 0.8); ctx.restore();
+    if (!k.dressed) {
+      ctx.fillStyle = '#f5f3ee'; ctx.beginPath(); ctx.arc(1.74, 0.69, 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1b1c20'; ctx.lineWidth = 0.014; ctx.stroke();
+      ctx.save(); ctx.translate(1.74, 0.69); ctx.scale(0.0125, -0.0125); ctx.fillStyle = '#101216'; ctx.font = 'italic 900 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('07', 0, 0.8); ctx.restore();
+    }
     sideLamp(k, [[0, 0.68], [0.4, 0.71], [0.4, 0.75], [0, 0.76]], [[0, 0.705], [0.38, 0.725], [0.38, 0.735], [0, 0.735]], '#ff2433');
     if (k.detail) k.label('RS', 3.5, 0.42, 0.07, '#f5f3ee', 'italic 900');
     mirrorStalk(k, 3.24, 0.92, '#1b1c20', 0.15);

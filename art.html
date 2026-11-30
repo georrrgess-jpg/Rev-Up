@@ -506,7 +506,7 @@
     // 1.23 Supercar Six: each new car beside the best existing supercars: showroom hero (lit and unlit), card size,
     // race sizes (60/100/140 px cached sprites) and silhouette. &cars=a,b picks the list.
     const ids = q.get('cars')?.split(',') ?? ['spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex', 'sovereign', 'tempest', 'stiletto', 'super'];
-    const RH = 300;
+    const RH = 410;
     const ctx = size(ids.length * RH);
     ids.map(look).forEach((car, i) => {
       const y0 = i * RH; bg(ctx, y0, RH);
@@ -519,6 +519,14 @@
       [60, 100, 140].forEach((len, n) => drawCar(ctx, car.id, x + [0, 80, 200][n], y0 + 220, len, { paint: car.paint, trim: car.trim, cache: true, detail: false, wheelAngle: 1 + i, blur: 0.6, headlights: 0.4 }));
       drawCar(ctx, car.id, x + 370, y0 + 220, 120, { paint: car.paint, trim: car.trim, silhouette: true });
       drawCar(ctx, car.id, x + 520, y0 + 220, 120, { paint: car.paint, trim: car.trim, cover: 1 });
+      // a full body-kit build and the Legend mastery build (forged rim, signature livery, flame, blades, Legend paint)
+      const kit = { wheel: 'forged', livery: 'stripes', kit: { rimfin: 'gold', spoiler: 'swan', front: 'splitter', arches: 'widebody', hood: 'carbon', exhaust: car.id === 'zephyr' || car.id === 'tempest' ? undefined : 'quad', tint: 'dark', decal: 'number', underglow: 'violet', caliper: 'red', leds: 'gold' } };
+      const v = `m-${car.id}`, leg = { kit: { badge: v, underglow: v, caliper: v, rimfin: v, decal: v, flame: v, leds: v }, tier: 'legend', material: 'legend' };
+      drawCar(ctx, car.id, 20, y0 + 380, 300, { paint: car.paint, trim: car.trim, style: kit, light: 0.5, wheelAngle: 0.3 });
+      drawCarGlow(ctx, car.id, 20, y0 + 380, 300, car.paint, car.trim, kit, 0.8);
+      drawCar(ctx, car.id, 380, y0 + 380, 300, { paint: car.paint, trim: car.trim, style: leg, light: 0.5, wheelAngle: 0.3, nitro: 1 });
+      drawCarGlow(ctx, car.id, 380, y0 + 380, 300, car.paint, car.trim, leg, 0.8);
+      ['lip', 'ducktail', 'gt', 'active'].forEach((sp, n) => drawCar(ctx, car.id, 760 + n * 170, y0 + 380, 150, { paint: car.paint, trim: car.trim, style: { kit: { spoiler: sp, arches: n % 2 ? 'boxed' : undefined } }, light: 0.5 }));
     });
   } else if (sheet === 'closeup') {
     // 1.16: one car close up: showroom size, the cached race sprite at race size, and that sprite magnified 3x (no smoothing)

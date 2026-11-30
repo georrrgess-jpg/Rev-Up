@@ -7,6 +7,7 @@ import type { GameState, Part } from './core/state';
 import { ENABLED_CARS, EVENTS, PRINTER_INTERVAL_S, SIG_DROP, type Family } from './data/tables';
 import { SIGS, SIG_IDS, type SigId } from './data/signature';
 import { carStages } from './core/progression';
+import { MORE_EVENTS } from './data/moreRaces'; // 1.23 ?dev=sxraces
 
 function fill(s: GameState, list: [Family, number][]) {
   s.board = s.board.map(() => null);
@@ -22,6 +23,8 @@ export function applyPreset(game: Game, preset: string) {
   if (preset === 'partsmix') applyPreset(game, 'shelf'); // builds on the 'shelf' save
   if (preset === 'sigs') applyPreset(game, 'shelf'); // 1.21 builds on the 'shelf' save
   if (preset === 'beyond') applyPreset(game, 'tempest'); // 1.22 builds on the 'tempest' save
+  if (preset === 'sx') applyPreset(game, 'tempest'); // 1.23 builds on the 'tempest' save
+  if (preset === 'sxraces') applyPreset(game, 'tempest'); // 1.23 more races: the 'tempest' save with every side race still to win
   game.transact((s) => {
     switch (preset) {
       case 'beater-ready':
@@ -167,6 +170,20 @@ export function applyPreset(game: Game, preset: string) {
         fill(s, preset === 'slow' ? [['turbo', 7], ['turbo', 7], ['engine', 7], ['tires', 6], ['turbo', 6]] : [['engine', cap - 1], ['tires', cap - 1], ['turbo', cap - 1], ['engine', 6]]);
         break;
       }
+      // 1.23 more races (data/moreRaces.ts): the Tempest save, its finale won, every new side race and rival still to beat,
+      // the Tempest on a full T10 build with all three Tune-ups (the Neon Skyline chapter opens with Wedge Night)
+      case 'sxraces': {
+        s.events['launch-final'] = { wins: 1, starts: 1, bestPlace: 1, bestTime: 20 };
+        if (!s.bosses.includes('vesna')) { s.bosses.push('vesna'); s.blueprints.push('Storm Cyan'); s.badges.push('Launch Control Champion'); }
+        for (const e of MORE_EVENTS) {
+          delete s.events[e.id];
+          if (e.boss) { s.bosses = s.bosses.filter((b) => b !== e.boss!.rival); s.blueprints = s.blueprints.filter((b) => b !== e.boss!.reward.blueprint); s.badges = s.badges.filter((b) => b !== e.boss!.reward.badge); }
+          if (e.trophy) s.badges = s.badges.filter((b) => b !== e.trophy);
+        }
+        s.tune = { ...s.tune, tempest: 3 };
+        s.cash = 150000;
+        break;
+      }
       case 'shelf': {
         s.owned = ['junker', 'beater', 'hothatch', 'muscle']; s.activeCar = 'muscle'; s.revealed = [...s.owned];
         s.rep = 1800; s.crafted = ['tires:3', 'turbo:4', 'engine:5']; s.cash = 6000; s.scrap = 300; s.activeS = 1800; s.stats.races = 40;
@@ -269,6 +286,28 @@ export function applyPreset(game: Game, preset: string) {
         };
         s.sig = { found: [...SIG_IDS], pity: 0, rng: 7 };
         s.crates = [];
+        break;
+      }
+      // 1.23 Supercar Six: the 'tempest' save with the main game won, all six new supercars owned and revealed (each on a
+      // full factory build at its cap, three Tune-ups on the Vortex), their unlock races won, the Spectre 88 active
+      case 'sx': {
+        const six = ['spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'] as const;
+        for (const e of EVENTS) {
+          if (e.heatOf || e.roundOf || s.events[e.id] || e.requires.cap) continue;
+          s.events[e.id] = { wins: 1, starts: 1, bestPlace: 1, bestTime: 20 } as never;
+          if (e.boss && !s.bosses.includes(e.boss.rival)) { s.bosses.push(e.boss.rival); s.blueprints.push(e.boss.reward.blueprint); s.badges.push(e.boss.reward.badge); }
+        }
+        for (const id of six) if (!s.owned.includes(id)) s.owned.push(id);
+        s.revealed = [...s.owned]; s.activeCar = 'spectre';
+        s.rep = 60000; s.cash = 400000; s.scrap = 6000; s.nitro = 4;
+        const fams: Family[] = ['engine', 'tires', 'turbo'];
+        for (const id of six) {
+          const c = ENABLED_CARS.find((x) => x.id === id)!;
+          s.installed[id] = Object.fromEntries(fams.map((f) => [f, { id: s.nextPartId++, f, t: c.cap, q: 'std' as const }]));
+          for (let t = 2; t <= c.cap; t++) for (const f of fams) if (!s.crafted.includes(`${f}:${t}`)) s.crafted.push(`${f}:${t}`);
+        }
+        s.tune = { ...s.tune, vortex: 3 };
+        s.stagesPaid = [...new Set([...(s.stagesPaid ?? []), ...ENABLED_CARS.filter((c) => s.owned.includes(c.id)).flatMap((c) => carStages(c).map((d) => d.key))])];
         break;
       }
       // 1.21 the first signature drop: the Corsa Rojo owned, the pity counter one short, a printer crate seconds away

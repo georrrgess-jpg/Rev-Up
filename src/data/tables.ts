@@ -263,7 +263,7 @@ export const nitroCapFor = (tankLevel: number) => NITRO_CAP + tankLevel;
  *  car for players who don't land Perfect boosts; skilled players can save the money. Not used in the Stock Cup. */
 export const TUNE_STAGES = 3;
 export const TUNE_STEP = 0.02;
-export const TUNE_PRICE: Partial<Record<CarId, number>> = { junker: 120, beater: 260, hothatch: 600, muscle: 1300, tourer: 2200, tuner: 2200, super: 3600, rally: 4500, gt: 5500, proto: 7000, vireo: 8000, mako: 9000, sovereign: 11000, ardent: 7000, meridian: 9500, tempest: 12000, kestrelr: 8500, wisp: 4000, monsoon: 6000, scamp: 900, vandal: 1800, stiletto: 10000 }; // 1.17: the three Car Mastery cars priced at their tier
+export const TUNE_PRICE: Partial<Record<CarId, number>> = { junker: 120, beater: 260, hothatch: 600, muscle: 1300, tourer: 2200, tuner: 2200, super: 3600, rally: 4500, gt: 5500, proto: 7000, vireo: 8000, mako: 9000, sovereign: 11000, ardent: 7000, meridian: 9500, tempest: 12000, kestrelr: 8500, wisp: 4000, monsoon: 6000, scamp: 900, vandal: 1800, stiletto: 10000, spectre: 11500, raijin: 12000, corsair: 13000, zephyr: 13500, nocturne: 15000, vortex: 16000 }; // 1.17: the three Car Mastery cars priced at their tier; 1.23: the Supercar Six above the flagships
 /** Stage 0→1, 1→2, 2→3: ×1, ×1.6, ×2.2 of the car's base, on a cash step (Tapeback $120 / $190 / $260). */
 export const tunePrice = (car: CarId, stage: number) => roundCash((TUNE_PRICE[car] ?? 1000) * (1 + stage * 0.6));
 
@@ -547,37 +547,37 @@ export const CARS: CarClass[] = [
   //     (the Corniche, the Esplanade); the lowest top speed of the T10 cars.
   {
     id: 'spectre', name: 'Wedge supercar', model: 'Spectre 88', district: 'riviera', cap: 9,
-    base: { top: 60, accel: 8.0, grip: 1.22 }, unlock: { rep: 28000, family: 'engine', tier: 9, event: 'sx-spectre', after: 'tempest' }, side: true, enabled: true,
+    base: { top: 53, accel: 6.2, grip: 1.12 }, unlock: { rep: 28000, family: 'engine', tier: 9, event: 'sx-spectre', after: 'tempest' }, side: true, enabled: true,
     paint: '#d2232a', trim: '#141414', blurb: 'A 1980s mid-engine wedge: pop-up lamps, slatted side strakes, rear louvres and a wing on stilts. Loud, square and proud of it.',
     offlineRate: 18, rev: { base: 60, peak: 260 }, handling: 'Twin-turbo V8 with real lag: nothing below the boost, then a huge surge. Shifted in the boost, the fastest car down a drag strip; a short shift drops it.',
   },
   {
     id: 'raijin', name: 'Hybrid coupe', model: 'Raijin RZ', district: 'riviera', cap: 9,
-    base: { top: 52, accel: 9.2, grip: 1.5 }, unlock: { rep: 31000, family: 'turbo', tier: 9, event: 'sx-raijin', after: 'spectre' }, side: true, enabled: true,
+    base: { top: 46, accel: 6, grip: 1.2 }, unlock: { rep: 31000, family: 'turbo', tier: 9, event: 'sx-raijin', after: 'spectre' }, side: true, enabled: true,
     paint: '#f3f4f6', trim: '#e0202e', blurb: 'A sharp, angular hybrid coupe from the far east of the map: ducktail, canards, white paint and a red lightning strike down each flank.',
     offlineRate: 18, rev: { base: 85, peak: 330 }, handling: 'Hybrid all-wheel drive: the hardest launch of its tier and the best out of slow, loose corners. Runs out of top end on long straights.',
   },
   {
     id: 'corsair', name: 'V12 supercar', model: 'Corsair SV12', district: 'riviera', cap: 10,
-    base: { top: 60, accel: 8.0, grip: 1.5 }, unlock: { rep: 35000, family: 'engine', tier: 10, event: 'sx-corsair', after: 'raijin' }, side: true, enabled: true,
+    base: { top: 60, accel: 7, grip: 1.55 }, unlock: { rep: 35000, family: 'engine', tier: 10, event: 'sx-corsair', after: 'raijin' }, side: true, enabled: true,
     paint: '#7ed321', trim: '#111214', blurb: 'A scissor-door V12 wedge with hexagonal intakes, Y-shaped lamps and a glass engine cover. Acid green over black, all drama.',
     offlineRate: 19, rev: { base: 110, peak: 400 }, handling: 'A screaming V12 on seven close gears: the fastest car through fast sweepers. Peaky: short-shift it and it bogs.',
   },
   {
     id: 'zephyr', name: 'Electric hypercar', model: 'Zephyr E-One', district: 'riviera', cap: 10,
-    base: { top: 54, accel: 10.0, grip: 1.55 }, unlock: { rep: 40000, family: 'turbo', tier: 10, event: 'sx-zephyr', after: 'corsair' }, side: true, enabled: true,
+    base: { top: 57, accel: 11.6, grip: 1.57 }, unlock: { rep: 40000, family: 'turbo', tier: 10, event: 'sx-zephyr', after: 'corsair' }, side: true, enabled: true,
     paint: '#eef6fb', trim: '#16c8e0', blurb: 'An electric hypercar under a teardrop canopy, with a light bar the full width of the car. Ice white and cyan, and almost silent.',
     offlineRate: 19, rev: { base: 130, peak: 440 }, handling: 'Instant torque and a two-speed box: the quickest car out of slow street corners. One shift a race, and it fades at the very top.',
   },
   {
     id: 'nocturne', name: 'Hyper-GT', model: 'Nocturne GT', district: 'riviera', cap: 10,
-    base: { top: 64, accel: 8.6, grip: 1.2 }, unlock: { rep: 46000, family: 'engine', tier: 10, event: 'sx-nocturne', after: 'zephyr' }, side: true, enabled: true,
+    base: { top: 66, accel: 10, grip: 1.24 }, unlock: { rep: 46000, family: 'engine', tier: 10, event: 'sx-nocturne', after: 'zephyr' }, side: true, enabled: true,
     paint: '#101115', trim: '#c9a24a', blurb: 'A stealth front-engined hyper-GT: a bonnet that goes on forever, a long fastback, black paint and fine gold lines.',
     offlineRate: 20, rev: { base: 55, peak: 240 }, handling: 'Quad-turbo W16 on seven tall gears: the highest top speed in the game. Heavy: the slowest of the late cars in hairpins.',
   },
   {
     id: 'vortex', name: 'Track hypercar', model: 'Vortex RS', district: 'riviera', cap: 10,
-    base: { top: 50, accel: 8.6, grip: 2.0 }, unlock: { rep: 54000, family: 'tires', tier: 10, event: 'sx-vortex', after: 'nocturne' }, side: true, enabled: true,
+    base: { top: 52, accel: 6.8, grip: 1.76 }, unlock: { rep: 54000, family: 'tires', tier: 10, event: 'sx-vortex', after: 'nocturne' }, side: true, enabled: true,
     paint: '#ff6a13', trim: '#1a1b1e', blurb: 'A track-only aero hypercar: a giant swan-neck wing, a shark fin, open arches and bare carbon. Not road legal, not sorry.',
     offlineRate: 20, rev: { base: 120, peak: 420 }, handling: 'The most grip and downforce in the game, on six short gears: unbeatable in hairpins and chicanes. The lowest top speed of its tier.',
   },
@@ -634,6 +634,10 @@ export const SIGNATURE_FINISHES: Partial<Record<CarId, { name: string; paint: st
   wisp: { name: 'Mint Racer', paint: '#9fe0c0', stripe: '#1b1d21' }, // 1.16
   monsoon: { name: 'Typhoon Amber', paint: '#e0901f', stripe: '#16233a' }, // 1.16
   scamp: { name: 'Stage Blue', paint: '#1f4fa8', stripe: '#f2f0e6' }, vandal: { name: 'Burnout Red', paint: '#8e1616', stripe: '#e8b23a' }, stiletto: { name: 'Violet Needle', paint: '#3a1f7a', stripe: '#e7e9ee' }, // 1.17
+  // 1.23 Supercar Six
+  spectre: { name: 'Poster White', paint: '#f1efe8', stripe: '#d2232a' }, raijin: { name: 'Storm Black', paint: '#16181d', stripe: '#ffd23f' },
+  corsair: { name: 'Molten Orange', paint: '#ff7a00', stripe: '#111214' }, zephyr: { name: 'Aurora Violet', paint: '#3b2a78', stripe: '#16c8e0' },
+  nocturne: { name: 'Midnight Burgundy', paint: '#4a0f1c', stripe: '#c9a24a' }, vortex: { name: 'Track White', paint: '#f2f2ee', stripe: '#ff6a13' },
 };
 
 export const RAY_FINISH = { name: 'Ray’s Rust-Red', paint: '#a8432a' };

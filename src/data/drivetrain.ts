@@ -121,12 +121,12 @@ export const DRIVETRAINS: Record<CarId, Drivetrain> = {
   // (first runs past 90 mph), a low 7,100 rpm redline, a fat band and strong pull below it, and the longest top end
   // (pullExp 4.2, topScale 1.56): the top-speed king, slow to get going. Vortex RS: a race V10 on six short, close
   // gears and a dog box (shiftS 0.012, autoS 0.28): the needle flies; peaky and grip-limited, the lowest top end.
-  spectre: { poorShift: 1.5, gears: [0.32, 0.5, 0.67, 0.84, 1.3], idle: 950, redline: 7800, band: [0.78, 0.95], windowS: 0.48, shiftS: 0.034, lowPull: 0.5, gaugeMph: 280, topScale: 1.4, accelScale: 1.15, pullExp: 3.4 },
-  raijin: { gears: [0.3, 0.45, 0.6, 0.74, 0.88, 1.3], idle: 1000, redline: 8800, band: [0.7, 0.96], windowS: 0.5, shiftS: 0.014, lowPull: 0.92, gaugeMph: 260, topScale: 1.25, accelScale: 1.3, pullExp: 2.1 },
-  corsair: { poorShift: 1.2, gears: [0.26, 0.37, 0.48, 0.6, 0.72, 0.86, 1.3], idle: 1100, redline: 9600, band: [0.87, 0.98], windowS: 0.42, shiftS: 0.015, autoS: 0.3, lowPull: 0.6, gaugeMph: 300, topScale: 1.38, accelScale: 0.95, pullExp: 3 },
-  zephyr: { poorShift: 2.2, gears: [0.62, 1.32], idle: 500, redline: 18000, band: [0.78, 0.97], windowS: 0.6, shiftS: 0.01, lowPull: 1, gaugeMph: 280, topScale: 1.3, accelScale: 1.05, pullExp: 1.9 },
-  nocturne: { gears: [0.33, 0.48, 0.62, 0.75, 0.88, 1.02, 1.34], idle: 800, redline: 7100, band: [0.74, 0.95], windowS: 0.5, shiftS: 0.02, lowPull: 0.88, gaugeMph: 320, topScale: 1.56, accelScale: 0.9, pullExp: 4.2 },
-  vortex: { gears: [0.27, 0.39, 0.51, 0.63, 0.76, 1.22], idle: 1500, redline: 10500, band: [0.86, 0.975], windowS: 0.44, shiftS: 0.012, autoS: 0.28, lowPull: 0.7, gaugeMph: 260, topScale: 1.2, accelScale: 1.0, pullExp: 2.2 },
+  spectre: { poorShift: 1.5, gears: [0.32, 0.5, 0.67, 0.84, 1.3], idle: 950, redline: 7800, band: [0.78, 0.95], windowS: 0.48, shiftS: 0.034, lowPull: 0.4, gaugeMph: 280, topScale: 1.25, accelScale: 1.25, pullExp: 4.2 },
+  raijin: { gears: [0.3, 0.45, 0.6, 0.74, 0.88, 1.3], idle: 1000, redline: 8800, band: [0.7, 0.96], windowS: 0.5, shiftS: 0.014, lowPull: 0.95, gaugeMph: 260, topScale: 1.22, accelScale: 1.38, pullExp: 1.8 },
+  corsair: { poorShift: 1.2, gears: [0.26, 0.37, 0.48, 0.6, 0.72, 0.86, 1.3], idle: 1100, redline: 9600, band: [0.87, 0.98], windowS: 0.42, shiftS: 0.015, autoS: 0.3, lowPull: 0.6, gaugeMph: 300, topScale: 1.4, accelScale: 0.9, pullExp: 3 },
+  zephyr: { poorShift: 2.2, gears: [0.62, 1.32], idle: 500, redline: 18000, band: [0.78, 0.97], windowS: 0.6, shiftS: 0.01, lowPull: 1, gaugeMph: 280, topScale: 1.2, accelScale: 0.93, pullExp: 1.3 },
+  nocturne: { gears: [0.33, 0.48, 0.62, 0.75, 0.88, 1.02, 1.34], idle: 800, redline: 7100, band: [0.74, 0.95], windowS: 0.5, shiftS: 0.02, lowPull: 0.88, gaugeMph: 320, topScale: 1.2, accelScale: 0.95, pullExp: 5 },
+  vortex: { gears: [0.27, 0.39, 0.51, 0.63, 0.76, 1.22], idle: 1500, redline: 10500, band: [0.86, 0.975], windowS: 0.44, shiftS: 0.012, autoS: 0.28, lowPull: 0.5, gaugeMph: 260, topScale: 1.12, accelScale: 0.95, pullExp: 2.3 },
   // ---- 1.16 Night Shift (content): the Wisp S, a featherweight with a screaming little four: six short, close gears,
   // a 9,800 rpm redline and a high, narrow band; light enough that grip, not power, decides its corners (~130 mph flat
   // out). The Monsoon GT-T, a wide turbo six: a low redline, the widest band of its tier and strong pull below it

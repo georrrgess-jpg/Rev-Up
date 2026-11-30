@@ -101,20 +101,20 @@ export const MORE_RIVALS: Record<string, Rival> = {
   sx_saoirse: { id: 'sx_saoirse', name: 'Saoirse “Dust Devil” Quinlan', car: 'rally', look: 'nx-gremlin', paint: '#e8562a', line: 'Never seen without a dust cloud. Some say there is a car inside it.', stats: { top: 60.0, accel: 13.6, grip: 2.45 }, boss: true },
   // ---- Wingman GT3 Cup (Glacier Pass, the Strata)
   sx_rui: { id: 'sx_rui', name: 'Rui Andrade', car: 'gt', look: 'nx-gt3', paint: '#f2c230', line: 'The number 7 car. Talks to his race engineer more than to his family.', stats: { top: 71.0, accel: 12.8, grip: 2.32 } },
-  sx_hanne: { id: 'sx_hanne', name: 'Hanne Kjeldsen', car: 'gt', look: 'nx-gt3', paint: '#1a6fd1', line: 'The number 22 car. On pole at the Summit three years running.', stats: { top: 71.6, accel: 12.6, grip: 2.35 } },
+  sx_hanne: { id: 'sx_hanne', name: 'Hanne Kjeldsen', car: 'gt', look: 'rv-halden', paint: '#1a6fd1', line: 'Drives the team’s low-drag streamliner. On pole at the Summit three years running.', stats: { top: 71.6, accel: 12.6, grip: 2.35 } },
   sx_kofi: { id: 'sx_kofi', name: 'Kofi Mensah', car: 'gt', look: 'rv-aster', paint: '#2a2d34', line: 'Endurance veteran. Drives the last stint, and every stint before it.', stats: { top: 70.4, accel: 13.0, grip: 2.3 } },
   // ---- Endura Night (Summit Circuit, the Halcyon)
   sx_lucie: { id: 'sx_lucie', name: 'Lucie Fontaine', car: 'proto', look: 'nx-lmp', paint: '#0f4c81', line: 'Team manager who fired her own driver and took the seat.', stats: { top: 80.0, accel: 15.0, grip: 2.55 } },
-  sx_tomasz: { id: 'sx_tomasz', name: 'Tomasz Wróbel', car: 'proto', look: 'nx-lmp', paint: '#e8e8e8', line: 'Night-stint specialist. Wears sunglasses at midnight.', stats: { top: 80.6, accel: 14.8, grip: 2.52 } },
+  sx_tomasz: { id: 'sx_tomasz', name: 'Tomasz Wróbel', car: 'gt', look: 'rv-halden', paint: '#e8e8e8', line: 'Night-stint specialist in a low-drag streamliner. Wears sunglasses at midnight.', stats: { top: 80.6, accel: 14.8, grip: 2.52 } },
   sx_amara: { id: 'sx_amara', name: 'Amara Diallo', car: 'proto', paint: '#6a2c91', line: 'Built her own Halcyon from a crash-damaged chassis.', stats: { top: 79.4, accel: 15.2, grip: 2.58 } },
   // ---- Monaco ’62 Revival (Vireo one-make on the Corniche, a boss in a 1960s racer)
-  sx_enzo: { id: 'sx_enzo', name: 'Enzo Calvi', car: 'vireo', look: 'nx-monaco', paint: '#c62828', line: 'Restored his grandfather’s racer. Kept the roundels, replaced everything else.', stats: { top: 79.0, accel: 15.4, grip: 2.64 } },
+  sx_enzo: { id: 'sx_enzo', name: 'Enzo Calvi', car: 'vireo', paint: '#c62828', line: 'Runs his Vireo in his grandfather’s racing roundels. Says it remembers the road.', stats: { top: 79.0, accel: 15.4, grip: 2.64 } },
   sx_freya: { id: 'sx_freya', name: 'Freya Mørk', car: 'vireo', look: 'rv-corsair', paint: '#cfd8dc', line: 'Targa top off, hairpins on, sunglasses never.', stats: { top: 78.6, accel: 15.6, grip: 2.66 } },
   sx_livia: { id: 'sx_livia', name: 'Contessa Livia Marchetti', car: 'vireo', look: 'nx-monaco', paint: '#1b5e20', line: 'Won the Corniche in 1962. Says the road was harder then.', stats: { top: 80.0, accel: 16.0, grip: 2.72 }, boss: true },
   // ---- Harbour Twins (Port Sprint, the Mako)
-  sx_luca: { id: 'sx_luca', name: 'Luca Ferrante', car: 'mako', look: 'rv-varga', paint: '#5d4037', line: 'Twin-turbo shooting brake, and a twin brother in the other one.', stats: { top: 82.0, accel: 15.9, grip: 2.5 } },
-  sx_marco: { id: 'sx_marco', name: 'Marco Ferrante', car: 'mako', look: 'rv-varga', paint: '#8d6e63', line: 'The other twin. Swears he is the faster one.', stats: { top: 82.4, accel: 15.7, grip: 2.52 } },
-  sx_yusuf: { id: 'sx_yusuf', name: 'Yusuf Demir', car: 'mako', paint: '#00897b', line: 'Harbour pilot by trade. Reads the quay like a tide chart.', stats: { top: 81.6, accel: 16.1, grip: 2.48 } },
+  sx_luca: { id: 'sx_luca', name: 'Luca Ferrante', car: 'mako', look: 'rv-varga', paint: '#5d4037', line: 'Twin-turbo shooting brake, and a twin brother in the Mako beside it.', stats: { top: 82.0, accel: 15.9, grip: 2.5 } },
+  sx_marco: { id: 'sx_marco', name: 'Marco Ferrante', car: 'mako', paint: '#8d6e63', line: 'The other twin, in the plain Mako. Swears he is the faster one.', stats: { top: 82.4, accel: 15.7, grip: 2.52 } },
+  sx_yusuf: { id: 'sx_yusuf', name: 'Yusuf Demir', car: 'meridian', paint: '#00897b', line: 'Harbour pilot by trade. Reads the quay like a tide chart.', stats: { top: 81.6, accel: 16.1, grip: 2.48 } },
   // ---- Airfield Drag (the runway, the Sovereign)
   sx_odette: { id: 'sx_odette', name: 'Odette Laurent', car: 'sovereign', look: 'rv-kade', paint: '#ffd54f', line: 'Bought a Kade Q4 off the harbour shed’s waiting list. Drove it here still in the wrap.', stats: { top: 91.0, accel: 18.0, grip: 2.88 } },
   sx_kasimir: { id: 'sx_kasimir', name: 'Kasimir Nowak', car: 'meridian', paint: '#263238', line: 'Long gears, a long runway, and longer stories about both.', stats: { top: 92.0, accel: 17.2, grip: 2.8 } },
@@ -133,11 +133,11 @@ export const MORE_RIVALS: Record<string, Rival> = {
   sx_noemi: { id: 'sx_noemi', name: 'Noemi Basile', car: 'meridian', paint: '#ff6f00', line: 'Revs it to the limiter at red lights. The city has complained in writing.', stats: { top: 95.2, accel: 18.8, grip: 2.94 } },
   // ---- Neon Skyline IV · Silent Running (the Zephyr E-One's race: electric cars only on the grid)
   sx_juno: { id: 'sx_juno', name: 'Juno Castellan', car: 'tempest', look: 'nx-volt', paint: '#e0f7fa', line: 'Crossed the desert on one charge to prove a point. The point was made.', stats: { top: 94.4, accel: 20.0, grip: 3.04 } },
-  sx_soren: { id: 'sx_soren', name: 'Søren Brix', car: 'tempest', look: 'nx-volt', paint: '#00bcd4', line: 'Silent off the line, silent at the flag. Only his fans make any noise.', stats: { top: 94.0, accel: 20.2, grip: 3.06 } },
+  sx_soren: { id: 'sx_soren', name: 'Søren Brix', car: 'tempest', paint: '#00bcd4', line: 'Silent off the line, silent at the flag. Only his fans make any noise.', stats: { top: 94.0, accel: 20.2, grip: 3.06 } },
   sx_priyanka: { id: 'sx_priyanka', name: 'Priyanka Shah', car: 'sovereign', look: 'rv-kade', paint: '#7c4dff', line: 'Four motors and one rule: the first marker is hers.', stats: { top: 93.6, accel: 20.4, grip: 3.02 } },
   // ---- Neon Skyline V · Midnight Grand Tour (the Nocturne GT's race, a boss)
   sx_celine: { id: 'sx_celine', name: 'Céline Dufour', car: 'meridian', paint: '#1a1a1a', line: 'Drives the expressway with the lights off to see the stars. Turns them on to overtake.', stats: { top: 96.0, accel: 19.2, grip: 3.0 } },
-  sx_bastian: { id: 'sx_bastian', name: 'Bastian Kroll', car: 'sovereign', paint: '#3e2723', line: 'Top-speed hunter. Keeps a gauge on his wall from every car he has topped out.', stats: { top: 95.4, accel: 19.6, grip: 3.02 } },
+  sx_bastian: { id: 'sx_bastian', name: 'Bastian Kroll', car: 'stiletto', paint: '#3e2723', line: 'Top-speed hunter. Keeps a gauge on his wall from every car he has topped out.', stats: { top: 95.4, accel: 19.6, grip: 3.02 } },
   sx_magnus: { id: 'sx_magnus', name: 'Magnus Thale', car: 'sovereign', paint: '#0b0b0b', line: 'Owns the original Nocturne prototype. Only ever races at midnight; only ever wins.', stats: { top: 96.6, accel: 20.0, grip: 3.06 }, boss: true },
   // ---- Neon Skyline VI · Vortex Trophy (the Vortex RS's race, the chapter's last boss)
   sx_reina: { id: 'sx_reina', name: 'Reina Takagi', car: 'proto', look: 'nx-lmp', paint: '#ff6d00', line: 'Aero engineer. Tapes wool tufts to her wing to watch the air.', stats: { top: 94.0, accel: 20.0, grip: 3.12 } },
@@ -202,7 +202,7 @@ export const MORE_EVENTS: RaceEvent[] = [
   {
     id: 'sx-coast-trap', name: 'Coast Road Speed Trap', district: 'coastal', track: 'coast', rivals: [],
     payout: pay(flat(80), flat(10), flat(0)), firstClear: { cash: 0, crates: 0 },
-    requires: { afterWin: 'coast-crown' }, speedTrap: { bronze: 150, silver: 165, gold: 185 },
+    requires: { afterWin: 'coast-crown' }, speedTrap: { bronze: 150, silver: 175, gold: 192 },
     blurb: 'A gate at the far end of the Coast Road, after the sweeper. Scored on your speed through it: tall gears and a late boost.',
   },
   {
@@ -269,37 +269,37 @@ export const MORE_EVENTS: RaceEvent[] = [
     id: 'sx-wingman-cup', name: 'Wingman GT3 Cup', district: 'summit', track: 'pass', rivals: ['sx_rui', 'sx_hanne', 'sx_kofi'],
     payout: pay([920, 650, 490, 370], [98, 69, 49, 37], [4, 2, 1, 1]), firstClear: { cash: 1250, crates: 4 },
     requires: { car: 'gt' },
-    blurb: 'Two works GT3 cars and an endurance veteran over Glacier Pass. Aero grip through three fast sweepers.',
+    blurb: 'A works GT3 car, a streamliner and an endurance veteran over Glacier Pass. Aero grip through three fast sweepers.',
   },
   {
     id: 'sx-endura-night', name: 'Endura Night', district: 'summit', track: 'summit', rivals: ['sx_lucie', 'sx_tomasz', 'sx_amara'],
     payout: pay([1250, 880, 660, 500], [118, 83, 59, 45], [4, 3, 2, 1]), firstClear: { cash: 1500, crates: 5 },
     requires: { car: 'proto' },
-    blurb: 'The full Summit Circuit after dark against two closed-cockpit prototypes and a rebuilt Halcyon. Everything counts.',
+    blurb: 'The full Summit Circuit after dark against a closed-cockpit prototype, a streamliner and a rebuilt Halcyon. Everything counts.',
   },
   {
     id: 'sx-monaco-revival', name: 'Monaco ’62 Revival', district: 'meets', track: 'corniche', rivals: ['sx_enzo', 'sx_freya', 'sx_livia'], carOnly: 'vireo',
     payout: pay([1250, 880, 660, 500], [110, 77, 55, 42], [4, 3, 2, 1]), firstClear: { cash: 0, crates: 0 },
     requires: { car: 'vireo' },
     boss: { rival: 'sx_livia', reward: { cash: 7000, crates: 7, blueprint: 'Revival Green', badge: 'Revival Cup' } },
-    blurb: 'Vireo 9Rs only, down the five hairpins against two sixties racers and a targa. Contessa Marchetti won here in 1962.',
+    blurb: 'Vireo 9Rs only, down the five hairpins against a sixties racer, a targa and a Vireo in old roundels. Contessa Marchetti won here in 1962.',
   },
   {
     id: 'sx-harbour-twins', name: 'Harbour Twins', district: 'riviera', track: 'port', rivals: ['sx_luca', 'sx_marco', 'sx_yusuf'],
     payout: pay([1350, 950, 710, 540], [124, 87, 62, 47], [4, 3, 2, 1]), firstClear: { cash: 1700, crates: 5 },
     requires: { car: 'mako' },
-    blurb: 'The Ferrante twins and a harbour pilot off the quay. Twin-turbo shove and three slow corners between the yachts.',
+    blurb: 'The Ferrante twins and a harbour pilot in a Meridian off the quay. Twin-turbo shove and three slow corners between the yachts.',
   },
   {
     id: 'sx-boulevard-trap', name: 'Boulevard Speed Trap', district: 'riviera', track: 'grand', rivals: [],
     payout: pay(flat(180), flat(18), flat(0)), firstClear: { cash: 0, crates: 0 },
-    requires: { car: 'meridian' }, speedTrap: { bronze: 230, silver: 245, gold: 262 },
+    requires: { car: 'meridian' }, speedTrap: { bronze: 230, silver: 240, gold: 246 },
     blurb: 'A gate at the end of the Grand Riviera’s last straight. Tall gears, a T10 engine and a boost saved for the end.',
   },
   {
     id: 'sx-esplanade-ta', name: 'Esplanade Time Attack', district: 'trials', track: T('esplanade'), rivals: [],
     payout: pay(flat(160), flat(18), flat(0)), firstClear: { cash: 0, crates: 0 },
-    requires: { car: 'ardent' }, timeAttack: { bronze: 20.5, silver: 20.0, gold: 19.7 },
+    requires: { car: 'ardent' }, timeAttack: { bronze: 20.4, silver: 19.85, gold: 19.6 },
     blurb: 'Solo lap of the Harbour Esplanade: two chicanes and the hairpin. A light car and every exit clean.',
   },
   {
@@ -324,8 +324,8 @@ export const MORE_EVENTS: RaceEvent[] = [
   {
     id: 'sx-overpass-trap', name: 'Overpass Speed Trap', district: 'neon', track: T('overpass'), rivals: [],
     payout: pay(flat(300), flat(24), flat(1)), firstClear: { cash: 0, crates: 0 },
-    requires: { afterWin: 'sx-spectre' }, speedTrap: { bronze: 250, silver: 262, gold: 275 },
-    blurb: 'A gate at the end of the Neon Overpass, after the interchange. Get back on the power early and save a boost.',
+    requires: { afterWin: 'sx-spectre' }, speedTrap: { bronze: 212, silver: 220, gold: 228 },
+    blurb: 'A gate at the end of the Neon Overpass, after the interchange: pure top speed. Gold takes an Uprated car or one of the Supercar Six.',
   },
   {
     id: 'sx-corsair', name: 'Scissor Doors', district: 'neon', track: 'skyline', rivals: ['sx_valentina', 'sx_maxim', 'sx_noemi'],
@@ -337,7 +337,7 @@ export const MORE_EVENTS: RaceEvent[] = [
     id: 'sx-zephyr', name: 'Silent Running', district: 'neon', track: T('docklands'), rivals: ['sx_juno', 'sx_soren', 'sx_priyanka'],
     payout: pay([3000, 2100, 1550, 1140], [220, 154, 110, 82], [5, 4, 2, 1]), firstClear: { cash: 4200, crates: 6 },
     requires: { afterWin: 'sx-corsair' }, rivalShift: 'clean',
-    blurb: 'Neon Skyline IV: an all-electric grid in the docklands. Instant torque everywhere; the launch and the exits decide it. Win it for the road to the Zephyr E-One.',
+    blurb: 'Neon Skyline IV: an all-electric grid in the docklands: a Volt Arrow, a Tempest and a four-motor Kade. Instant torque everywhere; the launch and the exits decide it. Win it for the road to the Zephyr E-One.',
   },
   {
     id: 'sx-nocturne', name: 'Midnight Grand Tour', district: 'neon', track: T('overpass'), rivals: ['sx_celine', 'sx_bastian', 'sx_magnus'],
@@ -372,6 +372,32 @@ export const MORE_AFTER: Record<string, string> = {
 
 /** Rival pace per new event (spread into RIVAL_PACE; measured in tests/more-races.test.ts with PROBE=1). */
 export const MORE_PACE: Record<string, number> = {
+  'sx-tin-can': 1.141,
+  'sx-haybale': 1.124,
+  'sx-school-run': 1.230,
+  'sx-penny-cup': 1.110,
+  'sx-sleeper': 0.994,
+  'sx-yard-queen': 1.034,
+  'sx-stampede': 1.040,
+  'sx-brake-bend': 1.000,
+  'sx-rotary-night': 1.037,
+  'sx-courier-1': 1.039,
+  'sx-courier-2': 0.947,
+  'sx-courier-3': 0.981,
+  'sx-milk-run': 0.961,
+  'sx-gravel-gremlins': 1.010,
+  'sx-dust-devil': 0.962,
+  'sx-wingman-cup': 1.019,
+  'sx-endura-night': 0.987,
+  'sx-monaco-revival': 1.095,
+  'sx-harbour-twins': 0.908,
+  'sx-airfield-drag': 0.923,
+  'sx-spectre': 0.965,
+  'sx-raijin': 0.927, // (a narrow window on the docklands: re-measure after drivetrain changes)
+  'sx-corsair': 0.938,
+  'sx-zephyr': 0.954,
+  'sx-nocturne': 1.018,
+  'sx-vortex': 0.961,
 };
 
 export const MORE_IDS: ReadonlySet<string> = new Set(MORE_EVENTS.map((e) => e.id));

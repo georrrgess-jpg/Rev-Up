@@ -2647,7 +2647,7 @@ function rivalKit(c: Ctx, glow = 0): RivalKit {
 
 /** 1.23: the drawing kit for the Supercar Six (src/render/supercarSix.ts): the rival kit plus accent, hood, light, outline. */
 function sixKit(c: Ctx, glow = 0): SixKit {
-  return { ...rivalKit(c, glow), id: c.id, acc: c.stripe ?? c.trim, open: (c.hood ?? 0) > 0, lt: c.lt ?? 0, out: c.g.out };
+  return { ...rivalKit(c, glow), id: c.id, acc: c.stripe ?? c.trim, open: (c.hood ?? 0) > 0, lt: c.lt ?? 0, out: c.g.out, dressed: !!(c.liv || c.kit?.decal) };
 }
 
 /** Details on the extruded planes and in front of the near wheels: stripes, scoop, spoiler, bumpers, fascia, flares. */

@@ -1852,6 +1852,10 @@ const RECIPES: Record<string, Recipe> = {
   port: R(port, { sky: ['#1f5fb8', '#7cc0ee', '#fff0d0'], sunY: 0.3, ground: '#1f6fa8', rim: 'rgba(255,250,230,0.55)' }),
   grand: R(grand, { sky: ['#2b3c8a', '#c07aa8', '#ffc09a'], sunX: 0.7, sunY: 0.78, sunGlow: 'rgba(255,150,120,0.6)', cloud: 'rgba(255,200,200,0.6)', rim: 'rgba(255,190,150,0.6)' }),
   esplanade: R(esplanade, { sunX: 0.82, sunY: 0.45, rim: 'rgba(255,236,200,0.55)' }),
+  // 1.23 the Neon Skyline courses (data/moreRaces.ts): the expressway towers at a magenta midnight, and the harbour's
+  // night side (cranes, water and the far bridge lights) for the container-port circuit
+  overpass: R(skylineRun, { sky: ['#050716', '#1d1650', '#b0307e'], sunX: 0.78, cloud: 'rgba(120,50,150,0.3)', rim: 'rgba(255,80,200,0.4)' }, 2),
+  docklands: R(bridge, { sky: ['#040a18', '#112a4a', '#2c6a7a'], sunX: 0.65, cloud: 'rgba(60,110,140,0.25)', ground: '#08111f', rim: 'rgba(80,240,255,0.35)' }, 2),
   causeway: R(causeway, { sky: ['#3a4f8f', '#c6a6c8', '#ffd6b0'], sunX: 0.24, sunY: 0.85, sunGlow: 'rgba(255,190,170,0.6)', cloud: 'rgba(255,220,220,0.6)', ground: '#5f8ec0', rim: 'rgba(255,210,190,0.55)' }),
 };
 
