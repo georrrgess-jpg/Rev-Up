@@ -22,6 +22,8 @@ export type CarId =
   | 'scamp' | 'vandal' | 'stiletto'
   // 1.23 Supercar Six: a retro wedge, a hybrid twin-turbo, a scissor-door V12, an electric hypercar, a stealth flagship, a track-only aero car
   | 'spectre' | 'raijin' | 'corsair' | 'zephyr' | 'nocturne' | 'vortex'
+  // 1.29 Apex: a land-speed streamliner, a stealth jet car, a hydrogen grand tourer, an active-aero hybrid, a retro V16 coupe
+  | 'zenith' | 'obsidian' | 'aurora' | 'tachyon' | 'helion'
   // Legacy placeholder id (never enabled; kept so old data still type-checks):
   | 'hyper';
 
@@ -263,7 +265,7 @@ export const nitroCapFor = (tankLevel: number) => NITRO_CAP + tankLevel;
  *  car for players who don't land Perfect boosts; skilled players can save the money. Not used in the Stock Cup. */
 export const TUNE_STAGES = 3;
 export const TUNE_STEP = 0.02;
-export const TUNE_PRICE: Partial<Record<CarId, number>> = { junker: 120, beater: 260, hothatch: 600, muscle: 1300, tourer: 2200, tuner: 2200, super: 3600, rally: 4500, gt: 5500, proto: 7000, vireo: 8000, mako: 9000, sovereign: 11000, ardent: 7000, meridian: 9500, tempest: 12000, kestrelr: 8500, wisp: 4000, monsoon: 6000, scamp: 900, vandal: 1800, stiletto: 10000, spectre: 11500, raijin: 12000, corsair: 13000, zephyr: 13500, nocturne: 15000, vortex: 16000 }; // 1.17: the three Car Mastery cars priced at their tier; 1.23: the Supercar Six above the flagships
+export const TUNE_PRICE: Partial<Record<CarId, number>> = { junker: 120, beater: 260, hothatch: 600, muscle: 1300, tourer: 2200, tuner: 2200, super: 3600, rally: 4500, gt: 5500, proto: 7000, vireo: 8000, mako: 9000, sovereign: 11000, ardent: 7000, meridian: 9500, tempest: 12000, kestrelr: 8500, wisp: 4000, monsoon: 6000, scamp: 900, vandal: 1800, stiletto: 10000, spectre: 11500, raijin: 12000, corsair: 13000, zephyr: 13500, nocturne: 15000, vortex: 16000, zenith: 17000, obsidian: 17500, aurora: 18000, tachyon: 18500, helion: 19000 }; // 1.29 Apex: above the Six; 1.17: the three Car Mastery cars priced at their tier; 1.23: the Supercar Six above the flagships
 /** Stage 0→1, 1→2, 2→3: ×1, ×1.6, ×2.2 of the car's base, on a cash step (Tapeback $120 / $190 / $260). */
 export const tunePrice = (car: CarId, stage: number) => roundCash((TUNE_PRICE[car] ?? 1000) * (1 + stage * 0.6));
 
@@ -351,7 +353,7 @@ export interface CarClass {
   side?: true;
 }
 
-export type DistrictId = 'scrapyard' | 'suburbs' | 'meets' | 'trials' | 'downtown' | 'coastal' | 'riviera' | 'neon' | 'desert' | 'summit' | 'beyond';
+export type DistrictId = 'scrapyard' | 'suburbs' | 'meets' | 'trials' | 'downtown' | 'coastal' | 'riviera' | 'neon' | 'desert' | 'summit' | 'beyond' | 'apex';
 
 export const DISTRICTS: Record<DistrictId, { name: string; enabled: boolean }> = {
   scrapyard: { name: 'Scrapyard', enabled: true },
@@ -365,6 +367,7 @@ export const DISTRICTS: Record<DistrictId, { name: string; enabled: boolean }> =
   desert: { name: 'Desert Proving Ground', enabled: true },
   summit: { name: 'The Summit', enabled: true },
   beyond: { name: 'Beyond Ten', enabled: true }, // 1.22: the Uprated-car endgame (data/beyond.ts)
+  apex: { name: 'Apex Frontier', enabled: true }, // 1.29 Apex: the late-game frontier courses (data/apex.ts)
 };
 
 export const CARS: CarClass[] = [
@@ -639,6 +642,10 @@ export const SIGNATURE_FINISHES: Partial<Record<CarId, { name: string; paint: st
   spectre: { name: 'Poster White', paint: '#f1efe8', stripe: '#d2232a' }, raijin: { name: 'Storm Black', paint: '#16181d', stripe: '#ffd23f' },
   corsair: { name: 'Molten Orange', paint: '#ff7a00', stripe: '#111214' }, zephyr: { name: 'Aurora Violet', paint: '#3b2a78', stripe: '#16c8e0' },
   nocturne: { name: 'Midnight Burgundy', paint: '#4a0f1c', stripe: '#c9a24a' }, vortex: { name: 'Track White', paint: '#f2f2ee', stripe: '#ff6a13' },
+  // 1.29 Apex
+  zenith: { name: 'Salt Flat Orange', paint: '#f2641f', stripe: '#f4f6f8' }, obsidian: { name: 'Radar Grey', paint: '#5b6068', stripe: '#ff4d2e' },
+  aurora: { name: 'Polar Night', paint: '#121a2e', stripe: '#3fe0b0' }, tachyon: { name: 'Lattice Black', paint: '#141518', stripe: '#ffd21a' },
+  helion: { name: 'Champagne Deco', paint: '#e6d6b0', stripe: '#24385a' },
 };
 
 export const RAY_FINISH = { name: 'Ray’s Rust-Red', paint: '#a8432a' };
