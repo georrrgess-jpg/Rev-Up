@@ -82,3 +82,42 @@
 @media (prefers-reduced-motion: reduce) {
   .part.q-mint .qfx::before { animation: none; transform: translateX(70%) skewX(-18deg); opacity: .45; }
 }
+
+/* ---------------------------------------------------------------- 1.21 signature parts (.part.sig)
+   A named part from one maker. Its tile says "signature" by a frame no ladder part has: a holographic ring in the
+   maker's colours (--sg1 main, --sg2 accent, --sg3 glow) inside the quality frame, a faint maker light on the tile,
+   a slow glint that travels round the ring (transform only, off with reduced motion) and the maker's emblem on a tab
+   at the bottom edge (.sigtag), between the CAP chip and the arrow / family dot. Quality still reads on top of it:
+   Std keeps a thin dark border, Polished its chrome border and diamond, Mint its gold border, glow, star and sweep. */
+.part.sig { border-color: color-mix(in srgb, var(--sg1) 55%, #0b0d10); }
+.part.sig.q-std { background: radial-gradient(85% 75% at 50% 46%, color-mix(in srgb, var(--sg3) 30%, #1b2127) 0%, color-mix(in srgb, var(--sg1) 24%, #12161b) 60%, #0c0f13 100%); }
+.part.sig.q-polished { border-color: #b9c6d0; background: radial-gradient(80% 70% at 50% 46%, color-mix(in srgb, var(--sg3) 26%, transparent) 0%, transparent 72%), linear-gradient(135deg, #46525e 0%, #232a31 44%, #3a4652 52%, #1b2127 100%); }
+.part.sig.q-mint { border-color: #ffc933; background: radial-gradient(80% 70% at 50% 46%, color-mix(in srgb, var(--sg3) 24%, transparent) 0%, transparent 72%), radial-gradient(120% 90% at 30% 18%, #5e4815 0%, #2a1f09 74%); }
+/* the holographic ring: maker colours with white flecks, cut to a 2 px band by a mask (painted once, never animated) */
+.part .sigfx { position: absolute; inset: 0; border-radius: 7.5px; padding: 2px; pointer-events: none; overflow: hidden;
+  background: conic-gradient(from 200deg, var(--sg2), var(--sg3) 9%, #fff 13%, var(--sg1) 20%, var(--sg2) 33%, var(--sg3) 45%, #fff 50%, var(--sg1) 58%, var(--sg3) 70%, #fff 76%, var(--sg2) 84%, var(--sg3) 93%, var(--sg2));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.part.sig.q-polished .sigfx, .part.sig.q-mint .sigfx { inset: 2px; border-radius: 6px; padding: 1.5px; }
+/* the glint: a bright spot of light on a big rotating layer; the ring's mask shows it only where it crosses the band */
+.part .sigfx::before { content: ''; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
+  background: conic-gradient(from 0deg, transparent 0 78%, color-mix(in srgb, var(--sg3) 60%, #fff) 88%, #fff 91%, transparent 96%);
+  animation: sigGlint 6.5s linear infinite; }
+@keyframes sigGlint { to { transform: rotate(1turn); } }
+/* stagger the makers so a board of signatures never pulses in step */
+.part.sig-vesper13 .sigfx::before, .part.sig-mistral .sigfx::before, .part.sig-typhoon .sigfx::before { animation-delay: -1.3s; }
+.part.sig-bastion8 .sigfx::before, .part.sig-talon .sigfx::before, .part.sig-gemini .sigfx::before { animation-delay: -2.6s; }
+.part.sig-halo6 .sigfx::before, .part.sig-silica .sigfx::before, .part.sig-cyclone .sigfx::before { animation-delay: -3.9s; }
+.part.sig-aurora12 .sigfx::before, .part.sig-nova .sigfx::before, .part.sig-lumina .sigfx::before { animation-delay: -5.2s; }
+/* the maker's emblem on a tab at the bottom edge */
+.part .sigtag { position: absolute; z-index: 1; left: 50%; bottom: 0; width: clamp(11px, calc(var(--cell) * .27), 22px); height: clamp(9px, calc(var(--cell) * .2), 16px);
+  transform: translateX(-50%); border-radius: 5px 5px 0 0; display: grid; place-items: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sg1) 80%, #fff 20%), color-mix(in srgb, var(--sg1) 70%, #000)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sg2) 75%, #fff), 0 0 0 1px rgba(8,10,14,.85); }
+.part .sigtag svg { width: 76%; height: 76%; margin-top: 1px; display: block; }
+.part.sig.q-polished .sigtag, .part.sig.q-mint .sigtag { bottom: 2px; }
+.cells-sm .part .sigtag { width: 10px; height: 8px; border-radius: 4px 4px 0 0; }
+/* a CAP chip always reads over the tab (it is the warning; the tab is decoration) */
+.part.sig.over-cap::before { z-index: 2; }
+/* the art itself pops a touch (the aura is in the art: no filter here) */
+.part.sig .part-art { filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+.reduced .part .sigfx::before { animation: none; transform: rotate(.12turn); }
+@media (prefers-reduced-motion: reduce) { .part .sigfx::before { animation: none; transform: rotate(.12turn); } }

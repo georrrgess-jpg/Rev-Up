@@ -1,4 +1,5 @@
 import { FAMILIES, Family, Quality } from '../data/tables';
+import { SIGS, isSigId, type SigId } from '../data/signature';
 
 // Original part illustrations as SVG (viewBox 64×64), drawn in the language of the UI icon set (src/ui/icons.ts):
 // one light from the top left, a near-black outline around every silhouette, metal shaded with real materials.
@@ -140,13 +141,14 @@ const FLAT: Record<Mat, string> = {
 class Ink {
   readonly band: number; readonly c: string; readonly d: string; readonly hi: string;
   private used = new Map<string, string>();
-  constructor(readonly uid: string, readonly t: number, readonly acc: string, readonly flat: boolean) {
+  /** `neutral`: materials keep their own colour (signature parts wear their maker's colours, not the tier's tint). */
+  constructor(readonly uid: string, readonly t: number, readonly acc: string, readonly flat: boolean, readonly neutral = false) {
     this.band = bandOf(t); this.c = artHue(t); this.d = METAL_DARK[t]; this.hi = mix(this.c, '#ffffff', 0.55);
   }
   u(m: Mat): string {
     if (this.flat) return m === 'paint' ? this.c : FLAT[m];
     const id = this.uid + m;
-    if (!this.used.has(id)) this.used.set(id, matDef(m, id, this.t));
+    if (!this.used.has(id)) this.used.set(id, this.neutral ? baseDef(m, id, m === 'carbon' ? 1 : this.t) : matDef(m, id, this.t));
     return `url(#${id})`;
   }
   /** A flat colour toned toward the tier's hue (pipes, spokes, blades). */
@@ -465,17 +467,21 @@ interface Scroll { house: string; cover: string; inlet: string; blades: number; 
  * One turbo centred at (cx, cy), radius r: a turbine housing behind, the compressor volute winding out to the outlet
  * on the right (the snail's shell), the compressor cover, and the inlet with its blades.
  */
-function scroll(cx: number, cy: number, r: number, s: Scroll) {
-  const o: string[] = [];
-  if (s.turbine) o.push(C(cx - r * 0.5, cy + r * 0.55, r * 0.62, s.turbine, 2));
+/** The compressor volute: a scroll that winds out from 0.7 r to r and ends in the outlet flange on the right. */
+function volute(cx: number, cy: number, r: number) {
   const r0 = r * 0.7, end = cx + r + 6;
   let p = `M${cx} ${f1(cy - r0)}`;
   for (let i = 1; i <= 24; i++) {
     const th = (i / 24) * Math.PI * 2, rr = r0 + (r - r0) * (i / 24), a = -Math.PI / 2 + th;
     p += `L${f1(cx + Math.cos(a) * rr)} ${f1(cy + Math.sin(a) * rr)}`;
   }
-  p += `L${f1(end)} ${f1(cy - r)}L${f1(end)} ${f1(cy - r0)}Z`;
-  o.push(P(p, s.house, 2.2));
+  return p + `L${f1(end)} ${f1(cy - r)}L${f1(end)} ${f1(cy - r0)}Z`;
+}
+function scroll(cx: number, cy: number, r: number, s: Scroll) {
+  const o: string[] = [];
+  if (s.turbine) o.push(C(cx - r * 0.5, cy + r * 0.55, r * 0.62, s.turbine, 2));
+  const r0 = r * 0.7, end = cx + r + 6;
+  o.push(P(volute(cx, cy, r), s.house, 2.2));
   o.push(R(end - 1, cy - r - 2.5, 4, r - r0 + 5, 1.2, s.ring ?? s.house, 1.4));
   o.push(`<path d="M${f1(cx - r * 0.74)} ${f1(cy - r * 0.38)}A${f1(r * 0.82)} ${f1(r * 0.82)} 0 0 1 ${f1(cx - r * 0.2)} ${f1(cy - r * 0.76)}" stroke="#fff" stroke-opacity=".5" stroke-width="1.5" fill="none" stroke-linecap="round"/>`);
   o.push(C(cx, cy, r * 0.6, s.cover, 1.8));
@@ -611,6 +617,492 @@ function aero(k: Ink): string {
 
 const DRAW: Record<Family, (ink: Ink) => string> = { engine, tires, turbo, transmission, aero };
 
+// ---------------------------------------------------------------- 1.21 signature parts
+//
+// Fifteen named parts with their own drawings (src/data/signature.ts has each one's art brief and maker colours).
+// They keep their family's silhouette (a block with hardware on top, a wheel at a slight angle, a snail or a blower
+// box with a round inlet) so they read as Engine / Tires / Turbo first, then as themselves. What makes them premium:
+// enamel in the maker's colours with a clearcoat, a maker emblem or lettering, an aura in the maker's glow colour
+// hugging the silhouette and a rim light on its lower-right edge (one SVG filter, rasterised once by the tile cache).
+// The tier still climbs: the fittings go brushed alloy (T1–3) → polished (T4–6) → chrome (T7–8) → gold (T9–10), the
+// part is drawn larger, the maker light behind it brightens, rays join it from T7, sparkles from T9, a crown at T10.
+
+/** Lettering face for maker names (a heavy grotesque wherever the system has one). */
+const FONT = 'Arial Black,Arial,Helvetica,sans-serif';
+/** Signature fittings by tier: brushed alloy → polished alloy → chrome → gold. */
+const sigTrimMat = (t: number): Mat => (t <= 3 ? 'alu' : t <= 6 ? 'pal' : t <= 8 ? 'chrome' : 'gold');
+const sigTrimFlat = (t: number) => (t <= 3 ? '#b9c1c9' : t <= 6 ? '#dde4ea' : t <= 8 ? '#f4f7fa' : GOLD);
+/** Strength of the maker's light behind a signature part per tier (always lit: a signature is never plain). */
+const SIG_GLOW = [0, 0.22, 0.27, 0.32, 0.4, 0.47, 0.54, 0.63, 0.71, 0.8, 0.88];
+
+/** Drawing context for one signature part: the maker's colours as enamel gradients and the tier's fittings. */
+interface SP {
+  id: SigId; t: number; band: number; main: string; acc: string; glow: string; trimC: string;
+  /** Enamel in colour c: a lit top, the colour, a deep shade. */
+  en: (n: string, c: string) => string;
+  paint: () => string; accent: () => string; trim: () => string;
+}
+function sigCtx(k: Ink, id: SigId): SP {
+  const [main, acc, glow] = SIGS[id].colors;
+  const en = (n: string, c: string) => k.raw(n, lin(k.uid + n, [[0, mix(c, '#ffffff', 0.62)], [0.2, mix(c, '#ffffff', 0.2)], [0.55, c], [1, mix(c, '#000000', 0.62)]]));
+  return { id, t: k.t, band: k.band, main, acc, glow, trimC: sigTrimFlat(k.t), en, paint: () => en('pm', main), accent: () => en('pa', acc), trim: () => k.u(sigTrimMat(k.t)) };
+}
+const pt = (cx: number, cy: number, r: number, a: number) => `${f1(cx + Math.cos(a) * r)} ${f1(cy + Math.sin(a) * r)}`;
+const arcD = (cx: number, cy: number, r: number, a0: number, a1: number, sweep = 1) => `M${pt(cx, cy, r, a0)}A${f1(r)} ${f1(r)} 0 0 ${sweep} ${pt(cx, cy, r, a1)}`;
+/** Maker lettering along an arc (tyre sidewalls), or straight at (x, y). */
+function arcText(k: Ink, n: string, d: string, txt: string, size: number, fill: string, ls = 0.4) {
+  k.raw(n, `<path id="${k.uid}${n}" d="${d}"/>`);
+  return `<text font-size="${size}" font-weight="900" font-family="${FONT}" fill="${fill}" letter-spacing="${ls}"><textPath href="#${k.uid}${n}" startOffset="50%" text-anchor="middle">${txt}</textPath></text>`;
+}
+const text = (x: number, y: number, txt: string, size: number, fill: string, ls = 0, extra = '') =>
+  `<text x="${f1(x)}" y="${f1(y)}" font-size="${size}" font-weight="900" font-family="${FONT}" fill="${fill}" text-anchor="middle"${ls ? ` letter-spacing="${ls}"` : ''}${extra}>${txt}</text>`;
+/** A clearcoat: a soft white sheen over a shape (same geometry, no outline). */
+const coat = (k: Ink, shape: string) => shape.replace(/fill="[^"]*"/, `fill="${k.u('sheen')}"`).replace(/ stroke="[^"]*" stroke-width="[^"]*"/, '');
+
+/**
+ * Each maker's emblem in a unit box (−1…1), in `fg` with `bg` details: a flame (Kiln), a rotor (Vesper), a shield
+ * (Bastion), a halo (Halo), a sunburst (Aurora), a hex (Graphite), a raindrop (Mistral), claw marks (Talon), a cut
+ * gem (Silica), a four-point star (Nova), a striped hornet (Hornet), a spiral (Typhoon), twin stars (Gemini), a
+ * vortex (Cyclone), a ring of light (Lumina).
+ */
+function emblemUnit(id: SigId, fg: string, bg: string): string {
+  const star4 = (x: number, y: number, r: number, c: string) => { const s = r * 0.26; return `<path d="M${x} ${f1(y - r)}L${f1(x + s)} ${f1(y - s)}L${f1(x + r)} ${y}L${f1(x + s)} ${f1(y + s)}L${x} ${f1(y + r)}L${f1(x - s)} ${f1(y + s)}L${f1(x - r)} ${y}L${f1(x - s)} ${f1(y - s)}Z" fill="${c}"/>`; };
+  const sk = (d: string, c: string, w: number) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  switch (id) {
+    case 'kiln6': return `<path d="M0 -1C.55 -.42 .85 .02 .66 .5C.5 .9 -.5 .9 -.66 .5C-.82 .06 -.3 -.2 -.12 -.5C0 -.2 .1 -.1 0 -1Z" fill="${fg}"/><path d="M0 -.05C.28 .22 .35 .45 .22 .62C.1 .76 -.12 .76 -.22 .62C-.34 .44 -.16 .2 0 -.05Z" fill="${bg}"/>`;
+    case 'vesper13': { const v = [0, 1, 2].map((i) => -Math.PI / 2 + (i * Math.PI * 2) / 3), R0 = 0.92, S = R0 * Math.sqrt(3);
+      return `<path d="M${pt(0, 0, R0, v[0])}A${f1(S)} ${f1(S)} 0 0 1 ${pt(0, 0, R0, v[1])}A${f1(S)} ${f1(S)} 0 0 1 ${pt(0, 0, R0, v[2])}A${f1(S)} ${f1(S)} 0 0 1 ${pt(0, 0, R0, v[0])}Z" fill="${fg}"/><circle r=".3" fill="${bg}"/>`; }
+    case 'bastion8': return `<path d="M-.82 -.9H.82V-.1Q.82 .62 0 1Q-.82 .62 -.82 -.1Z" fill="${fg}"/><path d="M-.5 -.55H.5M0 -.55V.58" stroke="${bg}" stroke-width=".26" fill="none"/>`;
+    case 'halo6': return `<circle r=".72" fill="none" stroke="${fg}" stroke-width=".34"/><circle r=".26" fill="${fg}"/>`;
+    case 'aurora12': { let r = ''; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; r += `M${pt(0, 0, 0.58, a)}L${pt(0, 0, i % 2 ? 0.86 : 1, a)}`; }
+      return `<path d="${r}" stroke="${fg}" stroke-width=".18" stroke-linecap="round"/><circle r=".44" fill="${fg}"/><circle r=".2" fill="${bg}"/>`; }
+    case 'graphite': { let p = ''; for (let i = 0; i < 6; i++) p += `${i ? 'L' : 'M'}${pt(0, 0, 0.95, (i / 6) * Math.PI * 2 + Math.PI / 6)}`;
+      let q = ''; for (let i = 0; i < 6; i++) q += `${i ? 'L' : 'M'}${pt(0, 0, 0.45, (i / 6) * Math.PI * 2 + Math.PI / 6)}`;
+      return `<path d="${p}Z" fill="${fg}"/><path d="${q}Z" fill="${bg}"/>`; }
+    case 'mistral': return `<path d="M0 -1Q.78 -.05 .68 .38A.7 .62 0 0 1 -.68 .38Q-.78 -.05 0 -1Z" fill="${fg}"/><path d="M-.32 .3Q-.3 .58 0 .62" stroke="${bg}" stroke-width=".16" fill="none" stroke-linecap="round"/>`;
+    case 'talon': return sk('M-.7 -.85Q-.2 -.2 -.62 .9M-.08 -.95Q.4 -.2 -.02 .95M.52 -.85Q.95 -.2 .6 .9', fg, 0.3);
+    case 'silica': return `<path d="M0 -1L.82 -.2L0 1L-.82 -.2Z" fill="${fg}"/><path d="M-.82 -.2H.82M-.34 -.2L0 1L.34 -.2" stroke="${bg}" stroke-width=".14" fill="none"/>`;
+    case 'nova': return star4(0, 0, 1, fg) + `<circle r=".18" fill="${bg}"/>`;
+    case 'hornet': return `<path d="M-.15 -.45Q-.95 -1 -.85 -.35Q-.75 0 -.2 -.15ZM.15 -.45Q.95 -1 .85 -.35Q.75 0 .2 -.15Z" fill="${bg}" opacity=".8"/><ellipse cy=".18" rx=".42" ry=".78" fill="${fg}"/><path d="M-.4 0H.4M-.38 .38H.38" stroke="${bg}" stroke-width=".2"/>`;
+    case 'typhoon': return sk('M.08 .02A.16 .16 0 1 1 -.2 -.1A.42 .42 0 0 1 .46 .08A.66 .66 0 0 1 -.4 .58A.92 .92 0 0 1 -.62 -.76', fg, 0.24);
+    case 'gemini': return star4(-0.38, -0.3, 0.62, fg) + star4(0.42, 0.36, 0.56, fg);
+    case 'cyclone': { let p = ''; for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; p += `M${pt(0, 0, 0.22, a)}Q${pt(0, 0, 0.75, a + 0.5)} ${pt(0, 0, 0.98, a + 1.5)}`; }
+      return sk(p, fg, 0.26) + `<circle r=".22" fill="${fg}"/>`; }
+    case 'lumina': { let d = ''; for (let i = 0; i < 8; i++) d += `<circle cx="${f1(Math.cos((i / 8) * Math.PI * 2) * 0.86)}" cy="${f1(Math.sin((i / 8) * Math.PI * 2) * 0.86)}" r=".13" fill="${fg}"/>`;
+      return `<circle r=".5" fill="none" stroke="${fg}" stroke-width=".22"/>${d}`; }
+  }
+}
+/** A maker emblem at (x, y), radius r, on a round badge plate (`plate`) with an outline. */
+function plateEmblem(id: SigId, x: number, y: number, r: number, plate: string, fg: string, bg: string, sw = 1.3) {
+  return C(x, y, r, plate, sw) + `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(r * 0.66)})">${emblemUnit(id, fg, bg)}</g>`;
+}
+/** The emblem alone as a small inline SVG (the tile's corner mark; screens may reuse it). */
+const emblemCache = new Map<SigId, string>();
+export function sigEmblemSvg(x: SigId): string {
+  let s = emblemCache.get(x);
+  if (!s) {
+    const [main, acc, glow] = SIGS[x].colors;
+    const fg = toHsl(main)[2] > 0.6 ? acc : mix(glow, '#ffffff', 0.25);
+    s = `<svg viewBox="-1.15 -1.15 2.3 2.3" aria-hidden="true">${emblemUnit(x, fg, main)}</svg>`;
+    emblemCache.set(x, s);
+  }
+  return s;
+}
+
+// ---- engines
+
+function sigKiln(k: Ink, s: SP): string {
+  const o: string[] = [], brass = s.accent(), ox = s.paint(), dk = mix(s.main, '#000000', 0.55);
+  o.push(R(11, 47, 40, 8.5, 2.5, k.u('blk'), 1.8)); // sump
+  o.push(R(4, 29, 52, 20, 3.5, ox, 2.2), coat(k, R(4, 29, 52, 9, 3.5, ox, 0))); // the long, low block in oxblood enamel
+  o.push(L('M8 31.6h44', '#fff', 1.2, 0.4), L('M8 36.2h44', '#000', 1, 0.25));
+  o.push(tube('M7 45.8H47', 3.6, '#5d6369', '#c8ced4', 0.35), L('M12 45.8h.1M20 45.8h.1M28 45.8h.1M36 45.8h.1M44 45.8h.1', '#22262a', 2.2)); // the cast exhaust log and its ports
+  o.push(pipe('M7 45.8Q2.5 46 2.5 54', 3.6, '#5d6369'));
+  o.push(C(57.5, 40, 4.4, s.trim(), 1.6), C(57.5, 40, 1.5, OL, 0)); // crank pulley
+  // the flat finned head: a full-length slab, fins along it
+  o.push(R(5.5, 20.5, 49, 9.5, 3, ox, 2));
+  for (let i = 0; i < 4; i++) o.push(L(`M8.5 ${f1(22.6 + i * 1.9)}h43`, dk, 0.9), L(`M8.5 ${f1(22 + i * 1.9)}h43`, mix(s.main, '#ffffff', 0.45), 0.5, 0.7));
+  // twin downdraft carbs with round brass air filters
+  for (const x of [21, 39]) {
+    o.push(R(x - 2.8, 10.5, 5.6, 10.5, 1.2, s.trim(), 1.4), L(`M${x - 1.4} 12v7`, '#fff', 0.8, 0.5));
+    o.push(E(x, 9.6, 8.4, 3.8, brass, 1.8), E(x, 8.4, 6.4, 2.1, mix(s.acc, '#ffffff', 0.45), 0.9), L(`M${x - 6} 10.6h12`, '#6b3f12', 0.7, 0.6), C(x, 8.1, 1.1, s.trim(), 0.8));
+  }
+  // six brass plug caps in a row with their leads to a loom
+  o.push(R(6.5, 13.4, 47, 2.6, 1.3, '#2a1a12', 1.2));
+  for (let i = 0; i < 6; i++) { const x = 9.5 + i * 8.2; o.push(L(`M${f1(x)} 15.6V19`, s.acc, 1.3), R(x - 1.3, 18.2, 2.6, 3, 0.8, brass, 0.9)); }
+  // the big brass Kiln oval on the block
+  o.push(E(30, 39.6, 10.5, 5.6, brass, 1.6), E(30, 39.6, 8.6, 4, dk, 0), E(30, 39.6, 8.6, 4, 'none', 0).replace('/>', ` stroke="${mix(s.acc, '#ffffff', 0.5)}" stroke-width=".5"/>`));
+  o.push(text(30, 41.4, 'KILN', 5, mix(s.acc, '#ffffff', 0.3), 0.3));
+  o.push(bolts([[8, 33], [52, 33], [8, 44], [52, 44]], s.trimC));
+  return o.join('');
+}
+
+function sigVesper(k: Ink, s: SP): string {
+  const o: string[] = [], blue = s.paint(), back = s.en('pb', mix(s.main, '#000000', 0.3));
+  o.push(R(14, 49, 30, 7, 2.5, k.u('blk'), 1.6)); // oil pan
+  o.push(pipe('M16 50Q9 54 3 52', 2.2, s.trimC), E(3, 52, 1.6, 2, OL, 0)); // the slim exhaust
+  // two stacked rotor housings: rear housing, centre plate, front housing (rounded peanut shapes)
+  o.push(R(18, 13, 40, 31, 13.5, back, 2.1));
+  o.push(L('M24 16.4h28', '#fff', 1, 0.3), L('M57 22v16', '#000', 1.2, 0.3));
+  o.push(R(14.5, 16.5, 40, 31, 13.5, k.u('pal'), 1.8));
+  o.push(R(10, 20.5, 40, 31, 13.5, blue, 2.2), coat(k, R(10, 20.5, 40, 14, 13.5, blue, 0)));
+  // the ram-air trumpet on top
+  o.push(P('M40 15.5L38.6 9Q37.6 5.2 33.5 4.2H52.5Q48.4 5.2 47.4 9L46 15.5Z', s.trim(), 1.7), E(43, 4.3, 9.4, 1.9, OL, 0), E(43, 4.2, 7.4, 1.1, '#2b3540', 0));
+  o.push(L('M39.6 12.5h7', '#fff', 0.9, 0.5));
+  // the window onto the rotor
+  const wx = 32, wy = 37;
+  o.push(C(wx, wy, 10.4, '#0b1426', 1.8));
+  const v = [0, 1, 2].map((i) => -Math.PI / 2 + 0.35 + (i * Math.PI * 2) / 3), R0 = 7.6, S = R0 * Math.sqrt(3);
+  o.push(P(`M${pt(wx, wy + 0.6, R0, v[0])}A${f1(S)} ${f1(S)} 0 0 1 ${pt(wx, wy + 0.6, R0, v[1])}A${f1(S)} ${f1(S)} 0 0 1 ${pt(wx, wy + 0.6, R0, v[2])}A${f1(S)} ${f1(S)} 0 0 1 ${pt(wx, wy + 0.6, R0, v[0])}Z`, s.trim(), 1.2));
+  o.push(C(wx, wy + 0.6, 2.4, '#2a3340', 1), C(wx, wy + 0.6, 0.9, s.glow, 0));
+  o.push(C(wx, wy, 10.4, 'none', 0).replace('/>', ` stroke="${s.glow}" stroke-width=".8" opacity=".7"/>`), L(`M${wx - 7} ${wy - 4}a8 8 0 0 1 6-5`, '#fff', 1.4, 0.55));
+  // the white "13" roundel, plug leads, pulley
+  o.push(C(16.5, 27.5, 5.6, s.accent(), 1.6), C(16.5, 27.5, 4.4, 'none', 0).replace('/>', ` stroke="${s.main}" stroke-width=".7"/>`), text(16.5, 29.9, '13', 6.2, s.main, -0.3));
+  o.push(L('M47 26q5-3 6-9M49 31q6-3 7-11', s.glow, 1.3), R(45.5, 24.5, 3, 3, 0.8, s.acc, 0.8), R(47.5, 29.5, 3, 3, 0.8, s.acc, 0.8));
+  o.push(C(48, 46, 4.2, s.trim(), 1.5), C(48, 46, 1.4, OL, 0));
+  return o.join('');
+}
+
+function sigBastion(k: Ink, s: SP): string {
+  const o: string[] = [], red = s.accent(), blk = s.paint();
+  // eight chrome stub stacks, four out of each side
+  for (let i = 0; i < 4; i++) {
+    const y = 34 + i * 3.6;
+    o.push(tube(`M7 ${f1(y)}L2 ${f1(y - 3.2)}`, 2.3, s.trimC, '#fff', 0.6), tube(`M57 ${f1(y)}L62 ${f1(y - 3.2)}`, 2.3, s.trimC, '#fff', 0.6));
+  }
+  o.push(vblock(k, 5, 59, blk), coat(k, P('M5 37L10 31H54L59 37V40H5Z', blk, 0)));
+  // red crinkle valve covers with BASTION lettering
+  const crk = k.raw('ck', `<pattern id="${k.uid}ck" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><circle cx=".5" cy=".5" r=".42" fill="#000" opacity=".28"/><circle cx="1.3" cy="1.2" r=".3" fill="#fff" opacity=".18"/></pattern>`);
+  // the blower: a black ribbed case under a polished scoop
+  o.push(R(23, 10.5, 18, 15, 2.5, k.u('blk'), 1.9));
+  o.push(L('M25.5 13.5h13M25.5 16.5h13M25.5 19.5h13M25.5 22.5h13', s.trimC, 0.9, 0.55));
+  o.push(P('M21 11.5L23 2.6Q23.5 1 25.4 1H38.6Q40.5 1 41 2.6L43 11.5Z', s.trim(), 1.9));
+  o.push(R(25, 3, 14, 4.8, 1.6, '#0b0d10', 0), L('M26.5 4.4h11M26.5 6.4h11', '#5b636c', 0.7), L('M23.4 9.8h17', '#fff', 1, 0.45));
+  for (const [cx, ang] of [[13.2, -8], [50.8, 8]] as const) {
+    o.push(`<g transform="translate(${cx} 25) rotate(${ang})">${R(-10.6, -4.6, 21.2, 9.2, 3.6, red, 2)}${R(-10.6, -4.6, 21.2, 9.2, 3.6, crk, 0)}${L('M-8 -2.5H6', '#fff', 1, 0.55)}${text(0, 2.1, 'BASTION', 3.3, '#fff4ea', 0.1)}</g>`);
+  }
+  // red coil and braided red leads
+  o.push(braid('M50 13C55 15 56 18 54 21', s.acc), braid('M48 13C45 15 44 18 42 21', s.acc));
+  o.push(R(46.6, 5, 5.2, 8.4, 1.6, red, 1.4), R(47.4, 3.5, 3.6, 2, 0.8, '#191b1e', 1));
+  o.push(frontDrive(32, 42, s.trim(), red));
+  o.push(plateEmblem('bastion8', 32, 52.4, 3.4, '#121417', s.acc, '#121417', 1.1));
+  return o.join('');
+}
+
+function sigHalo(k: Ink, s: SP): string {
+  const o: string[] = [], teal = s.accent(), fin = k.u('pal'), dk = '#5c636b';
+  // heat exchangers under each bank
+  o.push(R(6, 49, 15, 6, 2.5, k.u('steel'), 1.6), R(43, 49, 15, 6, 2.5, k.u('steel'), 1.6));
+  // the crankcase in the middle
+  o.push(R(21, 30, 22, 24, 4, s.paint(), 2), L('M24 44h16', '#000', 1, 0.25));
+  // two opposed banks of three finned cylinders, cylinder heads at the ends
+  for (const [x0, hx] of [[4, 1.5], [41, 57.5]] as const) {
+    o.push(R(x0, 30.5, 19, 19, 2.5, fin, 2));
+    for (let i = 0; i < 9; i++) { const x = x0 + 2.2 + i * 1.85; o.push(L(`M${f1(x)} 32v15`, dk, 0.8), L(`M${f1(x + 0.65)} 32v15`, '#ffffff', 0.45, 0.7)); }
+    o.push(L(`M${x0 + 1} 36.8h17M${x0 + 1} 43.2h17`, OL, 1.1));
+    o.push(R(hx, 29, 5, 22, 2.2, teal, 1.8), L(`M${hx + 1.4} 31v18`, '#fff', 0.8, 0.45));
+  }
+  // twin teal intake runners up to the plenum
+  o.push(tube('M13 31C13 22 16 17 22 15.5', 3.2, s.acc, '#dffcf4', 0.5), tube('M51 31C51 22 48 17 42 15.5', 3.2, s.acc, '#dffcf4', 0.5));
+  // the central fan shroud with the ring-shaped Halo emblem
+  o.push(R(19, 15, 26, 17, 6, teal, 2), coat(k, R(19, 15, 26, 7, 6, teal, 0)));
+  o.push(C(32, 21.5, 10.5, s.trim(), 2), C(32, 21.5, 8.6, '#101418', 1));
+  let bl = '';
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2; bl += `M${pt(32, 21.5, 3, a)}Q${pt(32, 21.5, 6.4, a + 0.3)} ${pt(32, 21.5, 8.2, a + 0.75)}`; }
+  o.push(L(bl, '#9aa3ab', 1.2));
+  o.push(C(32, 21.5, 4.2, s.trim(), 1.2), `<circle cx="32" cy="21.5" r="2.6" fill="none" stroke="${s.acc}" stroke-width="1.3"/>`, C(32, 21.5, 0.9, s.glow, 0));
+  o.push(L('M25 15.6a10 10 0 0 1 9-4', '#fff', 1.3, 0.55));
+  return o.join('');
+}
+
+function sigAurora(k: Ink, s: SP): string {
+  const o: string[] = [], gold = k.u('gold');
+  const pearl = k.raw('pl', lin(k.uid + 'pl', [[0, '#ffffff'], [0.32, '#f3f1ea'], [0.52, '#dcd3c3'], [0.68, '#f1ecff'], [0.84, '#e3f6f8'], [1, '#9e978a']]));
+  const pc = k.raw('pc', `<pattern id="${k.uid}pc" width="3.4" height="3.4" patternUnits="userSpaceOnUse"><rect width="3.4" height="3.4" fill="#efeae0"/><path d="M0 3.4L3.4 0M-1 1L1 -1M2.4 4.4L4.4 2.4" stroke="#d2cabb" stroke-width="1.1"/></pattern>`);
+  o.push(headers(5, -1, 38, k.u('ti'), 2.2));
+  o.push(vblock(k, 5, 59, pearl));
+  for (const x of [25.5, 29, 32.5, 36, 39.5].map((v) => v - 0.6)) o.push(tube(`M${x} 18V26`, 2.2, s.trimC, '#fff', 0.55));
+  // the pearl carbon cover with gold W cam covers and the sunburst
+  o.push(R(7, 5, 50, 15, 6.5, pc, 2.2), R(7, 5, 50, 15, 6.5, k.u('sheen'), 0));
+  // the gold cam covers, each embossed with the W of the twelve
+  for (const x0 of [10, 38]) o.push(R(x0, 8, 16, 9, 3.6, gold, 1.6), L(`M${x0 + 2.5} 10.5l2.6 4.2l2.9-3.4l2.9 3.4l2.6-4.2`, '#8a5a0c', 1.1), L(`M${x0 + 2} 9.4h11`, '#fff', 0.8, 0.6));
+  o.push(plateEmblem('aurora12', 32, 12.5, 5, '#fbf7ec', '#c8a34a', '#fff6cf', 1.4));
+  // the glowing cyan cell beside it and its orange HV loops
+  o.push(pipe('M51 33C52 26 47 24 44 27.5', 2, HV), pipe('M57 33C59 21 49 17 45 21', 2, HV));
+  const cell = k.raw('cl', lin(k.uid + 'cl', [[0, '#0a2a36'], [0.5, '#0e4252'], [1, '#062029']], 1, 0));
+  o.push(R(47.5, 33, 14, 21, 4, cell, 1.9));
+  o.push(R(50, 36, 9, 15, 2.5, s.glow, 0).replace('/>', ' opacity=".35"/>'), R(51.5, 37.5, 6, 12, 2, s.glow, 0));
+  o.push(L('M51.5 41.5h6M51.5 45.5h6', '#0e4252', 1), R(51, 31.2, 7, 2.4, 1, gold, 1));
+  o.push(frontDrive(30, 42, gold, s.trim()));
+  return o.join('');
+}
+
+// ---- tires
+
+/** A signature tyre: the back face, the tread band and the front face, with tread marks on the visible band. */
+function sigTyre(k: Ink, w: number, RR: number, tread: 'chevron' | 'sipe' | 'grooves' | 'slick' | 'low') {
+  const cy = 33, cx = 31 - w / 2, o: string[] = [];
+  const rub = k.raw('rb', lin(k.uid + 'rb', [[0, '#4d4843'], [0.38, '#262321'], [1, '#0b0a09']]));
+  o.push(C(cx + w, cy, RR, '#141211', 2.2));
+  o.push(`<rect x="${f1(cx)}" y="${cy - RR}" width="${w}" height="${2 * RR}" fill="#141211"/>` + L(`M${f1(cx)} ${cy - RR}h${w}M${f1(cx)} ${cy + RR}h${w}`, OL, 2.2));
+  let tm = '';
+  for (let a = -1.35; a <= 1.36; a += tread === 'sipe' ? 0.13 : 0.22) {
+    const x = cx + Math.cos(a) * RR, y = cy + Math.sin(a) * RR;
+    if (tread === 'chevron') tm += `M${f1(x + 0.5)} ${f1(y + 1)}L${f1(x + w / 2)} ${f1(y - 1.3)}L${f1(x + w - 0.3)} ${f1(y + 1)}`;
+    else if (tread === 'sipe') tm += `M${f1(x + 0.6)} ${f1(y)}l${f1(w - 1)} ${f1(-0.8)}`;
+  }
+  if (tm) o.push(L(tm, '#020202', tread === 'sipe' ? 0.6 : 1.3), L(tm, '#5d5650', 0.4, 0.5, ' transform="translate(0 -.7)"'));
+  if (tread === 'grooves') for (const f of [0.36, 0.68]) o.push(L(arcD(cx + w * f, cy, RR, -1.35, 1.35), '#020202', 1.3));
+  if (tread === 'slick' || tread === 'low') o.push(L(arcD(cx + w * 0.55, cy, RR - 0.6, -1.1, 0.5), '#9d958d', 1.4, 0.55));
+  o.push(C(cx, cy, RR, rub, 2.2));
+  o.push(L(arcD(cx, cy, RR - 3, -2.75, -1.75), '#8d857c', 2.4, 0.75)); // the sidewall's gloss from the top-left light
+  return { cx, cy, s: o.join('') };
+}
+/** Brake disc and a calliper in colour c behind the spokes. */
+const brake = (cx: number, cy: number, r: number, c: string) =>
+  C(cx, cy, r, '#6e747b', 1) + ring(cx, cy, r - 2.4, '#2a2d31', 1.3, ' stroke-dasharray="1.2 1.8"') + pipe(`M${pt(cx, cy, r - 2, -1.05)}A${f1(r - 2)} ${f1(r - 2)} 0 0 1 ${pt(cx, cy, r - 2, -0.15)}`, 4.2, c);
+
+function sigGraphite(k: Ink, s: SP): string {
+  const rim = 16.5, { cx, cy, s: tyre } = sigTyre(k, 6, 26, 'chevron'), o = [tyre];
+  o.push(arcText(k, 'tx', arcD(cx, cy, 21.4, -2.7, -0.44), 'GRAPHITE', 4.3, s.acc, 0.5));
+  o.push(arcText(k, 'tb', arcD(cx, cy, 23.6, 2.45, 0.69, 0), 'STREET COMP', 2.8, mix(s.acc, '#000000', 0.15), 0.3));
+  o.push(C(cx, cy, rim, '#16191c', 2), brake(cx, cy, rim - 1.6, s.acc));
+  const gm = k.raw('gm', lin(k.uid + 'gm', [[0, '#7d858e'], [0.5, '#4a5058'], [1, '#2a2e33']]));
+  o.push(spokes(6, cx, cy, 4, rim - 1.8, 3.6, gm, -Math.PI / 2));
+  let hl = ''; for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i / 6) * Math.PI * 2; hl += `M${pt(cx - 0.5, cy - 0.5, 5, a)}L${pt(cx - 0.5, cy - 0.5, rim - 3, a)}`; }
+  o.push(L(hl, '#c4cbd2', 0.7, 0.5));
+  o.push(ring(cx, cy, rim - 0.9, OL, 4.2), ring(cx, cy, rim - 0.9, gm, 2.6), ring(cx, cy, rim + 0.2, s.acc, 0.9)); // the lip and its yellow pinstripe
+  o.push(L(arcD(cx, cy, rim - 0.9, -2.6, -1.9), s.trimC, 1.2, 0.8));
+  o.push(plateEmblem('graphite', cx, cy, 4.6, s.trim(), s.acc, '#2a2d33', 1.4));
+  return o.join('');
+}
+
+function sigMistral(k: Ink, s: SP): string {
+  const rim = 13.5, { cx, cy, s: tyre } = sigTyre(k, 5, 27, 'sipe'), o = [tyre];
+  // the white wall with blue wave lettering
+  const ww = k.raw('ww', lin(k.uid + 'ww', [[0, '#ffffff'], [0.6, '#e2eaf0'], [1, '#aebdca']]));
+  o.push(ring(cx, cy, 19.6, OL, 7.6), ring(cx, cy, 19.6, ww, 6.2));
+  o.push(arcText(k, 'tx', arcD(cx, cy, 18.3, -2.75, -0.4), 'MISTRAL', 4, s.acc, 0.6));
+  o.push(`<path d="${arcD(cx, cy, 19.8, 0.5, 2.65)}" stroke="${s.acc}" stroke-width=".9" fill="none" stroke-dasharray="3 1.2"/>`, L(arcD(cx, cy, 21.9, 0.6, 2.55), s.glow, 0.7, 0.9));
+  // the white turbine-fan wheel with blue-edged vanes
+  const wf = k.raw('wf', lin(k.uid + 'wf', [[0, '#ffffff'], [0.55, '#dfe7ee'], [1, '#93a6b8']]));
+  o.push(C(cx, cy, rim, wf, 2), C(cx, cy, rim - 2.2, '#1a2633', 0.8));
+  let v = '';
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; v += `M${pt(cx, cy, 4, a)}Q${pt(cx, cy, 8, a + 0.32)} ${pt(cx, cy, rim - 2.2, a + 0.75)}`; }
+  o.push(L(v, s.acc, 2.3), L(v, '#f4f8fb', 1.1));
+  o.push(ring(cx, cy, rim - 1, s.trim(), 1.4));
+  o.push(C(cx, cy, 4.6, wf, 1.4), `<g transform="translate(${f1(cx)} ${f1(cy)}) scale(2.9)">${emblemUnit('mistral', s.acc, '#ffffff')}</g>`);
+  return o.join('');
+}
+
+function sigTalon(k: Ink, s: SP): string {
+  const rim = 14, { cx, cy, s: tyre } = sigTyre(k, 12, 25, 'grooves'), o = [tyre];
+  // the wrinkled soft sidewall
+  let wr = '';
+  for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2 + 0.1; wr += `M${pt(cx, cy, rim + 1.4, a)}Q${pt(cx, cy, rim + 3.6, a + 0.08)} ${pt(cx, cy, rim + 5.6, a - 0.02)}`; }
+  o.push(L(wr, '#050505', 1), L(wr, '#6a625a', 0.5, 0.55, ' transform="translate(-.5 -.5)"'));
+  o.push(arcText(k, 'tx', arcD(cx, cy, 21.2, -2.75, -0.38), 'TALON', 5, s.acc, 0.9));
+  o.push(arcText(k, 'tb', arcD(cx, cy, 22, 2.5, 0.64, 0), 'DRAG RADIAL', 2.7, mix(s.acc, '#000000', 0.2), 0.3));
+  // the polished skinny-spoke drag wheel with an orange beadlock ring
+  o.push(C(cx, cy, rim, '#121416', 2));
+  o.push(spokes(5, cx, cy, 3.2, rim - 2, 1.05, s.trim(), -Math.PI / 2, 0.12), spokes(5, cx, cy, 3.2, rim - 2, 1.05, s.trim(), -Math.PI / 2, -0.12));
+  o.push(ring(cx, cy, rim - 1.4, OL, 4), ring(cx, cy, rim - 1.4, s.trim(), 2.6));
+  o.push(ring(cx, cy, rim + 0.9, OL, 3.8), ring(cx, cy, rim + 0.9, s.accent(), 2.4));
+  let b = ''; for (let i = 0; i < 16; i++) b += `<circle cx="${f1(cx + Math.cos((i / 16) * Math.PI * 2) * (rim + 0.9))}" cy="${f1(cy + Math.sin((i / 16) * Math.PI * 2) * (rim + 0.9))}" r=".55" fill="#fff2e6"/>`;
+  o.push(b);
+  o.push(C(cx, cy, 3.6, s.trim(), 1.4), C(cx, cy, 1.4, s.acc, 0));
+  return o.join('');
+}
+
+function sigSilica(k: Ink, s: SP): string {
+  const rim = 17, w = 8, { cx, cy, s: tyre } = sigTyre(k, w, 26, 'slick'), o = [tyre];
+  // heat shimmer off the tread
+  o.push(L(`M${f1(cx + 26 + w + 1.5)} 18q2 3 0 6t0 6t0 6t0 6M${f1(cx + 26 + w + 4)} 24q1.6 2.6 0 5.2t0 5.2t0 5.2`, s.glow, 1, 0.55));
+  o.push(ring(cx, cy, 24, OL, 3.2), ring(cx, cy, 24, s.accent(), 1.9)); // the magenta sidewall stripe
+  o.push(arcText(k, 'tx', arcD(cx, cy, 19.6, -2.7, -0.44), 'SILICA', 4, '#ffffff', 0.9));
+  o.push(L(arcD(cx, cy, 25, -2.6, -1.9), '#fff', 1.1, 0.5)); // the slick's gloss
+  // the black centre-lock wheel with thin Y-spokes and a magenta nut
+  const bw = k.raw('bw', lin(k.uid + 'bw', [[0, '#5a616a'], [0.4, '#262a30'], [1, '#0c0e10']]));
+  o.push(C(cx, cy, rim, '#0d0f11', 2), brake(cx, cy, rim - 1.8, s.acc));
+  let y = '';
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i / 5) * Math.PI * 2; y += `M${pt(cx, cy, 4, a)}L${pt(cx, cy, 9, a)}M${pt(cx, cy, rim - 1.6, a - 0.2)}L${pt(cx, cy, 9, a)}L${pt(cx, cy, rim - 1.6, a + 0.2)}`; }
+  o.push(pipe(y, 1.7, bw), L(y, '#8a929b', 0.5, 0.6));
+  o.push(ring(cx, cy, rim - 0.8, OL, 3.8), ring(cx, cy, rim - 0.8, bw, 2.4), L(arcD(cx, cy, rim - 0.8, -2.7, -1.9), '#cfd5da', 1, 0.7));
+  let hx = ''; for (let i = 0; i < 6; i++) hx += `${i ? 'L' : 'M'}${pt(cx, cy, 4.4, (i / 6) * Math.PI * 2)}`;
+  o.push(P(hx + 'Z', s.accent(), 1.4), C(cx, cy, 1.8, s.trim(), 0.8));
+  return o.join('');
+}
+
+function sigNova(k: Ink, s: SP): string {
+  const rim = 20, { cx, cy, s: tyre } = sigTyre(k, 7, 26, 'low'), o = [tyre];
+  o.push(L(arcD(cx, cy, 23, -2.5, -0.7), s.acc, 0.9, 0.9, ' stroke-dasharray="2.4 1 .8 1"'));
+  // the carbon monoblock
+  const cb = k.raw('cb', `<pattern id="${k.uid}cb" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><rect width="3.2" height="3.2" fill="#121624"/><path d="M0 3.2L3.2 0M-1 1L1 -1M2.2 4.2L4.2 2.2" stroke="#2f2a4e" stroke-width="1.1"/></pattern>`);
+  o.push(C(cx, cy, rim, cb, 2), C(cx, cy, rim, k.u('sheen'), 0));
+  // the aero disc carved into five violet turbine blades
+  const vi = s.accent();
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i / 5) * Math.PI * 2;
+    o.push(P(`M${pt(cx, cy, 5, a)}Q${pt(cx, cy, 12, a + 0.25)} ${pt(cx, cy, rim - 2.2, a + 0.95)}L${pt(cx, cy, rim - 2.2, a + 1.3)}Q${pt(cx, cy, 10, a + 0.75)} ${pt(cx, cy, 5, a + 0.62)}Z`, vi, 1.2));
+    o.push(L(`M${pt(cx, cy, 6, a + 0.12)}Q${pt(cx, cy, 12, a + 0.37)} ${pt(cx, cy, rim - 3, a + 1.02)}`, s.glow, 0.7, 0.8));
+  }
+  // the glowing violet lip
+  o.push(ring(cx, cy, rim, s.glow, 3.2, ' opacity=".35"'), ring(cx, cy, rim - 0.3, s.glow, 1.1));
+  o.push(C(cx, cy, 6.4, s.trim(), 1.4), C(cx, cy, 5, '#0e1420', 0.8), `<g transform="translate(${f1(cx)} ${f1(cy)}) scale(4)">${emblemUnit('nova', s.glow, '#0e1420')}</g>`);
+  return o.join('');
+}
+
+// ---- turbos
+
+function sigHornet(k: Ink, s: SP): string {
+  const o: string[] = [], cx = 28, cy = 35, r = 17;
+  const hz = k.raw('hz', `<pattern id="${k.uid}hz" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="5" height="5" fill="${s.main}"/><rect width="2.4" height="5" fill="${s.acc}"/></pattern>`);
+  const sh = k.raw('sh', lin(k.uid + 'sh', [[0, '#ffffff', 0.35], [0.45, '#ffffff', 0], [0.7, '#000000', 0.1], [1, '#000000', 0.45]]));
+  // the outlet pipe and its yellow coupler
+  o.push(tube('M51 20.5H55Q59 20.5 59 16V6', 4.2, '#24272b', '#8a9199', 0.4), R(55.8, 8, 6.4, 4.2, 1.4, s.paint(), 1.3));
+  o.push(C(cx - 8, cy + 10, 10, k.u('blk'), 2)); // turbine housing
+  o.push(P(volute(cx, cy, r), hz, 2.2), P(volute(cx, cy, r), sh, 0));
+  o.push(R(cx + r + 5, cy - r - 2.5, 4, r * 0.3 + 5, 1.2, s.paint(), 1.4));
+  // the centre section's ball-bearing ring
+  o.push(C(cx, cy, r * 0.62, s.trim(), 1.8));
+  let b = ''; for (let i = 0; i < 12; i++) b += `<circle cx="${f1(cx + Math.cos((i / 12) * Math.PI * 2) * r * 0.535)}" cy="${f1(cy + Math.sin((i / 12) * Math.PI * 2) * r * 0.535)}" r=".75" fill="#fff" stroke="${OL}" stroke-width=".35"/>`;
+  o.push(b);
+  // the short black inlet behind a mesh guard
+  const mesh = k.raw('ms', `<pattern id="${k.uid}ms" width="1.7" height="1.7" patternUnits="userSpaceOnUse"><rect width="1.7" height="1.7" fill="#0b0c0e"/><path d="M0 0H1.7M0 0V1.7" stroke="#8c949c" stroke-width=".5"/></pattern>`);
+  o.push(C(cx, cy, r * 0.44, '#191a1c', 1.6), C(cx, cy, r * 0.36, mesh, 0.9), L(`M${cx - 3.4} ${cy - 2.6}a4.5 4.5 0 0 1 4-2`, '#fff', 0.9, 0.6));
+  // the hornet emblem on a black plate
+  o.push(plateEmblem('hornet', 9, 14, 6.2, '#151515', s.main, '#151515', 1.4));
+  return o.join('');
+}
+
+function sigTyphoon(k: Ink, s: SP): string {
+  const o: string[] = [], cx = 26, cy = 35, r = 20;
+  const gun = k.raw('gn', lin(k.uid + 'gn', [[0, '#a7b0bd'], [0.35, '#5b6575'], [0.7, s.main], [1, '#1b2028']]));
+  // the thick cyan charge pipe
+  o.push(tube('M49 18H55Q60 18 60 23V48', 5.4, s.acc, '#d9f6ff', 0.5), R(56.6, 26, 6.8, 4, 1.4, s.trim(), 1.3), R(56.6, 40, 6.8, 4, 1.4, s.trim(), 1.3));
+  o.push(C(cx - 9, cy + 11, 10.5, k.u('steel'), 2));
+  o.push(P(volute(cx, cy, r), gun, 2.4));
+  // brushed spiral lines following the housing
+  let sp = '';
+  for (const f of [0.8, 0.9]) { sp += `M${pt(cx, cy, r * f, -1.2)}`; for (let i = 1; i <= 16; i++) { const a = -1.2 + (i / 16) * 4.4; sp += `L${pt(cx, cy, r * (f + 0.06 * (i / 16)), a)}`; } }
+  o.push(L(sp, '#e3e9ef', 0.6, 0.45));
+  o.push(R(cx + r + 5, cy - r - 2.5, 4, r * 0.3 + 5, 1.2, s.trim(), 1.4));
+  o.push(C(cx, cy, r * 0.62, gun, 1.9));
+  // the huge cyan-anodised inlet
+  const cy2 = k.raw('cy', lin(k.uid + 'cy', [[0, '#d6f6ff'], [0.4, s.acc], [1, '#0d5c78']]));
+  o.push(ring(cx, cy, r * 0.5, OL, 5.6), ring(cx, cy, r * 0.5, cy2, 4));
+  const ri = r * 0.4;
+  o.push(C(cx, cy, ri, '#0d1116', 1.2));
+  let q = '';
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; q += `M${f1(cx)} ${f1(cy)}Q${pt(cx, cy, ri * 0.7, a + 0.5)} ${pt(cx, cy, ri, a + 0.9)}`; }
+  o.push(L(q, s.glow, 1.2), C(cx, cy, 2.2, '#e9eef2', 0.8));
+  o.push(L(arcD(cx, cy, r * 0.5, -2.7, -1.6), '#fff', 1.2, 0.7));
+  // the big blow-off valve on the outlet
+  o.push(R(37, 4, 11, 10.5, 3, s.trim(), 1.8), R(38.8, 1.6, 7.4, 3.6, 1.4, s.accent(), 1.3), L('M39 8h7', '#000', 0.8, 0.3), R(40.5, 13.5, 4, 3.5, 0.5, '#2a3038', 1.1));
+  o.push(plateEmblem('typhoon', 10, 12, 5, '#1b2028', s.acc, '#1b2028', 1.3));
+  return o.join('');
+}
+
+function sigGemini(k: Ink, s: SP): string {
+  const o: string[] = [], cx = 31, cy = 31, r = 16.5, green = s.accent();
+  // the twin scrolls (one green, one white) and the Y-pipe that joins them
+  o.push(pipe('M12 49L19 56.5M28 52L22 56.5M20.5 57V63', 3.4, s.trimC));
+  o.push(C(13, 45, 8, green, 2), C(13, 45, 4, '#0f1a14', 1), C(27.5, 49, 8, s.paint(), 2), C(27.5, 49, 4, '#151a1e', 1));
+  o.push(L('M8.5 40.5a6 6 0 0 1 6-2.5M23 44.5a6 6 0 0 1 6-2.5', '#fff', 1, 0.6));
+  o.push(P(volute(cx, cy, r), k.u('pal'), 2.2), P(volute(cx, cy, r), k.u('sheen'), 0));
+  o.push(R(cx + r + 5, cy - r - 2.5, 4, r * 0.3 + 5, 1.2, green, 1.4));
+  o.push(C(cx, cy, r * 0.6, s.trim(), 1.8), ring(cx, cy, r * 0.47, green, 1.8));
+  // the green compressor wheel
+  const ri = r * 0.4;
+  o.push(C(cx, cy, ri, '#0c1510', 1.3));
+  let q = '';
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; q += `M${f1(cx)} ${f1(cy)}Q${pt(cx, cy, ri * 0.7, a + 0.5)} ${pt(cx, cy, ri, a + 0.9)}`; }
+  o.push(L(q, s.glow, 1.4), C(cx, cy, 1.9, green, 0.7));
+  o.push(L(arcD(cx, cy, r * 0.82, -2.75, -1.75), '#fff', 1.5, 0.6));
+  // the twin-star badge
+  o.push(R(43, 41, 15, 9, 3, '#13201a', 1.4), `<g transform="translate(50.5 45.5) scale(3.6)">${emblemUnit('gemini', '#ffffff', '#13201a')}</g>`, `<g transform="translate(52 47) scale(1.6)">${emblemUnit('nova', s.glow, '#13201a')}</g>`);
+  return o.join('');
+}
+
+function sigCyclone(k: Ink, s: SP): string {
+  const o: string[] = [], pu = s.accent();
+  // the belt over the pulley, running down to the crank
+  o.push(pipe('M2.6 27L4.6 52M15.4 27L13.4 52', 2.2, mix(s.acc, '#000000', 0.25)), C(9, 52, 5, '#1a1420', 1.8), ring(9, 52, 3.8, mix(s.acc, '#000000', 0.25), 2.2), C(9, 52, 1.6, s.trimC, 0.8));
+  // the ribbed polished case
+  o.push(R(13, 12, 44, 30, 5.5, k.u('pal'), 2.2), coat(k, R(13, 12, 44, 10, 5.5, '#fff', 0)));
+  o.push(L('M18 14.8h34M18 17.4h34M18 20h34', '#5d6a76', 0.8, 0.8), L('M18 14.1h34M18 16.7h34M18 19.3h34', '#fff', 0.5, 0.8));
+  o.push(bolts([[16.5, 15.5], [53.5, 15.5], [16.5, 38.5], [53.5, 38.5]], '#3b444d'));
+  // the window onto the two helical rotors
+  o.push(R(18.5, 22, 33, 15, 3, '#0d1014', 1.6));
+  let h1 = '', h2 = '';
+  for (let x = 20.5; x < 50; x += 2.6) { h1 += `M${f1(x)} 23.6l2.4 5.4`; h2 += `M${f1(x + 2.4)} 30l-2.4 5.4`; }
+  o.push(R(19.8, 23.4, 30.4, 5.8, 2.6, s.trim(), 0.8), L(h1, '#59626c', 1), R(19.8, 29.8, 30.4, 5.8, 2.6, mix(s.acc, '#ffffff', 0.35), 0.8), L(h2, mix(s.acc, '#000000', 0.45), 1));
+  o.push(L('M21 24.5l7 10M30 24.5l3 4.4', '#fff', 1, 0.35));
+  // the purple snout and the pulley with its belt
+  o.push(P('M13.5 19L6 22V31L13.5 35Z', pu, 1.8));
+  o.push(C(9, 26.5, 7, '#1a1420', 1.8), ring(9, 26.5, 5.6, pu, 2.6), C(9, 26.5, 3.4, s.trim(), 1.2), C(9, 26.5, 1, OL, 0));
+  // the purple inlet facing out, with its throttle blade
+  o.push(R(13, 41, 44, 6, 2.5, k.u('blk'), 1.8));
+  o.push(C(47, 47, 10, pu, 2), ring(47, 47, 8.4, mix(s.acc, '#ffffff', 0.4), 0.8), C(47, 47, 6.6, '#0e0b14', 1.2));
+  o.push(L('M42.5 51.4L51.5 42.6', s.trimC, 1.8), C(47, 47, 1.4, s.trimC, 0.6), L('M40.5 42a8 8 0 0 1 6-4', '#fff', 1.2, 0.6));
+  o.push(plateEmblem('cyclone', 26, 47, 4.6, '#1a1420', s.glow, '#1a1420', 1.3));
+  return o.join('');
+}
+
+function sigLumina(k: Ink, s: SP): string {
+  const o: string[] = [], cx = 33, cy = 31, r = 16.5;
+  const wh = k.raw('wh', lin(k.uid + 'wh', [[0, '#ffffff'], [0.45, '#eef1f6'], [0.75, '#c3cbd6'], [1, '#8a94a3']]));
+  // the slim orange HV cable
+  o.push(pipe('M8 44C2 36 4 22 13 17', 1.6, HV), R(11, 13.5, 5.5, 5, 1.4, '#2a2f36', 1.1));
+  // the electric motor pod on the shaft, its coil rings lit teal
+  o.push(R(4, 40, 24, 15, 6, '#1e232a', 2), coat(k, R(4, 40, 24, 6, 6, '#fff', 0)));
+  for (const x of [10, 15, 20]) o.push(L(`M${x} 41.5v12`, s.acc, 3.2, 0.35), L(`M${x} 41.5v12`, s.glow, 1.3));
+  o.push(R(26, 43, 6, 9, 1.5, s.trim(), 1.3));
+  o.push(P(volute(cx, cy, r), wh, 2.2));
+  o.push(R(cx + r + 5, cy - r - 2.5, 4, r * 0.3 + 5, 1.2, s.trim(), 1.4));
+  o.push(C(cx, cy, r * 0.6, wh, 1.8));
+  // the lit teal inlet
+  const ri = r * 0.4;
+  const lit = k.raw('lt', rad(k.uid + 'lt', [[0, '#e8fffc', 1], [0.5, s.glow, 1], [1, s.acc, 1]]));
+  o.push(ring(cx, cy, ri + 1.3, s.glow, 3.4, ' opacity=".45"'), C(cx, cy, ri, lit, 1.4));
+  let q = '';
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; q += `M${f1(cx)} ${f1(cy)}Q${pt(cx, cy, ri * 0.7, a + 0.5)} ${pt(cx, cy, ri, a + 0.9)}`; }
+  o.push(L(q, '#0a5e58', 1.1), C(cx, cy, 1.6, '#ffffff', 0));
+  o.push(L(arcD(cx, cy, r * 0.82, -2.75, -1.75), '#fff', 1.5, 0.8));
+  // the ring-of-light badge
+  o.push(plateEmblem('lumina', 48, 46, 5.2, '#1e232a', s.glow, '#1e232a', 1.3));
+  return o.join('');
+}
+
+const SIG_DRAW: Record<SigId, (k: Ink, s: SP) => string> = {
+  kiln6: sigKiln, vesper13: sigVesper, bastion8: sigBastion, halo6: sigHalo, aurora12: sigAurora,
+  graphite: sigGraphite, mistral: sigMistral, talon: sigTalon, silica: sigSilica, nova: sigNova,
+  hornet: sigHornet, typhoon: sigTyphoon, gemini: sigGemini, cyclone: sigCyclone, lumina: sigLumina,
+};
+
+/** The maker's light behind a signature part: a glow that brightens with the tier, rays from T7, prism rays at T10. */
+function sigBacklight(k: Ink, s: SP): string {
+  const t = k.t, g = k.raw('sg', rad(k.uid + 'sg', [[0, s.glow, 1], [0.5, s.glow, 0.34], [1, s.glow, 0]]));
+  let o = `<circle cx="32" cy="34" r="31" fill="${g}" opacity="${SIG_GLOW[t]}"/>`;
+  // Sport tiers and up: an orbit ring in the maker's accent (dashed at T4–6, solid and doubled from T9)
+  if (t >= 4) o += ring(32, 34, 29.5, t >= 9 ? s.glow : s.acc, t >= 7 ? 1.1 : 0.9, ` opacity="${f1(0.35 + (t - 4) * 0.07)}"${t <= 6 ? ' stroke-dasharray="5 2.5"' : ''}`);
+  if (t >= 9) o += ring(32, 34, 31.2, s.glow, 0.6, ' opacity=".5"');
+  if (t >= 7) {
+    const n = t >= 9 ? 16 : 12;
+    let p = '';
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.2; p += `M${pt(32, 34, i % 2 ? 23 : 21, a)}L${pt(32, 34, 28 + (t - 7) + (i % 2 ? 0 : 2), a)}`; }
+    o += `<path d="${p}" stroke="${t >= 10 ? k.u('prism') : s.glow}" stroke-width="${t >= 9 ? 2 : 1.6}" stroke-linecap="round" opacity="${f1(0.3 + (t - 7) * 0.1)}"/>`;
+  }
+  return o;
+}
+/** The aura (a soft halo in the maker's glow round the silhouette) and the rim light on its lower-right edge. */
+function sigFilter(k: Ink, s: SP): string {
+  const t = k.t;
+  return k.raw('fx', `<filter id="${k.uid}fx" x="-.15" y="-.15" width="1.3" height="1.3" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="${f1(0.5 + t * 0.07)}"/><feGaussianBlur stdDeviation="${f1(1 + t * 0.09)}" result="b"/><feFlood flood-color="${s.glow}" flood-opacity="${f1(0.5 + t * 0.045)}"/><feComposite in2="b" operator="in" result="a"/><feOffset in="SourceAlpha" dx="-1" dy="-1" result="o"/><feComposite in="SourceAlpha" in2="o" operator="out" result="e"/><feFlood flood-color="${mix(s.glow, '#ffffff', 0.3)}" flood-opacity=".85"/><feComposite in2="e" operator="in" result="r"/><feMerge><feMergeNode in="a"/><feMergeNode in="SourceGraphic"/><feMergeNode in="r"/></feMerge></filter>`);
+}
+/** Prototype-tier sparkle: two glints in the maker's glow (T9+). */
+const sigSparkle = (k: Ink, s: SP) => (k.t >= 9 ? glint(8, 13, 3.6, mix(s.glow, '#ffffff', 0.5)) + glint(57, 52, 2.8, s.glow, 0.9) : '');
+
 // ---------------------------------------------------------------- quality
 
 /** Diamond (Polished) and five-point star (Mint), centred on (x, y), radius r. Shapes differ, not only colours. */
@@ -654,19 +1146,26 @@ function finish(k: Ink, q: Quality, artId: string): string {
 export interface PartSvgOpts {
   /** Draw the tier numeral and quality mark inside the art (for places without an HTML tile). */
   badge?: boolean;
+  /** 1.21: a signature part's id: its own drawing in place of the family's ladder art. */
+  x?: SigId;
 }
+/** A valid signature id or nothing (anything else draws the plain part). */
+const sigOf = (x: unknown): SigId | undefined => (isSigId(x) ? x : undefined);
 
 let uidN = 0;
-function buildSvg(f: Family, t: number, q: Quality, uid: string, badge: boolean, standalone: boolean, flat = false): string {
+function buildSvg(f: Family, t: number, q: Quality, uid: string, badge: boolean, standalone: boolean, flat = false, x?: SigId): string {
   const k = tierIdx(t);
-  const ink = new Ink(uid, k, FAMILIES[f].color, flat);
+  const sx = flat ? undefined : sigOf(x);
+  const ink = new Ink(uid, k, FAMILIES[f].color, flat, !!sx);
+  const sp = sx ? sigCtx(ink, sx) : undefined;
   const s = SCALE[k];
   const artId = `${uid}art`;
-  const art = DRAW[f](ink);
+  const art = sx && sp ? SIG_DRAW[sx](ink, sp) + (k >= 10 ? crown(ink, 32, -1) : '') : DRAW[f](ink);
   const shadow = flat ? '' : `<ellipse cx="32" cy="59" rx="${f1(24 * s)}" ry="3.6" fill="${ink.u('shadow')}"/>`;
-  const body = `<g${flat ? '' : ` id="${artId}"`} transform="translate(32 34) scale(${s}) translate(-32 -34)">${art}</g>`;
-  const back = backlight(ink);
-  const fin = finish(ink, q, artId);
+  let body = `<g${flat ? '' : ` id="${artId}"`} transform="translate(32 34) scale(${s}) translate(-32 -34)">${art}</g>`;
+  if (sp) body = `<g filter="${sigFilter(ink, sp)}">${body}</g>`; // the maker's aura and rim light round the silhouette
+  const back = sp ? sigBacklight(ink, sp) : backlight(ink);
+  const fin = finish(ink, q, artId) + (sp ? sigSparkle(ink, sp) : '');
   let b = '';
   if (badge) {
     const wide = k >= 10;
@@ -679,21 +1178,24 @@ function buildSvg(f: Family, t: number, q: Quality, uid: string, badge: boolean,
 /** A part illustration as inline SVG. Signature kept stable for other screens: `partSvg(family, tier, quality)`. */
 export function partSvg(f: Family, t: number, q: Quality, opts: PartSvgOpts = {}): string {
   // inline SVGs share the document's id space: give each its own gradient ids
-  return buildSvg(f, t, q, `i${uidN = (uidN + 1) % 1e6}`, !!opts.badge, false);
+  return buildSvg(f, t, q, `i${uidN = (uidN + 1) % 1e6}`, !!opts.badge, false, false, opts.x);
 }
 
-/** The cache key of a part's art: one image per family, tier and quality (vector: the browser rasterises per size and DPR). */
-export const partArtKey = (f: Family, t: number, q: Quality) => `${f}:${tierIdx(t)}:${q}`;
+/**
+ * The cache key of a part's art: one image per family, tier and quality (vector: the browser rasterises per size and
+ * DPR), and per signature part: a signature never shares an image with a plain part.
+ */
+export const partArtKey = (f: Family, t: number, q: Quality, x?: SigId) => { const sx = sigOf(x); return `${f}:${tierIdx(t)}:${q}${sx ? `:${sx}` : ''}`; };
 const urlCache = new Map<string, string>();
 /**
  * The cached data URL of a part's art. Each image is its own document, so ids never clash and a hidden copy elsewhere
  * can never blank it out.
  */
-export function partArtUrl(f: Family, t: number, q: Quality): string {
-  const key = partArtKey(f, t, q);
+export function partArtUrl(f: Family, t: number, q: Quality, x?: SigId): string {
+  const key = partArtKey(f, t, q, x);
   let u = urlCache.get(key);
   if (!u) {
-    u = 'data:image/svg+xml,' + buildSvg(f, t, q, 'a', false, true).replace(/"/g, "'").replace(/[%#<>]/g, encodeURIComponent);
+    u = 'data:image/svg+xml,' + buildSvg(f, t, q, 'a', false, true, false, sigOf(x)).replace(/"/g, "'").replace(/[%#<>]/g, encodeURIComponent);
     urlCache.set(key, u);
     // decode ahead so the first tile of a new part never paints blank for a frame
     if (typeof Image !== 'undefined') { const im = new Image(); im.src = u; }
@@ -733,11 +1235,11 @@ function rasterize(key: string, svg: string, px: number) {
   });
 }
 /** The art a tile shows: the cached bitmap at this screen's pixel ratio once drawn, the cached vector until then. */
-export function partTileArtUrl(f: Family, t: number, q: Quality): string {
-  const key = partArtKey(f, t, q), px = partRasterPx();
+export function partTileArtUrl(f: Family, t: number, q: Quality, x?: SigId): string {
+  const key = partArtKey(f, t, q, x), px = partRasterPx();
   const r = rasterUrl.get(`${key}@${px}`);
   if (r) return r;
-  const svg = partArtUrl(f, t, q);
+  const svg = partArtUrl(f, t, q, x);
   rasterize(key, svg, px);
   return svg;
 }
@@ -769,13 +1271,26 @@ function ribbon(q: Quality): string {
   return s;
 }
 
+/** A signature tile's own layers: the holographic maker frame (with its slow glint) and the emblem tab. */
+const sigBitsCache = new Map<SigId, string>();
+function sigBits(x: SigId): string {
+  let s = sigBitsCache.get(x);
+  if (!s) {
+    s = `<span class="sigfx" aria-hidden="true"></span><span class="sigtag" aria-hidden="true">${sigEmblemSvg(x)}</span>`;
+    sigBitsCache.set(x, s);
+  }
+  return s;
+}
+
 /**
  * A complete part tile (art, tier numeral, quality frame and tag, family dot) as HTML, shared by the bench, the
  * equipment strip, the spare rack, the shelf and the fit views so a part looks the same wherever it is. `extra` adds
- * classes.
+ * classes. 1.21: `x` makes it a signature tile (class `sig sig-<id>`, the maker's colours as --sg1/2/3, its own art,
+ * a holographic frame and the emblem tab); the quality frame and tag still sit on top.
  */
-export function partTileHtml(f: Family, t: number, q: Quality, extra = '', label = ''): string {
-  const k = tierIdx(t);
-  const aria = label || `T${k} ${FAMILIES[f].name}${q !== 'std' ? `, ${qualityName(q)}` : ''}`;
-  return `<div class="part q-${q} fam-${f} tb-${bandOf(k)}${k >= 10 ? ' t10' : ''}${extra ? ` ${extra}` : ''}" style="--metal:${METAL[k]};--fam:${FAMILIES[f].color}" aria-label="${aria}"><img class="part-art" src="${partTileArtUrl(f, k, q)}" data-art="${partArtKey(f, k, q)}" alt="" draggable="false"><span class="tier" aria-hidden="true">${k}</span>${ribbon(q)}<span class="fam" aria-hidden="true"></span></div>`;
+export function partTileHtml(f: Family, t: number, q: Quality, extra = '', label = '', x?: SigId): string {
+  const k = tierIdx(t), sx = sigOf(x), sd = sx ? SIGS[sx] : undefined;
+  const aria = label || `${sd ? `${sd.name}, T${k}` : `T${k} ${FAMILIES[f].name}`}${q !== 'std' ? `, ${qualityName(q)}` : ''}`;
+  const sigCls = sx ? ` sig sig-${sx}` : '', sigVars = sd ? `;--sg1:${sd.colors[0]};--sg2:${sd.colors[1]};--sg3:${sd.colors[2]}` : '';
+  return `<div class="part q-${q} fam-${f} tb-${bandOf(k)}${k >= 10 ? ' t10' : ''}${sigCls}${extra ? ` ${extra}` : ''}" style="--metal:${METAL[k]};--fam:${FAMILIES[f].color}${sigVars}" aria-label="${aria}"><img class="part-art" src="${partTileArtUrl(f, k, q, sx)}" data-art="${partArtKey(f, k, q, sx)}" alt="" draggable="false"><span class="tier" aria-hidden="true">${k}</span>${sx ? sigBits(sx) : ''}${ribbon(q)}<span class="fam" aria-hidden="true"></span></div>`;
 }

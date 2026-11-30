@@ -285,3 +285,94 @@ describe('part art', () => {
     for (const f of FAMS) expect(familyIcon(f)).not.toMatch(/url\(#|id="/);
   });
 });
+
+// ---- 1.21 Signature parts: fifteen bespoke drawings beside the ladder
+import { SIG_IDS, SIGS } from '../src/data/signature';
+import { partTileArtUrl, sigEmblemSvg } from '../src/render/parts';
+
+describe('signature part art', () => {
+  const QS: Quality[] = ['std', 'polished', 'mint'];
+  const svgOf = (u: string) => decodeURIComponent(u.slice('data:image/svg+xml,'.length)).replace(/'/g, '"');
+
+  it('draws every signature part as a valid, self-contained SVG within the size limit', () => {
+    for (const id of SIG_IDS) for (let t = 1; t <= 10; t++) for (const q of QS) {
+      const f = SIGS[id].f, u = partArtUrl(f, t, q, id), svg = svgOf(u);
+      expect(partArtUrl(f, t, q, id)).toBe(u); // cached: the same string every time
+      expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'), id).toBe(true);
+      expect(svg, `${id} T${t} ${q}`).not.toMatch(/NaN|undefined/);
+      expect(u.length, `${id} T${t} ${q}`).toBeLessThan(16000); // the same limit as the ladder art
+      expect(u).not.toMatch(/["#<>]/);
+      for (const m of svg.matchAll(/(?:url\(#|href="#)([^)"]+)/g)) expect(svg, `${id} ${m[1]}`).toContain(`id="${m[1]}"`);
+      expect((svg.match(/</g) ?? []).length).toBe((svg.match(/>/g) ?? []).length);
+      expect(() => partSvg(f, t, q, { badge: true, x: id })).not.toThrow();
+    }
+  });
+
+  it('gives each signature its own picture, distinct from the plain part and from every other signature', () => {
+    for (let t = 1; t <= 10; t++) for (const q of QS) {
+      const seen = new Set<string>();
+      for (const id of SIG_IDS) {
+        const f = SIGS[id].f, u = partArtUrl(f, t, q, id);
+        expect(u, `${id} T${t} ${q} vs plain`).not.toBe(partArtUrl(f, t, q));
+        seen.add(u);
+      }
+      expect(seen.size).toBe(SIG_IDS.length);
+    }
+    // and every tier and quality of one signature differs too
+    const one = new Set<string>();
+    for (let t = 1; t <= 10; t++) for (const q of QS) one.add(partArtUrl('engine', t, q, 'bastion8'));
+    expect(one.size).toBe(30);
+  });
+
+  it('keys the cache by signature, and leaves plain keys and tiles unchanged', () => {
+    expect(partArtKey('engine', 5, 'std')).toBe('engine:5:std');
+    expect(partArtKey('engine', 5, 'std', 'bastion8')).toBe('engine:5:std:bastion8');
+    expect(partArtKey('engine', 5, 'std', undefined)).toBe(partArtKey('engine', 5, 'std'));
+    const keys = new Set<string>();
+    for (const id of SIG_IDS) for (let t = 1; t <= 10; t++) for (const q of QS) keys.add(partArtKey(SIGS[id].f, t, q, id));
+    expect(keys.size).toBe(SIG_IDS.length * 30);
+    expect(partTileArtUrl('turbo', 6, 'mint', 'lumina')).toBe(partArtUrl('turbo', 6, 'mint', 'lumina')); // no raster under Node: the vector
+    // an unknown id draws the plain part
+    expect(partArtUrl('tires', 4, 'std', 'nope' as never)).toBe(partArtUrl('tires', 4, 'std'));
+  });
+
+  it('marks a signature tile with its class, maker colours, emblem tab, and keeps tier and quality marks', () => {
+    const a = partTileHtml('engine', 9, 'mint', 'up', '', 'bastion8');
+    expect(a).toContain('class="part q-mint fam-engine tb-4 sig sig-bastion8 up"');
+    expect(a).toContain('--sg1:#121417');
+    expect(a).toContain('class="sigfx"');
+    expect(a).toContain('class="sigtag"');
+    expect(a).toContain('class="qtag"');
+    expect(a).toContain('<span class="tier" aria-hidden="true">9</span>');
+    expect(a).toContain('data-art="engine:9:mint:bastion8"');
+    expect(a).toContain('aria-label="Bastion Big-Block V8, T9, Mint"');
+    expect(partTileHtml('engine', 9, 'mint', 'up', 'Custom', 'bastion8')).toContain('aria-label="Custom"');
+    expect(partTileHtml('engine', 9, 'mint', 'up')).not.toMatch(/sig/);
+    for (const id of SIG_IDS) expect(sigEmblemSvg(id)).toMatch(/^<svg viewBox/);
+    expect(new Set(SIG_IDS.map(sigEmblemSvg)).size).toBe(SIG_IDS.length);
+  });
+
+  it('climbs with the tier: larger, brighter, richer fittings, rays from T7, a crown at T10', () => {
+    const scale = (svg: string) => Number(/scale\(([\d.]+)\) translate/.exec(svg)![1]);
+    const glow = (svg: string) => Number(/r="31" fill="url\(#asg\)" opacity="([\d.]+)"/.exec(svg)![1]);
+    for (const id of SIG_IDS) {
+      const f = SIGS[id].f;
+      for (let t = 2; t <= 10; t++) {
+        const a = svgOf(partArtUrl(f, t - 1, 'std', id)), b = svgOf(partArtUrl(f, t, 'std', id));
+        expect(scale(b), `${id} T${t}`).toBeGreaterThanOrEqual(scale(a));
+        expect(glow(b), `${id} T${t}`).toBeGreaterThan(glow(a));
+      }
+      const t4 = svgOf(partArtUrl(f, 4, 'std', id)), t9 = svgOf(partArtUrl(f, 9, 'std', id)), t10 = svgOf(partArtUrl(f, 10, 'std', id));
+      // the fittings: brushed alloy → polished → chrome → gold
+      expect(svgOf(partArtUrl(f, 2, 'std', id)), id).toContain('aalu');
+      expect(t4, id).toContain('apal');
+      expect(svgOf(partArtUrl(f, 7, 'std', id)), id).toContain('achrome');
+      expect(t9, id).toContain('agold');
+      expect(t9.length, id).toBeGreaterThan(t4.length);
+      expect(t10, id).toContain('aprism');
+      expect(svgOf(partArtUrl(f, 5, 'std', id)), id).toContain('filter="url(#afx)"'); // the maker's aura and rim light
+      expect(svgOf(partArtUrl(f, 5, 'std', id)), id).toContain(SIGS[id].colors[2]); // drawn in the maker's colours
+      expect(svgOf(partArtUrl(f, 5, 'polished', id)), id).toContain('mask='); // quality finish still applies
+    }
+  });
+});
