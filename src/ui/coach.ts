@@ -199,7 +199,11 @@ export class GuideCoach {
   /** 1.25: hide the current tip at once (a screen switch); update() brings back whatever fits the new screen. */
   hideNow() { if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; } this.coach.show(null); }
 
+  /** 1.28: until this time (a tab switch's slide), DOM changes don't re-measure the screen; the switch calls update() after. */
+  holdUntil = 0;
+
   update() {
+    if (performance.now() < this.holdUntil) return;
     if (this.raf) return;
     this.raf = requestAnimationFrame(() => { this.raf = 0; this.render(); });
   }

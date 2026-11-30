@@ -234,7 +234,7 @@ export class App {
     this.maybeShowUpdate();
     // 1.25: the coach measures its targets on the new screen (a forced layout of the whole screen); after a switch it
     // waits until the slide has finished instead of doing that in the slide's first frame
-    if (prev !== r && this.started) { this.guide?.hideNow(); clearTimeout(this.guideTimer); this.guideTimer = window.setTimeout(() => this.guide?.update(), 360); }
+    if (prev !== r && this.started) { this.guide?.hideNow(); if (this.guide) this.guide.holdUntil = performance.now() + 350; clearTimeout(this.guideTimer); this.guideTimer = window.setTimeout(() => this.guide?.update(), 360); }
     else this.guide?.update();
   }
   private guideTimer = 0;

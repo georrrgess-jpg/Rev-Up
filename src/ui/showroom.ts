@@ -915,8 +915,11 @@ export class ShowroomView implements View {
   private paintArt(canvas: HTMLCanvasElement, v: CarView, box: { w: number; h: number }, queue = false) {
     if (box.w < 2) return;
     const key = this.artKey(v, box);
+    // 1.28 a canvas already showing exactly this art (a rebuild after an unrelated change) is left as it is
+    if (this.shownArt.get(canvas) === key) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const draw = () => {
+      this.shownArt.set(canvas, key);
       const s = this.app.game.state;
       blit(canvas, this.cardArt.get(key, Math.round(box.w * dpr), Math.round(box.h * dpr), (ctx) =>
         studio(ctx.canvas, v.id, v.owned ? s.paints[v.id] : undefined, 0, v.covered, v.silhouette, v.owned ? carStyle(s, v.id) : undefined, 1, -1, box)));
@@ -941,10 +944,12 @@ export class ShowroomView implements View {
     this.renderMilestones();
     this.renderLead();
     const next = P.goalStatus(state);
+    const old = new Map([...this.cards].map(([id, c]) => [id, c.canvas]));
     this.cards.clear();
     for (const car of ENABLED_CARS) {
       const v = this.carView(car.id, next);
-      const canvas = h('canvas', { 'aria-hidden': 'true' });
+      // 1.28 keep the card's canvas across rebuilds: when its art is unchanged it is not copied again
+      const canvas = old.get(car.id) ?? h('canvas', { 'aria-hidden': 'true' });
       const card = h('button', {
         class: `sr-card${v.owned ? ' owned' : ' locked'}${v.active ? ' active' : ''}${v.pending ? ' pending' : ''}${v.isNext ? ' next' : ''}`,
         'aria-label': `${car.model}, T${v.tier} parts, ${v.status}${v.need && !v.owned ? `: ${v.need}` : ''}`,
@@ -966,6 +971,8 @@ export class ShowroomView implements View {
     if (this.mode === 'detail' && this.heroId) this.renderDetail();
   }
   private cardQueue: (() => void)[] = [];
+  /** 1.28 the art key each card canvas currently shows */
+  private shownArt = new WeakMap<HTMLCanvasElement, string>();
   private draining = false;
   private drainCards() {
     if (this.draining || !this.visible || !this.cardQueue.length) return;
