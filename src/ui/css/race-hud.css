@@ -131,7 +131,7 @@
 /* ---- end nitro sequence ---- */
 
 /* ---- 1.10 Redline: the post-race cluster readout, what changed since the last run, the open rival prize ---- */
-.race-telemetry.cluster-readout { grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); background: #0b0e13; border-radius: 12px; padding: 6px; color: #f3f6fa; }
+.race-telemetry.cluster-readout { grid-template-columns: repeat(2, minmax(0, 1fr)); background: #0b0e13; border-radius: 12px; padding: 6px; color: #f3f6fa; }
 .race-telemetry.cluster-readout .tm { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.08); }
 .race-telemetry.cluster-readout .tm span { color: rgba(243,246,250,.66); }
 .race-telemetry.cluster-readout .tm.big b { font-size: var(--fs-xl); line-height: 1; }

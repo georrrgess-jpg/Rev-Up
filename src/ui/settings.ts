@@ -28,7 +28,7 @@ export function openSettings(app: App) {
     const volume = (label: string, desc: string, key: 'musicVol' | 'sfxVol', def: number, apply: (v: number) => void, sample?: () => void) => {
       const cur = Math.round((game.state.settings[key] ?? def) * 10);
       const out = h('span', { class: 'num', style: 'min-width:3ch;text-align:right' }, String(cur));
-      const r = h('input', { type: 'range', min: '0', max: '10', step: '1', value: String(cur), 'aria-label': `${label} volume`, style: 'width:130px;accent-color:var(--accent,#ffb000)' }) as HTMLInputElement;
+      const r = h('input', { type: 'range', min: '0', max: '10', step: '1', value: String(cur), 'aria-label': `${label} volume`, style: 'width:130px;min-height:40px;accent-color:var(--accent,#ffb000)' }) as HTMLInputElement;
       const val = () => Number(r.value) / 10;
       r.setAttribute('aria-valuetext', cur ? `${cur * 10}%` : 'off');
       r.addEventListener('input', () => { out.textContent = r.value; r.setAttribute('aria-valuetext', Number(r.value) ? `${Number(r.value) * 10}%` : 'off'); apply(val()); });

@@ -182,7 +182,8 @@
 .result .res-btns .res-rematch { min-width: 0; padding-inline: 8px; }
 .result .res-btns .res-rematch .stack { align-items: center; min-width: 0; max-width: 100%; }
 .result .res-btns .res-rematch small { display: block; max-width: 100%; font-size: var(--fs-2xs); font-weight: var(--w-strong); opacity: .85; white-space: normal; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
-.result .res-btns .res-garage { grid-column: 1 / -1; min-height: 40px; background: none; border-color: transparent; color: var(--muted); }
+.result .res-btns .res-rematch { grid-column: 1 / -1; }
+.result .res-btns .res-garage { min-height: 40px; background: none; border-color: transparent; color: var(--muted); }
 .result .next-act.secondary { min-height: 48px; }
 @media (max-width: 359px) {
   .result .res-btns .res-back .ico-svg, .result .res-btns .res-rematch .ico-svg { display: none; }
@@ -204,5 +205,8 @@
 .race-view .rm-basis-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .race-view .rm-basis-row .rm-basis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .race-view .rm-area { flex: 0 1 auto; min-width: 0; max-width: 60%; }
-.race-view .rm-area select { width: 100%; min-height: 36px; padding: 4px 26px 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: #1a212b; color: var(--text, #e8ecf2); font: inherit; font-size: var(--fs-xs); font-weight: var(--w-heavy); text-overflow: ellipsis; }
+.race-view .rm-area select { width: 100%; min-height: 40px; padding: 4px 26px 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: #1a212b; color: var(--text, #e8ecf2); font: inherit; font-size: var(--fs-xs); font-weight: var(--w-heavy); text-overflow: ellipsis; }
 .race-view .rm-area select:focus-visible { outline: 2px solid var(--amber2); outline-offset: 2px; }
+/* 1.26 QA: the All / Still to win filter: 44 px targets */
+.race-view .race-filter .chip { min-width: 44px; justify-content: center; }
+.race-view .rm-sort .chip { min-height: 40px; }

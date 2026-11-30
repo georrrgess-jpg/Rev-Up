@@ -119,7 +119,9 @@ function findCascadeNeighbor(s: GameState, at: SlotRef): SlotRef | null {
     const nc = c + dc;
     if (nr < 0 || nc < 0 || nr >= s.rows || nc >= s.cols) continue;
     const ref: SlotRef = { zone: 'board', i: nr * s.cols + nc };
-    if (canFuse(getPart(s, ref), p)) return ref;
+    const n = getPart(s, ref);
+    if (n && isFavorite(s, n.id)) continue; // 1.26: a starred part is kept: a cascade never swallows it
+    if (canFuse(n, p)) return ref;
   }
   return null;
 }
@@ -212,7 +214,7 @@ export function mergePreview(s: GameState, from: SlotRef, to: SlotRef): { family
       const i = nr * s.cols + nc;
       if (from.zone === 'board' && from.i === i) continue; // the source cell is empty after the merge
       const p = s.board[i];
-      if (p && !used.has(p.id) && p.f === b!.f && p.t === tier && !(p.x && x && p.x !== x)) { used.add(p.id); x = x ?? p.x; tier++; chain++; found = true; break; }
+      if (p && !used.has(p.id) && !isFavorite(s, p.id) && p.f === b!.f && p.t === tier && !(p.x && x && p.x !== x)) { used.add(p.id); x = x ?? p.x; tier++; chain++; found = true; break; }
     }
     if (!found) break;
   }
@@ -235,8 +237,9 @@ export function mergeAll(s: GameState, only?: Family): GameEvent[] {
     outer: for (let t = 1; t < autoTop(s); t++) {
       for (const f of fams) {
         const refs: SlotRef[] = [];
-        s.board.forEach((p, i) => { if (p && p.f === f && p.t === t) refs.push({ zone: 'board', i }); });
-        s.tray.forEach((p, i) => { if (p && p.f === f && p.t === t) refs.push({ zone: 'tray', i }); });
+        // 1.26: starred (keep) parts sit out, as they do for recycling
+        s.board.forEach((p, i) => { if (p && p.f === f && p.t === t && !isFavorite(s, p.id)) refs.push({ zone: 'board', i }); });
+        s.tray.forEach((p, i) => { if (p && p.f === f && p.t === t && !isFavorite(s, p.id)) refs.push({ zone: 'tray', i }); });
         // Destination: first board slot (stable), source: the next one in order that merges with it. 1.21: two different
         // signature parts never merge, so the pair is the first compatible one (a plain part can feed a signature)
         let pair: [SlotRef, SlotRef] | null = null;
@@ -273,7 +276,7 @@ export function hasAnyPair(s: GameState): boolean {
   // signature, or the same signature twice (two different signatures never merge)
   const seen = new Map<string, Set<string>>();
   for (const p of allParts(s)) {
-    if (p.t >= autoTop(s)) continue; // (1.22: the pairs Merge All would merge)
+    if (p.t >= autoTop(s) || isFavorite(s, p.id)) continue; // (1.22: the pairs Merge All would merge; 1.26: starred parts sit out)
     const k = `${p.f}:${p.t}`;
     const id = p.x ?? '';
     const have = seen.get(k);

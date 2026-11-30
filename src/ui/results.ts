@@ -89,7 +89,7 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
   const prevMs = ms ? Math.max(0, ...repMilestones({ ...s, rep: -1 }).filter((m) => m.rep <= before).map((m) => m.rep)) : 0;
   const repBlock = h('div', { class: 'rep-progress' },
     h('div', { class: 'rp-line' }, h('b', {}, 'Rep '), h('span', { class: 'num' }, `${fmt(before)} → ${fmt(s.rep)}`),
-      ms ? h('span', { class: 'rp-next' }, ` · ${fmt(ms.rep - s.rep)} more for ${ms.what}`) : h('span', { class: 'rp-next' }, ' · every Rep threshold reached')),
+      ms ? h('span', { class: 'rp-next' }, ` · ${fmt(ms.rep - s.rep)} more for ${ms.what.replace(/^The /, 'the ')}`) : h('span', { class: 'rp-next' }, ' · every Rep threshold reached')),
     ms ? h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(Math.min(1, (s.rep - prevMs) / Math.max(1, ms.rep - prevMs)) * 100)}%` })) : null);
   // The other requirements are not Rep: list them on their own so a player never waits on Rep alone.
   const other = g && !s.pendingReveal ? [
@@ -222,8 +222,8 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
     o.runBack?.slip ?? null,
     // what the reward can do (a second use), then Rep progress and the reward details
     useBlock,
-    ...renderResultHooks('body', hookCtx),
     rewardsMore,
+    ...renderResultHooks('body', hookCtx),
     // the advice, when no button above already carries it
     coached || next || fin ? null : h('div', { class: 'next' }, h('small', {}, nextLabel), advice),
     // why it went that way, telemetry, jobs and the standings: one tap away
@@ -259,15 +259,21 @@ function rivalRunCard(app: App, r: LastResult, rr: RR.RivalRunResult, o: ResultO
   if (run.objective.kind === 'shift') facts.push(`${j.clean} clean shift${j.clean === 1 ? '' : 's'} (${run.objective.clean} needed)${j.missed ? ` · ${j.missed} missed` : ''}`);
   const race = app.views.race as RaceView;
   const retry = () => { o.onClose(); race.startRivalRun(run.id, rr.car); };
+  const practice = !!rr.practice; // 1.26 a chapter Practice run: nothing counted
   const hookCtx: ResultHookCtx = { app, result: r, outcome: o.outcome, close: () => o.onClose() };
-  return h('div', { class: `card rr-result${j.met ? ' reward' : ''}`, role: 'dialog', 'aria-label': 'Rival Run result' },
-    h('div', { class: `place${j.met ? ' p1' : ''}` }, j.met ? 'Objective met!' : 'Not this time'),
+  return h('div', { class: `card rr-result${j.met && !practice ? ' reward' : ''}${practice ? ' practice' : ''}`, role: 'dialog', 'aria-label': practice ? 'Practice run result' : 'Rival Run result' },
+    practice ? h('div', { class: 'res-kicker' }, 'Practice run · nothing counted') : null,
+    h('div', { class: `place${j.met ? ' p1' : ''}` }, practice ? (j.met ? 'You’d have won it' : 'Practice run') : j.met ? 'Objective met!' : 'Not this time'),
     h('div', { class: 'gap' }, h('span', { class: 'gap-main' }, `${run.name} · ${RR.rivalName(run)}`), h('span', { class: 'gap-sub' }, `${run.goal}${r.time ? ` · ${r.time.toFixed(2)} s` : ''}`)),
     ...renderResultHooks('top', hookCtx),
     h('div', { class: 'rr-facts-line' }, ...facts.map((t) => h('span', { class: 'chip' }, t)), rr.newBest && !rr.firstTry ? h('span', { class: 'chip best' }, 'Personal best') : null),
     o.runBack?.observation ? observationLine(o.runBack.observation) : null,
     // buttons right under the verdict so a retry is one tap without scrolling, even on a small phone
-    h('div', { class: 'btns' },
+    practice ? h('div', { class: 'btns' },
+      h('button', { class: 'btn primary', onclick: () => { o.onClose(); race.startRivalRun(run.id, rr.car); } }, icon('flag'), 'Race for real'),
+      h('button', { class: 'btn', onclick: () => { o.onClose(); race.startRivalRun(run.id, rr.car, { practice: true }); } }, 'Practice again'),
+      h('button', { class: 'btn', onclick: () => o.onClose() }, 'Done'))
+    : h('div', { class: 'btns' },
       h('button', { class: 'btn primary', onclick: retry }, 'Retry'),
       h('button', { class: 'btn', onclick: () => { o.onClose(); openRivalBrief(app, run.id, (id, car) => race.startRivalRun(id, car), rr.car); } }, 'Car & parts'),
       h('button', { class: 'btn', onclick: () => o.onClose() }, 'Done')),
@@ -278,7 +284,8 @@ function rivalRunCard(app: App, r: LastResult, rr: RR.RivalRunResult, o: ResultO
     h('p', { class: 'explain rr-best' }, `Best ${rec.best !== null ? `${rec.best.toFixed(2)} s` : '—'}${rec.bestGap !== null ? ` · best margin ${rec.bestGap >= 0 ? '+' : '−'}${Math.abs(rec.bestGap).toFixed(2)} s` : ''} · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}`),
     jobsResultBlock(app, r.raceId),
     ...renderResultHooks('body', hookCtx),
-    rr.suggestion ? h('p', { class: 'race-coach rr-suggest' }, h('b', {}, 'Try · '), rr.suggestion) : null,
+    // (a practice run's wider boost zones would make the suggestion contradict the run's own observation)
+    rr.suggestion && !practice ? h('p', { class: 'race-coach rr-suggest' }, h('b', {}, 'Try · '), rr.suggestion) : null,
     o.extras?.length ? h('div', { class: 'extras' }, ...o.extras) : null,
     h('div', { class: 'standing' }, ...r.standings.map((st, i) => h('div', { class: st.isPlayer ? 'me' : '' }, `${i + 1}. ${st.name}${st.time ? ` — ${st.time.toFixed(2)} s` : ''}`))),
   );
@@ -302,7 +309,7 @@ export function rewardUses(app: App, r: LastResult, back: () => void): RewardUse
   const fam = fs.better[0] ?? fs.empty[0];
   if (fam) out.push({
     label: `Fit ${FAMILIES[fam].name}`, sub: fs.better.includes(fam) ? 'a better part is on your bench' : 'fill the empty slot',
-    line: `A ${fs.better.includes(fam) ? 'better ' : ''}${FAMILIES[fam].name} is ready to fit on your ${carById(s.activeCar).model}.`,
+    line: `${fs.better.includes(fam) ? 'A better' : /^[AEIOU]/.test(FAMILIES[fam].name) ? 'An' : 'A'} ${FAMILIES[fam].name} is ready to fit on your ${carById(s.activeCar).model}.`,
     run: () => openMechanic(app, { car: s.activeCar, family: fam, returnTo: { label: name, run: back } }),
     fresh: r.crates > 0 || !!r.firstClear,
   });

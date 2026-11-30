@@ -28,7 +28,8 @@ function medalRow(c: SpecChallenge, medal: number, compact = false): HTMLElement
     ...KEYS.map((k, i) => h('span', { class: `sp-medal${medal >= i + 1 ? ' won' : ''}` },
       h('span', { class: `medal-ico m${i + 1}`, 'aria-hidden': 'true' }), h('b', { class: 'num' }, c.medals[k].toFixed(2)))));
 }
-const loanerLine = (c: SpecChallenge) => `${carById(c.car).model} · T${Math.min(c.tier, carById(c.car).cap)} parts · ${c.nitro ? `${c.nitro} nitro` : 'no nitro'}`;
+const loanerBits = (c: SpecChallenge) => [carById(c.car).model, `T${Math.min(c.tier, carById(c.car).cap)} parts`, c.nitro ? `${c.nitro} nitro` : 'no nitro'];
+const loanerLine = (c: SpecChallenge) => loanerBits(c).join(' · ');
 
 /** The Race menu card: this week's challenge, the loaner, medal times, your best, and Race. */
 export function specCard(app: App, now = Date.now()): HTMLElement {
@@ -41,13 +42,13 @@ export function specCard(app: App, now = Date.now()): HTMLElement {
       h('div', { class: 'grow' },
         h('div', { class: 'feat-label' }, 'Spec Challenge', h('span', { class: 'sp-week' }, ' · this week')),
         h('b', { class: 'sp-name' }, c.name),
-        h('small', { class: 'sp-loaner' }, `Loaner ${loanerLine(c)}`)),
-      h('span', { class: 'tag sp-twist' }, c.twist)),
+        h('span', { class: 'tag sp-twist' }, c.twist),
+        h('small', { class: 'sp-loaner' }, ...loanerBits(c).map((b, i) => h('span', { class: 'nw' }, i ? ` · ${b}` : `Loaner ${b}`))))),
     medalRow(c, rec.medal, true),
     h('small', { class: 'sp-status' }, rec.tries ? `Best ${rec.best !== null ? `${rec.best.toFixed(2)} s` : '—'}${nx ? ` · ${nx.name} at ${nx.time.toFixed(2)} s` : ' · Gold won'}` : 'Same car and setup for everyone: your garage does not count.'),
     h('div', { class: 'sp-btns' },
       h('button', { class: 'btn sp-go', 'aria-label': `Race the Spec Challenge ${c.name} in the loaner ${carById(c.car).model}`, onclick: () => goSpec(app, c.id) }, icon('flag'), h('span', { class: 'stack' }, rec.tries ? 'Retry' : 'Race', h('small', {}, carById(c.car).model))),
-      h('button', { class: 'btn sp-more', onclick: () => openSpec(app, c.id) }, h('span', { class: 'stack' }, 'Details', h('small', {}, arch ? `${arch} in the archive` : 'medals and rewards')))));
+      h('button', { class: 'btn sp-more', onclick: () => openSpec(app, c.id) }, h('span', { class: 'stack' }, 'Details', h('small', {}, arch ? `${arch} in the archive` : 'Medal times')))));
 }
 
 /** A challenge in full: the loaner, the one thing it varies, medal times and what each pays, your best; then the
@@ -74,10 +75,11 @@ export function openSpec(app: App, id: string, now = Date.now()) {
       h('h2', {}, c.name),
       h('p', { class: 'd' }, c.blurb),
       h('div', { class: 'rr-facts' },
-        fact('Loaner', `${loanerLine(c)} · ${mph(st.top)} mph · the same for everyone: your cash, parts and Tune-ups do not count`),
-        fact('Varies', c.twist),
+        fact('Loaner', `${loanerLine(c)} · ${mph(st.top)} mph top`),
+        fact('Rules', 'The same car for everyone: your cash, parts and Tune-ups don’t count'),
+        fact('Twist', c.twist),
         fact('Course', `${TRACKS[c.track as keyof typeof TRACKS].name} · ${TRACKS[c.track as keyof typeof TRACKS].course}`),
-        fact('Gold ghost', `A developer run (${c.medals.gold.toFixed(2)} s or better) races beside you`),
+        fact('Gold ghost', `A gold-pace run (${c.medals.gold.toFixed(2)} s or better) races beside you`),
         fact('Your best', rec.tries ? `${rec.best !== null ? `${rec.best.toFixed(2)} s` : '—'} · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : 'Not raced yet')),
       h('h3', {}, 'Medals · each pays once'),
       h('ul', { class: 'sp-rewards' }, ...KEYS.map((k, i) => h('li', { class: rec.paid >= i + 1 ? 'paid' : '' },

@@ -6,7 +6,7 @@ import { RaceSetup, RaceSim, type RaceOutcome } from '../src/core/race';
 import { statsFor } from '../src/core/loadout';
 import { CarId, Family, RACE, TIER_STAT, carById } from '../src/data/tables';
 import type { Part } from '../src/core/state';
-import { observeRun, readSplitBest, recordSplitBest, timingSlip } from '../src/core/runReport';
+import { observeRun, readSplitBest, recordSplitBest, shiftLabels, timingSlip } from '../src/core/runReport';
 import { migrate, newGame } from '../src/core/state';
 import { decodeSave, encodeSave } from '../src/core/save';
 import { Game } from '../src/core/game';
@@ -175,5 +175,12 @@ describe('Run It Back: best splits save field (splitBest)', () => {
     // the slip compares against it
     const slip = timingSlip(o, readSplitBest(back, 'maple-mile', 'hothatch'));
     expect(slip.splits.every((x) => x.vsBest !== null && Math.abs(x.vsBest) < 0.002)).toBe(true);
+  });
+});
+
+describe('timing slip shift labels (QA)', () => {
+  it('a gear taken again after a downshift reads "again", so no two lines look the same', () => {
+    // 1st→2nd, 2nd→3rd, 3rd→4th, a downshift in a bend, then 3rd→4th again
+    expect(shiftLabels([{ into: 1 }, { into: 2 }, { into: 3 }, { into: 3 }])).toEqual(['1st→2nd', '2nd→3rd', '3rd→4th', '3rd→4th again']);
   });
 });

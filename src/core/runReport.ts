@@ -72,6 +72,11 @@ const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 /** "3rd→4th" for a shift into gear index 3. */
 export const shiftLabel = (into: number) => `${GEAR_NAMES[into - 1] ?? `${into}th`}→${GEAR_NAMES[into] ?? `${into + 1}th`}`;
 const secs = (x: number) => `${Math.abs(x).toFixed(2)} s`;
+/** Each shift's label, in order; a gear taken again (after a downshift in a bend) reads "3rd→4th again". */
+export function shiftLabels(log: readonly { into: number }[]): string[] {
+  const seen = new Set<number>();
+  return log.map((s) => { const again = seen.has(s.into); seen.add(s.into); return `${shiftLabel(s.into)}${again ? ' again' : ''}`; });
+}
 
 /** How a shift's timing reads: "80 ms late", "40 ms early", "on the green" ("missed" when the box shifted itself). */
 export function shiftTiming(s: ShiftRecord): string {
@@ -128,7 +133,7 @@ export function observeRun(o: RaceOutcome, sim: WhatIfSource | null): Observatio
   const shiftObs = (): Observation | null => {
     if (!best) return null;
     const { s, w } = best;
-    const fact = `Your ${shiftLabel(s.into)} shift was ${shiftTiming(s)}`;
+    const fact = `Your ${log.indexOf(s) > log.findIndex((x) => x.into === s.into) ? 'second ' : ''}${shiftLabel(s.into)} shift was ${shiftTiming(s)}`;
     if (w && w.gain >= 0.01) {
       const second = w.field.find((r) => r.id !== 'player');
       const me2 = w.field.find((r) => r.id === 'player');
@@ -198,7 +203,7 @@ export function timingSlip(o: RaceOutcome, best: SplitBest | null, segments?: { 
   const sp = me?.splits[0] ?? null;
   return {
     launch: { t60: o.t60 ?? null, split: sp, vsRef: sp !== null && ref?.splits[0] !== undefined ? sp - ref.splits[0] : null, launchControl: me && LAUNCH_CONTROL.cars.includes(me.car) ? !!o.launchControl : null },
-    shifts: (o.shiftLog ?? []).filter((s) => s.grade !== 'assist').map((s) => ({ label: shiftLabel(s.into), grade: s.grade, ms: s.ms ?? null, text: shiftTiming(s) })),
+    shifts: ((log) => { const labels = shiftLabels(log); return log.map((s, i) => ({ s, label: labels[i] })).filter(({ s }) => s.grade !== 'assist').map(({ s, label }) => ({ label, grade: s.grade, ms: s.ms ?? null, text: shiftTiming(s) })); })(o.shiftLog ?? []),
     nitro: (o.boostLog ?? []).map((b, i) => ({ n: i + 1, perfect: b.perfect, ms: b.ms ?? null, text: b.perfect ? 'Perfect' : b.ms === undefined ? 'outside a zone' : b.ms > 0 ? `${b.ms} ms late` : b.ms < 0 ? `${-b.ms} ms early` : 'in a used zone' })),
     nitroLeft: o.nitroLeft ?? 0,
     ref: ref?.name ?? null,

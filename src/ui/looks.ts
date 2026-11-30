@@ -79,7 +79,7 @@ export function looksPanel(app: App, car: CarId, hooks: LooksPanelHooks): HTMLEl
         game.transact((x) => L.saveLookTo(x, car, i)); sfx.place();
         hooks.changed(`The look on the car is saved as ${L.lookName(game.state, car, i)}.`);
       },
-    }, 'Save current here');
+    }, 'Save look here');
     return h('div', { class: `look-card${on ? ' on' : ''}` },
       h('button', {
         class: 'look-pick', 'aria-pressed': String(on), 'aria-label': on ? `${L.lookName(s, car, i)} is on the car` : `Wear ${L.lookName(s, car, i)}`,
@@ -90,7 +90,7 @@ export function looksPanel(app: App, car: CarId, hooks: LooksPanelHooks): HTMLEl
         },
         onpointerenter: () => { if (!on) hooks.preview(L.lookSnap(game.state, car, i), L.lookName(game.state, car, i)); },
         onpointerleave: () => { if (!on) hooks.preview(null); },
-      }, thumb, h('small', {}, on ? 'On car · races in this look' : made ? 'Tap to wear' : 'Tap to start (copy of the other)')),
+      }, thumb, h('small', {}, on ? 'Racing in this look' : made ? 'Tap to wear' : 'Tap to start (copy of the other)')),
       h('div', { class: 'look-row' }, input, on ? null : save));
   };
   // ---- share codes
@@ -137,6 +137,7 @@ const raced = new Map<number, { car: CarId; look: 0 | 1 }>();
 export function lookResultBlock(app: App, raceId: number, carHint: CarId | undefined): HTMLElement | null {
   const s: GameState = app.game.state;
   let rec = raced.get(raceId);
+  if (!rec && carHint && !s.owned.includes(carHint)) return null; // a loaner (Spec Challenge): not one of your looks
   if (!rec) {
     const car = carHint && s.owned.includes(carHint) ? carHint : s.activeCar;
     rec = { car, look: L.activeLook(s, car) };

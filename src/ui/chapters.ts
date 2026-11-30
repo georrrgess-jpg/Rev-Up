@@ -91,7 +91,8 @@ export function nextRivalCard(app: App): HTMLElement | null {
     h('div', { class: 'ch-btns' },
       h('button', { class: 'btn ch-practice', 'aria-label': `Practice ${run.name}: wider boost zones, nothing counted`, onclick: () => goChapter(app, run.id, car, { practice: true }) }, h('span', { class: 'stack' }, 'Practice', h('small', {}, 'nothing counted'))),
       h('button', { class: 'btn ch-go', 'aria-label': `Race ${rv.name}: ${run.name} in your ${carById(car).model}`, onclick: () => goChapter(app, run.id, car) }, icon('flag'), h('span', { class: 'stack' }, 'Race', h('small', {}, carById(car).model))),
-      h('button', { class: 'btn ch-all', 'aria-label': `All Rival Chapters: ${CH.CHAPTERS.filter((c) => CH.chapterView(s, c).complete).length} of ${CH.CHAPTERS.length} won`, onclick: () => openChapters(app) }, icon('sort'))));
+      ((won) => h('button', { class: 'btn ch-all', 'aria-label': `All chapters: ${won} of ${CH.CHAPTERS.length} won`, onclick: () => openChapters(app) },
+        h('span', { class: 'stack' }, 'All chapters', h('small', {}, `${won}/${CH.CHAPTERS.length} won`))))(CH.CHAPTERS.filter((c) => CH.chapterView(s, c).complete).length)));
 }
 
 /** No chapter open: the main route's next named rival (from the competition summary) and when chapters start. */
@@ -138,21 +139,22 @@ export function openChapterIntro(app: App, runId: string, car: CarId, onRace?: (
   const go = (practice: boolean) => { if (onRace) onRace(practice); else goChapter(app, runId, car, { practice, skipIntro: true }); };
   app.sheet((close) => h('div', { class: 'pit ch-intro', 'aria-label': `${rv.name}: ${run.name}` },
     h('button', { class: 'btn sm close', onclick: close }, 'Close'),
-    h('div', { class: 'ch-kicker' }, `Rival Chapter · ${ch.name} · race ${step} of 3`),
+    h('div', { class: 'ch-kicker' }, `Rival Chapter · race ${step} of 3`),
     h('div', { class: 'ch-intro-head' },
-      rivalThumb(ch.rival, 140, 54),
-      h('div', {}, h('h2', {}, rv.name), h('small', {}, `${rivalCarModel(rv)} · ${rv.line}`))),
+      rivalThumb(ch.rival, 120, 48),
+      h('div', {}, h('h2', {}, rv.name), h('small', {}, rivalCarModel(rv)))),
+    h('p', { class: 'ch-who-line' }, rv.line),
     step === 1 ? h('p', { class: 'ch-lines' }, ch.intro[0], ' ', ch.intro[1]) : null,
     h('p', { class: 'rr-taunt' }, race.line),
     h('div', { class: 'rr-facts' },
-      fact('What wins it', `${race.twist}: ${run.goal}`),
+      fact('To win', `${race.twist}: ${run.goal}`),
       fact('Course', `${TRACKS[ev.track].name} · ${TRACKS[ev.track].course}`),
       fact('Rules', `${carsText(run.cars)} · ${run.nitro} nitro · one on one · no cash or Rep`),
       fact('Prize', prizeLine(run, ch))),
     h('div', { class: 'pit-actions' },
       h('button', { class: 'btn', onclick: () => { close(); openRivalBrief(app, runId, (id, c) => goChapter(app, id, c, { skipIntro: true }), car); } }, h('span', { class: 'stack' }, 'Car & parts', h('small', {}, carById(car).model))),
       h('button', { class: 'btn', onclick: () => { close(); go(true); } }, h('span', { class: 'stack' }, 'Practice', h('small', {}, 'wider boost zones'))),
-      h('button', { class: 'btn primary', onclick: () => { close(); go(false); } }, icon('flag'), 'Race'))));
+      h('button', { class: 'btn primary ch-intro-go', onclick: () => { close(); go(false); } }, icon('flag'), 'Race'))));
 }
 const fact = (k: string, v: string) => h('div', { class: 'fact' }, h('small', {}, k), h('span', {}, v));
 
@@ -169,8 +171,8 @@ export function openChapters(app: App) {
         const rv = RIVALS[c.rival];
         return h('div', { class: `ch-row${v.open ? '' : ' locked'}${v.complete ? ' done' : ''}`, 'data-chapter': c.id },
           h('div', { class: 'ch-row-main' },
-            h('b', {}, `${c.name} · ${rv.name}`),
-            h('small', {}, `${c.stage} · ${v.open ? `${v.done}/3 won` : `🔒 ${v.lockedWhy}`}`),
+            h('b', {}, c.name),
+            h('small', {}, `${rv.name} · ${c.stage} · ${v.open ? `${v.done}/3 won` : v.lockedWhy}`),
             h('small', { class: 'ch-row-prize' }, `${v.complete ? 'Won' : 'Prize'}: ${RR.prizeText(c.finale)}${v.picked ? ` · picked ${FAMILIES[v.picked].name}` : ''}`),
             v.pickPending ? pickBlock(app, c, v.car ?? s.activeCar, () => { close(); openChapters(app); }) : null),
           v.open && v.next && v.car ? h('button', { class: 'btn sm', onclick: () => { close(); goChapter(app, v.next!.id, v.car!); } }, `Race ${v.next.series!.step}`)
@@ -193,11 +195,9 @@ function chapterResultBlock(app: App, close: () => void, outcome: RaceOutcome | 
   const head = h('div', { class: 'ch-res-head' }, stepPips(v.done, v.next ? v.next.series!.step - 1 : 3), h('b', {}, `${ch.name} · race ${step} of 3`));
   const go = (id: string, practice = false) => { close(); goChapter(app, id, rr.car, { practice, skipIntro: !practice && CH.seenIntro(app.game.state, id) }); };
   const out = h('section', { class: `ch-res${rr.judgement.met && !rr.practice ? ' won' : ''}`, 'aria-label': `${ch.name} progress` }, head);
+  // (a practice run's Race for real / Practice again buttons are the result card's own: src/ui/results.ts)
   if (rr.practice) {
-    out.append(h('p', {}, rr.judgement.met ? 'Practice: you’d have won it. Now race it for real.' : 'Practice run: nothing counted.'),
-      h('div', { class: 'ch-btns' },
-        h('button', { class: 'btn ch-go', onclick: () => go(rr.runId) }, icon('flag'), 'Race for real'),
-        h('button', { class: 'btn', onclick: () => go(rr.runId, true) }, 'Practice again')));
+    out.append(h('p', {}, rr.judgement.met ? 'You’d have won it. Now race it for real.' : 'Nothing counted: try it again or race it for real.'));
     return out;
   }
   if (rr.prized) {

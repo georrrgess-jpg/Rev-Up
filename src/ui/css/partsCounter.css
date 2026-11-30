@@ -7,11 +7,11 @@
 .storage-sheet .spare-row.pc-row { flex-wrap: wrap; row-gap: 6px; align-items: flex-start; }
 .storage-sheet .spare-row.pc-row > .grow { flex: 1 1 calc(100% - 60px); }
 .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts { flex: 1 1 100%; max-width: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn { min-height: 44px; min-width: 52px; flex: 0 1 auto; }
+.storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn { min-height: 44px; min-width: 52px; flex: 0 1 auto; white-space: nowrap; }
 .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn.star { min-width: 44px; }
 @media (max-width: 359px) {
   .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts { justify-content: stretch; }
-  .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn { flex: 1 1 0; min-width: 0; padding: 2px 6px; }
+  .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn { flex: 1 1 auto; min-width: 44px; padding: 2px 8px; }
   .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn.star, .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn.pick { flex: 0 0 44px; }
 }
 .storage-sheet .pc-cmp { font-weight: var(--w-strong, 600); }

@@ -34,7 +34,7 @@ export const specBadge = (c: SpecChallenge) => `Spec Gold · ${c.name}`;
 
 export const SPEC_CHALLENGES: SpecChallenge[] = [
   { id: 'spec-scamp', name: 'Short-Wheelbase Sprint', car: 'scamp', tier: 4, track: 'foundry', nitro: 1, seed: 26_001,
-    twist: 'A demanding second shift', blurb: 'A Scamp R round the Foundry’s tight bends. The shift into 2nd comes right at the first corner.',
+    twist: '2nd gear mid-bend', blurb: 'A Scamp R round the Foundry’s tight bends. The shift into 2nd comes right at the first corner.',
     medals: { bronze: 26.85, silver: 26.20, gold: 25.90 } },
   { id: 'spec-corsair', name: 'Causeway Burn', car: 'corsair', tier: 10, track: 'causeway', nitro: 1, seed: 26_002,
     twist: 'One nitro, a long run', blurb: 'A Corsair SV12 over the lagoon. One nitro: fire it where it carries the most speed.',
@@ -51,7 +51,7 @@ export const SPEC_CHALLENGES: SpecChallenge[] = [
   { id: 'spec-ironhorse', name: 'Coast Road Torque', car: 'muscle', tier: 5, track: 'coast', nitro: 2, seed: 26_006,
     twist: 'Two long straights', blurb: 'An Ironhorse 455 down the Coast Road. Big torque, long gears, one fast sweeper.',
     medals: { bronze: 20.85, silver: 20.15, gold: 19.70 } },
-  { id: 'spec-vireo', name: 'Hairpin Exam', car: 'vireo', tier: 9, track: 'corniche', nitro: 3, seed: 26_007,
+  { id: 'spec-vireo', name: 'Corniche Hairpins', car: 'vireo', tier: 9, track: 'corniche', nitro: 3, seed: 26_007,
     twist: 'Three boost zones', blurb: 'A Vireo 9R through five hairpins. Three nitros, three zones: hit them all.',
     medals: { bronze: 25.65, silver: 25.15, gold: 24.95 } },
   { id: 'spec-nocturne', name: 'Night Boulevard', car: 'nocturne', tier: 10, track: 'grand', nitro: 2, seed: 26_008,

@@ -462,7 +462,7 @@ export class Game {
   /** Name of the Rival Run being driven, for the race header (null in an ordinary race). 1.26: a chapter practice run
    *  and a Spec Challenge are labelled here too (both are kept apart from the event's own ghost and Circuit rows). */
   get rivalRunName(): string | null {
-    if (this.specRace) return `Spec Challenge · ${SP.specById(this.specRace.spec)?.name ?? ''}`;
+    if (this.specRace) return `Spec · ${SP.specById(this.specRace.spec)?.name ?? ''}`;
     return this.rivalRace ? `${this.rivalRace.practice ? 'Practice · ' : ''}${RR.runName(this.rivalRace.run)}` : null;
   }
   /** The last committed Rival Run, for the result card. */

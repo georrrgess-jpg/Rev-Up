@@ -195,3 +195,6 @@
 }
 .reduced .mastery.sheen .ms-card::after, .reduced .mastery.sheen .ms-stage::after, .reduced .ms-medal.lit::after, .reduced .mpin.mp-hit .mp-open { animation: none; }
 .reduced .mastery .btn:active, .reduced .mastery .ms-tier:active, .reduced .mpin .mp-open:active, .reduced .ms-row:active { transform: none; }
+/* QA: the rank name never shrinks under its own width ("LEGEND" was clipped at 320 px); the note beside it wraps */
+.mastery .ms-rank-h h3 { flex: 1 0 auto; }
+.mastery .ms-rank-h .ms-rank-s { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; }

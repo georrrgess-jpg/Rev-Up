@@ -113,7 +113,7 @@ describe('Spec Challenge: same car for everyone', () => {
     const g = gameFrom(s);
     const setup = g.startSpec(corsair.id, at)!;
     expect(setup.player.car).toBe('corsair');
-    expect(g.rivalRunName).toMatch(/^Spec Challenge · /);
+    expect(g.rivalRunName).toMatch(/^Spec · /);
     expect(g.specGhost?.car).toBe('corsair');
     g.commitRace(g.pendingRaceId!, scripted(setup), at + 1);
     expect(g.state.owned).toEqual(['junker']);

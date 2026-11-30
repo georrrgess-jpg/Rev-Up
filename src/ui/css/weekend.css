@@ -44,3 +44,6 @@
 
 /* integration: the Race tab keeps one amber primary (the pick); the weekend action is an outlined amber button */
 .wk-card .wk-go { border-color: var(--amber); color: var(--amber2); font-weight: var(--w-heavy); }
+/* QA: Car & parts and the round's Race button keep one-line labels (they wrap onto two rows at 320 px instead) */
+.wk-actions { flex-wrap: wrap; }
+.wk-actions .btn { flex: 1 1 auto; white-space: nowrap; }

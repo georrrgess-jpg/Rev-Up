@@ -13,7 +13,8 @@
 .ch-thumb { flex: none; display: block; max-width: 34vw; height: auto; }
 .ch-race { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 4px; font-size: var(--fs-sm); min-width: 0; }
 .ch-race b { overflow-wrap: anywhere; min-width: 0; }
-.ch-twist { background: rgba(226, 51, 122, 0.2); color: var(--text); }
+.ch-card .tag.ch-twist { display: inline-flex; align-items: center; margin: 0; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); line-height: 1.5;
+  background: rgba(226, 51, 122, 0.22); color: #ffc4dc; text-transform: none; }
 .ch-pips { display: inline-flex; gap: 3px; flex: none; }
 .ch-pips i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.18); }
 .ch-pips i.on { background: var(--green); }
@@ -27,8 +28,6 @@
 .ch-btns .btn { flex: 1 1 120px; min-height: 44px; min-width: 0; }
 .ch-btns .btn .stack small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ch-card .ch-go, .ch-res .ch-go { border-color: var(--amber); color: var(--amber2); font-weight: var(--w-heavy); }
-.ch-btns .btn.ch-all { flex: 0 0 44px; width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-.ch-btns .btn.ch-all svg { width: 20px; height: 20px; }
 .ch-card.route { background: var(--panel); border-color: var(--line); }
 
 /* the part pick */
@@ -69,3 +68,18 @@
 .ch-res .res-mastery { margin: 6px 0 0; }
 .ch-card .ch-btns { flex-wrap: nowrap; }
 .ch-card .ch-btns .btn:not(.ch-all) { flex: 1 1 0; }
+
+/* 1.26 QA: the intro card at 320 px: the rival's line under the head (it squeezed the name into a narrow column); the
+   Race button takes its own row so Car & parts and Practice keep one-line labels */
+.ch-who-line { font-size: var(--fs-xs); color: var(--muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+.ch-intro .pit-actions .btn.ch-intro-go { flex-basis: 100%; }
+@media (max-width: 359px) {
+  .ch-intro-head .ch-thumb { display: none; } /* (the name needs the width; the Race menu card shows the car) */
+  .ch-intro-head h2 { font-size: var(--fs-lg, 1.1rem); }
+}
+.ch-card .ch-btns .btn .stack { min-width: 0; max-width: 100%; }
+.ch-card .ch-btns .btn .stack small { display: block; }
+/* Practice and Race share the row; All chapters goes under them on one slim line (three across clipped the car name) */
+.ch-card .ch-btns { flex-wrap: wrap; }
+.ch-card .ch-btns .btn.ch-all { flex: 1 1 100%; min-height: 40px; background: transparent; }
+.ch-card .ch-btns .btn.ch-all .stack { flex-direction: row; align-items: baseline; gap: 6px; }

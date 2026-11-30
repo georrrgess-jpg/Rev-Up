@@ -343,7 +343,7 @@ export function openShop(app: App, focusFamily?: Family, opts: ShopTab | ShopOpt
                 lock ? h('span', { class: 'lock-tag' }, ` · 🔒 ${lock}`) : null) : null,
               moreUpgrades && u.levels.length > 1 ? h('ol', { class: 'up-ladder' }, ...u.levels.map((l, i) => h('li', { class: i < lvl ? 'done' : '' },
                 `${i < lvl ? '✓ ' : ''}$${fmt(l.cost)} · ${l.label}${l.opens && !s.owned.includes(l.opens) ? ` (opens with the ${carById(l.opens).model})` : ''}`))) : null,
-              next && !lock && u.path ? h('button', { class: 'btn sm', onclick: () => openShelf(app, { mode: 'contribute', upgrade: u.id, onChange: build }) }, 'Pay part with spare parts') : null),
+              next && !lock && u.path ? h('button', { class: 'btn sm', onclick: () => openShelf(app, { mode: 'contribute', upgrade: u.id, onChange: build }) }, 'Pay with spare parts') : null),
             next && !lock && price !== null ? buyBtn(price, `$${fmt(price)}`, () => { game.buyUpgrade(u.id); app.toast(`${u.name} rank ${lvl + 1}: ${next.label}`); }, `${u.name}: ${next.label}, $${price}`)
               : next ? h('span', { class: 'lock-tag' }, '🔒') : h('span', { class: 'd done' }, '✓'));
         };

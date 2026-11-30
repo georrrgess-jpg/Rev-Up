@@ -365,7 +365,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       const model = carById(car).model;
       return h('div', { class: 'pc-strip' },
         h('div', { class: 'grow' },
-          h('div', { class: 't' }, mine ? h('span', { class: 'pc-pin-k' }, 'Pinned') : null, mine ? mine.title : `Parts Storage · ${n.fits} fit this car`),
+          h('div', { class: 't' }, mine ? h('span', { class: 'pc-pin-k' }, 'Pinned') : null, mine ? mine.title : `Parts Storage · ${n.fits} ${n.fits === 1 ? 'fits' : 'fit'} this car`),
           h('div', { class: 'd' }, mine ? mine.progress : n.all ? `${n.all} stored${n.higher ? ` · ${n.higher} above the ${model}'s cap: swap one for a part it can use` : ''}` : 'Nothing stored · the scrap catalog sells one part per slot')),
         h('div', { class: 'pc-acts' }, h('button', {
           class: 'btn sm', 'aria-label': `Open Parts Storage on the parts that fit your ${model}`,

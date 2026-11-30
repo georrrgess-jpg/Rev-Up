@@ -78,7 +78,7 @@
 .rr-result .rr-facts-line .chip { white-space: normal; }
 .rr-result .rr-suggest { margin: 6px 0 10px; }
 .rr-result .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
-.rr-result .btns .btn { flex: 1 1 90px; }
+.rr-result .btns .btn { flex: 1 1 auto; min-width: 0; padding-inline: 10px; white-space: nowrap; }
 .result .rr-result .place { font-size: var(--fs-2xl, 1.75rem); }
 
 /* ---- Pit Setup: into the Mechanic Shop and back ---- */

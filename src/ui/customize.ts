@@ -268,7 +268,7 @@ export function openCustomize(app: App, car0: CarId, opts: CustomizeOpts = {}): 
       // ---- mastery ranks
       if (p.tab === 'mastery') {
         const t = p.value as Tier;
-        if (row?.owned) return bar(cancel, go('Wear earned pieces', `${TIER_NAME[t]} reached · free`, () => { game.wearSignature(car); after(`Earned mastery pieces fitted. They race with the ${cls.model}.`); }));
+        if (row?.owned) return bar(cancel, go('Wear earned pieces', `${TIER_NAME[t]} reached · free`, () => { game.wearSignature(car); after(`Earned Mastery pieces fitted. They race with the ${cls.model}.`); }));
         return bar(cancel, h('button', { class: 'btn go', onclick: () => { close(); openMastery(app, car); } }, h('span', { class: 'stack' }, 'Mastery steps', h('small', {}, earnText(s, car, t)))));
       }
       if (row?.locked) {
