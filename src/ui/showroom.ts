@@ -73,6 +73,12 @@ const STAGES: Record<string, { wall: [string, string, string, string]; light: st
   zephyr: { wall: ['#04090c', '#164a5a', '#0b252e', '#020507'], light: '#ecfcff60', floor: 'rgba(22,200,224,0.2)' },
   nocturne: { wall: ['#050404', '#241d12', '#120e09', '#030202'], light: '#fff0d250', floor: 'rgba(201,162,74,0.2)' },
   vortex: { wall: ['#0d0602', '#4a1f08', '#251004', '#070301'], light: '#ffece050', floor: 'rgba(255,106,19,0.2)' },
+  // 1.29 Apex: their Showroom stages
+  zenith: { wall: ['#04060e', '#16255a', '#0b1430', '#020409'], light: '#e6eeff58', floor: 'rgba(35,73,255,0.2)' },
+  obsidian: { wall: ['#050304', '#2a0f0a', '#150806', '#030202'], light: '#ffe0d64a', floor: 'rgba(255,77,46,0.18)' },
+  aurora: { wall: ['#03090a', '#0f3f3a', '#082220', '#020606'], light: '#e6fff860', floor: 'rgba(63,224,176,0.2)' },
+  tachyon: { wall: ['#0b0902', '#463a08', '#231d04', '#060501'], light: '#fff6d858', floor: 'rgba(255,210,26,0.2)' },
+  helion: { wall: ['#04060b', '#1b2a46', '#0e1626', '#020306'], light: '#fff2dc58', floor: 'rgba(233,228,214,0.16)' },
 };
 /** Factory look; the new cars use their art palette until the tables give them their own. */
 const lookOf = (id: CarId) => { const c = carById(id); const f = FACTORY_LOOKS[id]; return c.paint === '#555' && f ? f : { paint: c.paint, trim: c.trim }; };

@@ -27,6 +27,8 @@ export function applyPreset(game: Game, preset: string) {
   if (preset === 'sigs') applyPreset(game, 'shelf'); // 1.21 builds on the 'shelf' save
   if (preset === 'beyond') applyPreset(game, 'tempest'); // 1.22 builds on the 'tempest' save
   if (preset === 'sx') applyPreset(game, 'tempest'); // 1.23 builds on the 'tempest' save
+  if (preset === 'apex') applyPreset(game, 'sx'); // 1.29 Apex: builds on the 'sx' save
+  if (preset === 'apexcars') applyPreset(game, 'sx'); // 1.29 Apex cars: the 'sx' save with the five Apex cars owned and built
   if (preset === 'sxraces') applyPreset(game, 'tempest'); // 1.23 more races: the 'tempest' save with every side race still to win
   if (preset === 'looks') applyPreset(game, 'tempest'); // 1.26 Custom Garage: builds on the 'tempest' save
   if (preset === 'runback') applyPreset(game, 'late'); // 1.26 Run It Back: builds on the 'late' save
@@ -381,6 +383,31 @@ export function applyPreset(game: Game, preset: string) {
       }
       // 1.26 Run It Back: a midgame player past the first races, every Suburbs sprint open (race one, lose it, read the
       // observation, open the timing slip, rematch with the same rivals)
+      // 1.29 Apex: the 'sx' save (the Neon Skyline won, every older car owned) with the Apex cars not yet won, a strong
+      // Uprated garage (the Vortex RS at T14, the Tempest and the Nocturne GT at T13, the Zephyr E-One at T12, each on a
+      // full build at its cap) and every Apex Frontier race still to win: the frontier opens with Crest Line
+      // 1.29 Apex cars (CARS): the 'sx' save (every enabled car owned) with the five Apex cars built to T10 and the
+      // Zenith out; &reveal=<id> queues that car's reveal
+      case 'apexcars': {
+        const fams: Family[] = ['engine', 'tires', 'turbo'];
+        for (const id of ['zenith', 'obsidian', 'aurora', 'tachyon', 'helion'] as const) s.installed[id] = Object.fromEntries(fams.map((f) => [f, { id: s.nextPartId++, f, t: 10, q: 'std' as const }]));
+        s.activeCar = 'zenith';
+        const rv = new URLSearchParams(location.search).get('reveal');
+        if (rv && s.owned.includes(rv as never)) s.pendingReveal = rv as never;
+        break;
+      }
+      case 'apex': {
+        const apexCars = ['zenith', 'obsidian', 'aurora', 'tachyon', 'helion'];
+        s.owned = s.owned.filter((c) => !apexCars.includes(c)); s.revealed = s.revealed.filter((c) => !apexCars.includes(c)); s.pendingReveal = null;
+        for (const id of Object.keys(s.events)) if (id.startsWith('ax-')) delete s.events[id];
+        s.uprate = { ...(s.uprate ?? {}), vortex: 4, tempest: 3, nocturne: 3, zephyr: 2 };
+        const fams: Family[] = ['engine', 'tires', 'turbo'];
+        for (const [car, t] of [['vortex', 14], ['tempest', 13], ['nocturne', 13], ['zephyr', 12]] as const) s.installed[car] = Object.fromEntries(fams.map((f) => [f, { id: s.nextPartId++, f, t, q: 'mint' as const }]));
+        s.crafted = [...new Set([...s.crafted, ...fams.flatMap((f) => [10, 11, 12, 13, 14].map((t) => `${f}:${t}`))])];
+        s.tune = { ...s.tune, vortex: 3, tempest: 3, nocturne: 3 };
+        s.activeCar = 'vortex'; s.rep = 62000; s.cash = 500000; s.scrap = 8000;
+        break;
+      }
       case 'runback': {
         s.stats.races = Math.max(s.stats.races, 24); s.stats.milestones.firstMerge ??= 1; s.tips = { ...s.tips, nitro: true };
         s.splitBest = {};

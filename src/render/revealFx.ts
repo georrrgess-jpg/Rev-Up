@@ -12,12 +12,16 @@ import { carAnchors, carBodyPath, carLengthM } from './car';
 //   crackles down the bolt on the doors, a blue hybrid glow at both wheels), Corsair SV12 (the Y lamps ignite, a green
 //   pulse runs the sill), Zephyr E-One (the light bar grows out from the middle, cyan rings spin up), Nocturne GT (a gold
 //   line traces the shoulder nose to tail, the four exits glow), Vortex RS (wind lines stream over the body and the wing).
+//   1.29 Apex: Zenith LS-1 (the halo ring lights round the tail cone and a cobalt line runs the arrow to the needle),
+//   Obsidian F-7 (the chevrons blink on, then the afterburner lights in rings), Aurora H2 (the light ribbon flows nose to
+//   tail from mint to violet, a soft breath of vapour at the tail), Tachyon AX-1 (the light bar runs through the lattice,
+//   the flaps flick up and the wing tips glow), Helion Sixteen (the porthole lamps warm up and the four side pipes glow).
 // Reduced motion: no flicker, arcs, smoke or travel — each car gets a single soft, static version of its moment.
 
 export type RevealPhase = 'cover' | 'pull' | 'spot' | 'lights' | 'turn' | 'done';
 
 export const REVEAL_SIGNATURE_CARS: readonly string[] = ['tempest', 'meridian', 'ardent', 'wisp', 'monsoon', 'scamp', 'vandal', 'stiletto',
-  'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'];
+  'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex', 'zenith', 'obsidian', 'aurora', 'tachyon', 'helion'];
 
 /** Deterministic noise so the arc flickers without allocating. */
 const n01 = (a: number) => { const x = Math.sin(a * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -39,6 +43,7 @@ export function drawRevealSignature(ctx: CanvasRenderingContext2D, id: string, x
   else if (id === 'scamp') scamp(ctx, a, u, phase, t, reduced);
   else if (id === 'vandal') vandal(ctx, a, u, phase, t, reduced);
   else if (id === 'stiletto') stiletto(ctx, a, u, phase, t, reduced);
+  else if (APEX_REVEAL.includes(id)) apex(ctx, id, a, u, phase, t, reduced);
   else six(ctx, id, a, u, phase, t, reduced);
   ctx.restore();
   return phase === 'lights' || phase === 'turn';
@@ -311,6 +316,55 @@ function six(ctx: CanvasRenderingContext2D, id: string, a: A, u: number, phase: 
     ctx.restore();
     const blink = reduced || Math.floor(t * 4) % 2 === 0;
     if (blink) { const r = M(-0.03, 0.42, 0.5); halo(ctx, r.x, r.y, u * 0.18, '255,50,30', 0.8 * al); }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ---------------------------------------------------------------- 1.29 Apex
+const APEX_REVEAL: readonly string[] = ['zenith', 'obsidian', 'aurora', 'tachyon', 'helion'];
+function apex(ctx: CanvasRenderingContext2D, id: string, a: A, u: number, phase: RevealPhase, t: number, reduced: boolean) {
+  if (phase === 'spot') return;
+  const ox = a.nose.x - carLengthM(id) * u, gy = a.rear.y + a.rear.r;
+  const M = (x: number, y: number, d = 0) => ({ x: ox + x * u + a.depth.x * d, y: gy - y * u + a.depth.y * d });
+  const p = reduced ? 1 : phase === 'lights' ? Math.min(1, t / 0.7) : 1;
+  const turn = !reduced && phase === 'turn' ? t : -1;
+  const al = reduced ? 0.6 : 1;
+  const w = Math.max(1.2, u * 0.016);
+  if (id === 'zenith') {
+    // the halo ring lights round the tail cone, then a cobalt line runs the arrow from the tail to the needle
+    const c = M(0.06, 0.36);
+    halo(ctx, c.x, c.y, u * 0.3 * p, '255,60,70', 0.8 * al);
+    const head = 0.3 + 5.0 * (turn >= 0 ? Math.min(1, turn / 0.8) : reduced ? 1 : 0);
+    if (head > 0.35) glowLine(ctx, [M(0.3, 0.48), M(Math.min(head, 5.28), 0.48 - Math.max(0, head - 2.6) * 0.03)], '#7f9bff', w, al * (phase === 'done' ? 0.5 : 1));
+  } else if (id === 'obsidian') {
+    // the chevrons blink on twice, then the afterburner lights ring by ring at the tail
+    const on = reduced || phase !== 'lights' || Math.floor(t * 8) % 3 !== 1;
+    if (on) glowLine(ctx, [M(4.18, 0.57), M(4.36, 0.51), M(4.5, 0.455)], '#ffe9e2', w, p * al);
+    const e = M(0.02, 0.48), k = reduced ? 1 : turn >= 0 ? Math.min(1, turn / 0.5) : phase === 'done' ? 1 : 0;
+    if (k > 0) { halo(ctx, e.x, e.y, u * 0.45 * k, '255,90,50', 0.75 * al); halo(ctx, e.x, e.y, u * 0.2 * k, '170,90,255', 0.7 * al); halo(ctx, e.x, e.y, u * 0.08, '255,244,224', 0.9 * al * k); }
+  } else if (id === 'aurora') {
+    // the light ribbon flows from the nose back to the tail, mint turning violet; a breath of vapour at the tail
+    const rib: [number, number][] = [[4.95, 0.52], [4.5, 0.66], [3.4, 0.82], [2.4, 0.88], [1.2, 0.86], [0.4, 0.76], [0.04, 0.68]];
+    const n = Math.max(1, Math.round(p * (rib.length - 1)));
+    glowLine(ctx, rib.slice(0, n + 1).map(([x, y]) => M(x, y)), n < 4 ? '#6affd2' : '#a88bff', w, al * (phase === 'done' ? 0.55 : 1));
+    if (turn >= 0 || reduced) { const v = M(-0.1, 0.28), k = reduced ? 0.5 : Math.sin(Math.min(1, turn / 1.2) * Math.PI); halo(ctx, v.x, v.y, u * 0.4, '220,250,255', 0.4 * k * al); }
+  } else if (id === 'tachyon') {
+    // the light bar runs back through the lattice, then the wing tips and the front flap glow on the turn
+    const x0 = 3.2, x1 = 1.5, hx = x0 + (x1 - x0) * p;
+    glowLine(ctx, [M(x0, 0.41), M(hx, 0.42)], '#ffe56a', w * 1.2, al);
+    if (turn >= 0 || reduced) {
+      const k = reduced ? 0.6 : Math.min(1, turn / 0.4);
+      for (const d of [0.22, 0.78]) { const q = M(-0.18, 1.3, d); halo(ctx, q.x, q.y, u * 0.12, '255,220,60', 0.8 * k * al); }
+      const f = M(3.66, 0.8); halo(ctx, f.x, f.y, u * 0.2, '255,230,120', 0.5 * k * al);
+    }
+  } else {
+    // the porthole lamps warm up from amber to white, then the four side pipes glow in turn
+    halo(ctx, a.lamp.x, a.lamp.y, u * 0.35 * p, p < 1 ? '255,200,120' : '255,246,224', 0.85 * al);
+    const g = reduced ? 1 : turn >= 0 ? Math.min(1, turn / 0.9) : phase === 'done' ? 1 : 0;
+    for (let i = 0; i < 4; i++) {
+      const on = Math.max(0, Math.min(1, g * 4 - i));
+      if (on > 0) { const q = M(3.24 + i * 0.12, 0.76); halo(ctx, q.x, q.y, u * 0.1, '255,170,90', 0.8 * on * al); }
+    }
   }
   ctx.globalCompositeOperation = 'source-over';
 }

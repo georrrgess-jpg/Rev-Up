@@ -2,6 +2,7 @@
 // Values marked "tunable" are referenced by the playthrough test and README.
 import { BEYOND_EVENTS, BEYOND_RIVALS } from './beyond'; // 1.22 Beyond Ten: the endgame ladder (type-only imports back)
 import { CIRCUIT_EVENTS, CIRCUIT_RIVALS, CIRCUIT_TRACKS } from './circuit';
+import { APEX_EVENTS, APEX_PACE, APEX_RIVALS, APEX_TRACKS } from './apex'; // 1.29 Apex: the Apex Frontier (type-only imports back)
 import { MORE_EVENTS, MORE_PACE, MORE_RIVALS, MORE_TRACKS } from './moreRaces'; // 1.23 Supercar Six: more races (type-only imports back) // 1.9 Circuit (Racing workstream; data/circuit.ts imports only types from here)
 import { REDLINE_EVENTS, REDLINE_RIVALS } from './redline'; // 1.10 Redline Series fields (type-only imports back)
 import { RIVAL_SPECIALITY, SPECIALITY_BIAS, WEEKENDS, WEEKEND_EVENTS, WEEKEND_PACE, WEEKEND_RIVALS } from './weekend'; // 1.16 Race Weekends (type-only imports back)
@@ -585,6 +586,45 @@ export const CARS: CarClass[] = [
     paint: '#ff6a13', trim: '#1a1b1e', blurb: 'A track-only aero hypercar: a giant swan-neck wing, a shark fin, open arches and bare carbon. Not road legal, not sorry.',
     offlineRate: 20, rev: { base: 120, peak: 420 }, handling: 'The most grip and downforce of any late car, on six short gears: unbeatable through tight bends. The lowest top speed of its tier.',
   },
+  // ---- 1.29 Apex: five tier-10 side cars after the Vortex RS, a chain (each `after` the one before) won in its own Apex
+  // race (data/apex.ts ax-<id>) with Rep and a crafted T10 keystone. Each has its own drive and is the best car somewhere;
+  // none of them owns everything (tests/apex-cars.test.ts measures them against every late car, at T10 and Uprated to T15).
+  //   Zenith LS-1: a land-speed streamliner: the highest top speed in the game, but long and slow to build it and the least
+  //     grip of the late cars. It needs room: the longest straights are its, any bend is not.
+  //   Obsidian F-7: a stealth jet car with an afterburner: the strongest Perfect boost in the game. A missed boost is a race lost.
+  //   Aurora H2: a hydrogen fuel-cell grand tourer: smooth, full torque and a wide, forgiving band, calm through fast sweepers.
+  //   Tachyon AX-1: an active-aero hybrid on a carbon lattice: grip in the bends, the flaps flat on the straights.
+  //   Helion Sixteen: a retro-futurist V16 coupe: the most torque in the game, a brutal roll-on, heavy in the tight stuff.
+  {
+    id: 'zenith', name: 'Streamliner', model: 'Zenith LS-1', district: 'apex', cap: 10,
+    base: { top: 76, accel: 9.5, grip: 1.05 }, unlock: { rep: 60000, family: 'engine', tier: 10, event: 'ax-zenith', after: 'vortex' }, side: true, enabled: true,
+    paint: '#dfe3e7', trim: '#2349ff', blurb: 'A salt-flat streamliner: a needle nose, a bubble canopy set far back, spatted rear wheels and twin tail fins. Polished aluminium and cobalt.',
+    offlineRate: 21, rev: { base: 60, peak: 250 }, handling: 'Built for one thing: the highest top speed in the game, on seven tall gears. Long and slow to build speed, and the least grip of the late cars; it needs a long road.',
+  },
+  {
+    id: 'obsidian', name: 'Stealth hypercar', model: 'Obsidian F-7', district: 'apex', cap: 10,
+    base: { top: 62, accel: 10.5, grip: 1.45 }, unlock: { rep: 66000, family: 'turbo', tier: 10, event: 'ax-obsidian', after: 'zenith' }, perfectMul: 1.75, side: true, enabled: true,
+    paint: '#1a1c21', trim: '#ff4d2e', blurb: 'A faceted, jet-inspired stealth hypercar: flat black panels, fighter intakes, canted twin fins and a glowing afterburner ring.',
+    offlineRate: 21, rev: { base: 70, peak: 300 }, handling: 'An afterburner: a Perfect boost hits harder than on any other car. Land them and it flies; miss one and it is an ordinary car.',
+  },
+  {
+    id: 'aurora', name: 'Hydrogen GT', model: 'Aurora H2', district: 'apex', cap: 10,
+    base: { top: 63, accel: 11.5, grip: 1.55 }, unlock: { rep: 73000, family: 'tires', tier: 10, event: 'ax-aurora', after: 'obsidian' }, side: true, enabled: true,
+    paint: '#f4f1ea', trim: '#3fe0b0', blurb: 'A hydrogen fuel-cell grand tourer under an open-cell glass canopy, with a light ribbon from nose to tail. Pearl white and polar mint.',
+    offlineRate: 21, rev: { base: 125, peak: 430 }, handling: 'Fuel-cell motors: full torque, four smooth speeds and a wide, forgiving band. Calm and quick through fast sweepers; no launch weapon.',
+  },
+  {
+    id: 'tachyon', name: 'Active-aero hybrid', model: 'Tachyon AX-1', district: 'apex', cap: 10,
+    base: { top: 60, accel: 10.5, grip: 1.7 }, unlock: { rep: 81000, family: 'tires', tier: 10, event: 'ax-tachyon', after: 'aurora' }, side: true, enabled: true,
+    paint: '#ffd21a', trim: '#16171a', blurb: 'An active-aero hybrid built round an exposed carbon lattice: moving flaps front and rear, a split tail and a light bar through the lattice.',
+    offlineRate: 22, rev: { base: 100, peak: 380 }, handling: 'Active aero: the flaps stand up in the bends and lie flat on the straights, so it carries speed through mid-speed corners and still pulls hard after them.',
+  },
+  {
+    id: 'helion', name: 'V16 grand coupe', model: 'Helion Sixteen', district: 'apex', cap: 10,
+    base: { top: 64, accel: 13, grip: 1.35 }, unlock: { rep: 90000, family: 'engine', tier: 10, event: 'ax-helion', after: 'tachyon' }, side: true, enabled: true,
+    paint: '#24385a', trim: '#e9e4d6', blurb: 'A retro-futurist V16 coupe: a long bonnet with chrome speed lines, teardrop wings, porthole lamps and a boat tail. Midnight blue and ivory.',
+    offlineRate: 22, rev: { base: 50, peak: 230 }, handling: 'Sixteen cylinders: the most torque in the game and a brutal roll-on from any speed on five long gears. Heavy: the tight bends are not its place.',
+  },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];
 
@@ -904,6 +944,7 @@ export const TRACKS: Record<Track['id'], Track> = {
   },
   ...CIRCUIT_TRACKS, // 1.9 Circuit courses (src/data/circuit.ts)
   ...MORE_TRACKS, // 1.23 Neon Skyline courses (src/data/moreRaces.ts)
+  ...APEX_TRACKS, // 1.29 Apex Frontier courses (src/data/apex.ts)
 };
 
 export const trackLength = (t: Track) => t.segments.reduce((a, s) => a + s.length, 0);
@@ -990,6 +1031,7 @@ export const RIVALS: Record<string, Rival> = {
   ...CIRCUIT_RIVALS, // 1.9 Circuit rivals (src/data/circuit.ts)
   ...BEYOND_RIVALS, // 1.22 Beyond Ten fields (src/data/beyond.ts)
   ...MORE_RIVALS, // 1.23 more races' fields (src/data/moreRaces.ts)
+  ...APEX_RIVALS, // 1.29 Apex Frontier fields (src/data/apex.ts)
 };
 
 export interface RaceEvent {
@@ -1345,6 +1387,7 @@ export const EVENTS: RaceEvent[] = [
     blurb: 'Stiletto LT only: a kilometre over the lagoon in tall gears. Every shift lands past 150 mph; hit each one on the green and it runs away.',
   },
   ...MORE_EVENTS, // 1.23 more races (src/data/moreRaces.ts; before the Circuit so a Beyond / Circuit boss stays the finale)
+  ...APEX_EVENTS, // 1.29 Apex Frontier (src/data/apex.ts)
   ...CIRCUIT_EVENTS, // 1.9 Circuit events (src/data/circuit.ts)
   ...BEYOND_EVENTS, // 1.22 Beyond Ten events (src/data/beyond.ts)
 ];
@@ -1407,6 +1450,7 @@ export const RIVAL_PACE: Record<string, number> = {
   'hatch-trial': 1.005, 'stoplight-drag': 0.92, 'boulevard-run': 1.043, // 1.17 unlock races: tuned like the opening races of their stretch
   'cliffside-flick': 1.094, 'smoke-show': 1.123, 'long-tail-run': 0.99,
   ...MORE_PACE, // 1.23 more races (tests/more-races.test.ts)
+  ...APEX_PACE, // 1.29 Apex Frontier (tests/apex-races.test.ts, heat neutral)
 };
 const scaleStats = (st: Rival['stats'], k: number) => ({ top: +(st.top * k).toFixed(3), accel: +(st.accel * k).toFixed(3), grip: +(st.grip * k).toFixed(4) });
 for (const e of EVENTS) {

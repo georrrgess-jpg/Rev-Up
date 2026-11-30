@@ -37,6 +37,7 @@ import { fadeRemove } from './fx'; // 1.25 the race screen fades out over the me
 import { areasOf, eligibility, eventPay, listEvents, PAY_BASIS, quickPick, raceType, SORTS, sortEvents, stillToWin, type EventPay, type RaceSort } from './raceSort';
 import './css/race-menu.css';
 import './css/race28.css'; // 1.28 Race Hub
+import { heatChip, heatLine } from './heat'; // 1.29 Apex Heat
 import { icon } from './icons';
 import { onIdle, quietly, sizeCanvas, watchBox } from './artCache';
 
@@ -355,6 +356,7 @@ export class RaceView implements View {
         h('span', { class: 'rh-qnow' }, crewHere ? 'Your crew is on this race' : `Starts now · ${cls.model.split(' ')[0]}`),
         h('span', { class: 'rh-qdot', 'aria-hidden': 'true' }, '·'), raceType(qe),
         h('span', { class: `diff ${qd.cls}`, title: qd.why }, qd.label),
+        heatChip(s, qe), // 1.29 Apex Heat: "Rivals: pushing +18%"
         qTag ? h('span', { class: 'tag mastery', title: qTag }, '◆ ', qTag.replace(/^Advances:\s*/i, '')) : null));
     const sortLabel = SORTS.find((o) => o.id === sort)?.label ?? 'Recommended';
     const eventsBtn = h('button', { class: 'ux-row coral rh-row rm-events-go', 'aria-label': `Events: ${open} open, ${toWin} still to win, sorted by ${sortLabel}. Pick a race and sort by cash or Rep`, onclick: () => { this.setPage('events'); } },
@@ -531,6 +533,7 @@ export class RaceView implements View {
     const tag = car ? carById(car).model.split(' ')[0] : null;
     return h('div', { class: 'rm-more' },
       h('p', { class: 'rm-reason' }, f.diffTag(e), ' ', f.reasonFor(e)),
+      heatLine(s, e), // 1.29 Apex Heat: why this race is hard
       x.bonus ? h('p', { class: 'rm-reason rm-once' }, h('span', { class: 'rm-bonus num' }, `+$${fmtN(x.bonus)} ${x.bonusLabel}`)) : null,
       e.goals ? goalList(s, e) : null,
       e.knockout ? heatList(s, e) : null,

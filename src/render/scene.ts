@@ -14,6 +14,7 @@
 // scenery sideways.
 import { TRACKS, type Track } from '../data/tables';
 import { hash, signText, type C2, type Kit } from './sceneryKit';
+import { apexRoadDressing } from './sceneryApex'; // 1.29 Apex Frontier road dressing
 import { recipeFor, drawEmitter, PARTICLE_KINDS, type Emit, type Recipe, type RecipeBuilder, type LiveCtx } from './sceneryTracks';
 
 export { hash, fitFontPx, signText } from './sceneryKit';
@@ -356,7 +357,8 @@ export function drawBackdrop(v: SceneView) {
 export function drawRoadDressing(v: SceneView) {
   const { ctx, W, roadTop, roadBot, theme, dpr: u, reduced } = v;
   const scroll = v.camX * v.ppm; // road marks move with the road itself
-  if ((theme === 'night' || theme === 'neon') && !reduced) {
+  if (apexRoadDressing(String(v.trackId), { ctx, W, roadTop, roadBot, dpr: u, reduced, t: v.t, scroll })) { /* 1.29 an Apex Frontier course: its own dressing */ }
+  else if ((theme === 'night' || theme === 'neon') && !reduced) {
     // wet street: long smeared reflections of the neon signs, moving with the near layer
     for (let k = 0; k < 6; k++) {
       const x = drift(k * 233 * u - scroll * 0.32, W + 200 * u) - 100 * u;
@@ -417,6 +419,12 @@ const SIDE: Record<string, { pole: PoleKind; every: number; post: string; lit?: 
   causeway: { pole: 'lantern', every: 18, post: '#efe6d2', lit: '#ffcfa8' },
   overpass: { pole: 'neon', every: 18, post: '#ff2fb4', lit: '#ff5fd0' }, // 1.23 Neon Skyline
   docklands: { pole: 'flood', every: 20, post: 'hazard', lit: '#7ff0ff' },
+  // 1.29 the Apex Frontier (sceneryApex.ts)
+  ironwall: { pole: 'lamp', every: 22, post: '#e6e3dc' },
+  caldera: { pole: 'flood', every: 20, post: 'hazard', lit: '#ff9a4a' },
+  icerun: { pole: 'snow', every: 14, post: '#ff6a2a' },
+  gantry: { pole: 'flood', every: 20, post: 'hazard', lit: '#ffd59a' },
+  crawler: { pole: 'flood', every: 24, post: 'hazard', lit: '#cfe2ff' },
 };
 const SIDE_LOOK: Record<string, string> = { scrap: 'scrapyard', suburb: 'maple', foundry: 'foundry', coast: 'coast', night: 'downtown', desert: 'canyon', summit: 'summit', riviera: 'corniche', neon: 'skyline' };
 export const sideOf = (trackId: string, look: string) => SIDE[trackId] ?? SIDE[SIDE_LOOK[look] ?? 'maple'] ?? SIDE.maple;

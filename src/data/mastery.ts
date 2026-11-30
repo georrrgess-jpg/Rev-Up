@@ -603,6 +603,87 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
       }),
     ],
   },
+  // ---- 1.29 Apex: each path's home is the car's own Apex unlock race (data/apex.ts), raced again in the car
+  zenith: {
+    lesson: 'Seven tall gears and the least drag in the game: be patient off the line, shift clean, and let it run on the long road.',
+    sig: { name: 'Salt Flat', paint: '#f2f4f6', glow: '#2349ff', caliper: '#2349ff', leds: '#8ab0ff', rim: '#dfe3e7' },
+    home: HOME('ax-zenith', 'Crest Line'),
+    steps: [
+      cs('bronze', 'long-gears', 'Long Gears', 12, 'Zenith'),
+      S('bronze', 'record-run', 'Record Run', 'Reach 230 mph in one race', { k: 'topSpeed', mph: 230 }, 230, { course: 'fast' }),
+      S('silver', 'flying-mile', 'Flying Mile', '2 clean shifts into 6th and 7th above 190 mph in one race', { k: 'highShifts', gear: 6, mph: 190 }, 2, { course: 'fast' }),
+      pod('silver', 'salt', 'Salt', 10, 'fast', 4),
+      ...upper('zenith', {
+        short: 'Zenith', home: HOME('ax-zenith', 'Crest Line'),
+        gold: pod('gold', 'long-road', 'Endless Road', 32, 'fast', VARIED),
+        t: ['Clean Record', 'Crest King', 'Land Speed', 'Crest Launch', 'Zenith Flawless', 'Vmax', 'Perfect LS-1'],
+      }),
+    ],
+  },
+  obsidian: {
+    lesson: 'The afterburner is the car: a Perfect boost hits harder than on anything else. Miss one and it is just quick.',
+    sig: { name: 'Radar Black', paint: '#0c0d10', glow: '#ff4d2e', caliper: '#ff4d2e', leds: '#ff7a4a', rim: '#33363c' },
+    home: HOME('ax-obsidian', 'Black Glass'),
+    steps: [
+      perfs('bronze', 'ignite', 'Ignite', 4),
+      S('bronze', 'reheat', 'Reheat', '2 Perfect boosts in one race, and the win', { k: 'perfectsInRace', win: true }, 2),
+      S('silver', 'supercruise', 'Supercruise', 'Start a Perfect boost above 170 mph, then win', { k: 'boostAtSpeed', mph: 170 }, 1),
+      perfs('silver', 'sorties', 'Sorties', 24),
+      ...upper('obsidian', {
+        short: 'Obsidian', home: HOME('ax-obsidian', 'Black Glass'),
+        gold: pod('gold', 'low-observable', 'Low Observable', 32, 'any', VARIED),
+        t: ['Clean Burn', 'Black Glass Ace', 'Afterburner', 'Black Glass Launch', 'Obsidian Flawless', 'Stealth', 'Perfect F-7'],
+      }),
+    ],
+  },
+  aurora: {
+    lesson: 'Fuel-cell smooth: four forgiving speeds and full torque. Carry speed through the sweepers and keep every shift in the green.',
+    sig: { name: 'Northern Lights', paint: '#dff7ee', glow: '#3fe0b0', caliper: '#a070ff', leds: '#7affd8', rim: '#f6f7f3' },
+    home: HOME('ax-aurora', 'Northern Lights'),
+    steps: [
+      cs('bronze', 'flow', 'Flow', 10, 'Aurora'),
+      S('bronze', 'sweepers', 'Sweepers', 'Win with every shift clean', { k: 'allClean', win: true }, 1),
+      S('silver', 'polar', 'Polar Night', 'Win by 0.5 s on a fast course', { k: 'winBy', s: 0.5 }, 1, { course: 'fast' }),
+      pod('silver', 'grand-tour', 'Grand Tour', 10, 'long', 4),
+      ...upper('aurora', {
+        short: 'Aurora', home: HOME('ax-aurora', 'Northern Lights'),
+        gold: pod('gold', 'zero-emission', 'Only Water', 32, 'fast', VARIED),
+        t: ['Clean Current', 'Lights King', 'Ice Road', 'Lights Launch', 'Aurora Flawless', 'Solar Wind', 'Perfect H2'],
+      }),
+    ],
+  },
+  tachyon: {
+    lesson: 'Active aero: brake late into the mid-speed bends, trust the grip, and shift fast on seven short gears out of them.',
+    sig: { name: 'Lattice', paint: '#16171a', glow: '#ffd21a', caliper: '#ffd21a', leds: '#ffe56a', rim: '#ffd21a' },
+    home: HOME('ax-tachyon', 'Countdown'),
+    steps: [
+      cs('bronze', 'flaps-up', 'Flaps Up', 14, 'Tachyon'),
+      pod('bronze', 'gantry', 'Gantry', 5, 'twisty'),
+      S('silver', 'downforce-on', 'Flaps Down', 'Win by 0.5 s on a tight-bend course', { k: 'winBy', s: 0.5 }, 1, { course: 'twisty' }),
+      S('silver', 'seven-clean', 'Seven Clean', '6 clean shifts in one race', { k: 'cleanInRace' }, 6),
+      ...upper('tachyon', {
+        short: 'Tachyon', home: HOME('ax-tachyon', 'Countdown'),
+        gold: wins('gold', 'faster-than-light', 'Faster Than Light', 15, 'any', VARIED),
+        t: ['Clean Lattice', 'Countdown King', 'Liftoff', 'Countdown Launch', 'Tachyon Flawless', 'Superluminal', 'Perfect AX-1'],
+      }),
+    ],
+  },
+  helion: {
+    lesson: 'Sixteen cylinders and torque everywhere: launch it clean, then let the roll-on win. Be patient in the tight stuff.',
+    sig: { name: 'Art Deco', paint: '#0e1830', glow: '#e9c98a', caliper: '#e9c98a', leds: '#ffe2a0', rim: '#e9e4d6' },
+    home: HOME('ax-helion', 'Ignition'),
+    steps: [
+      launches('bronze', 'ignition', 'Ignition', 2),
+      S('bronze', 'liftoff', 'Liftoff', 'A perfect launch, then the win', { k: 'launchWin' }, 1),
+      S('silver', 'roll-on', 'Roll-On', 'Win by 0.5 s on a long-launch course', { k: 'winBy', s: 0.5 }, 1, { course: 'launch' }),
+      launches('silver', 'sixteen', 'Sixteen', 8),
+      ...upper('helion', {
+        short: 'Helion', home: HOME('ax-helion', 'Ignition'),
+        gold: pod('gold', 'grand-salon', 'Grand Salon', 32, 'launch', VARIED),
+        t: ['Clean Ignition', 'Ignition King', 'Streamline', 'Ignition Launch', 'Helion Flawless', 'Golden Age', 'Perfect Sixteen'],
+      }),
+    ],
+  },
 };
 
 /** The 1.17 last step of each path (its Signature look): a save that finished it is ranked to Silver on load and keeps

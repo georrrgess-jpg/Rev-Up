@@ -13,6 +13,7 @@ import {
   rect, roundTree, sailboat, silo, stack, stonePine, tent, tower, tyre, tyrePile, tyreWall, villa, waterTower, windows, yacht,
   type C2, type Kit,
 } from './sceneryKit';
+import { APEX_RECIPES } from './sceneryApex'; // 1.29 Apex: the Apex Frontier's four locations
 
 // ---------------------------------------------------------------- recipe API
 
@@ -1856,6 +1857,7 @@ const RECIPES: Record<string, Recipe> = {
   // night side (cranes, water and the far bridge lights) for the container-port circuit
   overpass: R(skylineRun, { sky: ['#050716', '#1d1650', '#b0307e'], sunX: 0.78, cloud: 'rgba(120,50,150,0.3)', rim: 'rgba(255,80,200,0.4)' }, 2),
   docklands: R(bridge, { sky: ['#040a18', '#112a4a', '#2c6a7a'], sunX: 0.65, cloud: 'rgba(60,110,140,0.25)', ground: '#08111f', rim: 'rgba(80,240,255,0.35)' }, 2),
+  ...APEX_RECIPES, // 1.29 the Apex Frontier (sceneryApex.ts): Ironwall Dam, Emberfall Caldera, Frostline Ice Road, Starward
   causeway: R(causeway, { sky: ['#3a4f8f', '#c6a6c8', '#ffd6b0'], sunX: 0.24, sunY: 0.85, sunGlow: 'rgba(255,190,170,0.6)', cloud: 'rgba(255,220,220,0.6)', ground: '#5f8ec0', rim: 'rgba(255,210,190,0.55)' }),
 };
 

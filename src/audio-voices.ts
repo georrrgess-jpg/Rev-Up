@@ -192,6 +192,30 @@ export const ENGINES: Record<string, EngineSpec> = {
   vortex: { layout: 'V10 race, open pipes', cyl: 10, tilt: 0.42, odd: 0.6, sub: 0.1, subRatio: 0.2, lope: 0.03, lopeRatio: 0.1,
     cut: [1250, 5200], q: 1.6, formants: [[820, 5, 2.2], [3100, 4, 2.6]], drive: 3.2, rasp: 0.38, raspHz: 3700, crackle: 0.75, gain: 2.0,
     fire: 'even', banks: 2, pulse: 4.2, rough: 0.03, pipe: [2.8, 0.48], induct: 0.55, gearWhine: 0.6 },
+  // ---- 1.29 Apex
+  // Zenith LS-1: a twin-turbo flat-twelve streamliner: a smooth, dense, even howl with a long rising turbo whistle and a
+  // huge, hollow intake behind the canopy; almost no crackle — it is built to hold one note for a very long time
+  zenith: { layout: 'Flat-12 twin-turbo streamliner', cyl: 12, tilt: 0.7, odd: 0.08, sub: 0.03, subRatio: 0.5, lope: 0, lopeRatio: 0.25,
+    cut: [900, 4200], q: 1.0, formants: [[480, 4, 1.4], [1900, 3, 1.8]], drive: 1.9, rasp: 0.1, raspHz: 2400, turbo: 0.9, turboHz: [2400, 5200], crackle: 0.08, gain: 2.1,
+    fire: 'boxer', banks: 2, pulse: 5, rough: 0.01, pipe: [3.8, 0.4], induct: 0.6 },
+  // Obsidian F-7: a twin-turbo flat-plane V8 run through a jet-style nozzle: a hard bark under a turbine-like whine and
+  // whoosh, a big flutter on every lift and a deep afterburner thump
+  obsidian: { layout: 'V8 twin-turbo, jet nozzle', cyl: 8, tilt: 0.8, odd: 0.34, sub: 0.08, subRatio: 0.5, lope: 0.02, lopeRatio: 0.25,
+    cut: [700, 3600], q: 1.3, formants: [[240, 5, 1.3], [1100, 4, 1.6], [3200, 2, 2]], drive: 2.4, rasp: 0.2, raspHz: 2000, turbo: 1.1, turboHz: [3000, 6000], flutter: true, whine: 0.35, whineRatio: 11, crackle: 0.4, gain: 2.0,
+    fire: 'flatplane', banks: 2, pulse: 6.5, rough: 0.04, pipe: [3.9, 0.44], induct: 0.35 },
+  // Aurora H2: fuel-cell motors: a soft, pure motor tone, a breathy compressor hiss feeding the stack, no pulses at all
+  aurora: { layout: 'Hydrogen fuel cell, twin motors', cyl: 6, tilt: 1.5, odd: 0, sub: 0, subRatio: 0.5, lope: 0, lopeRatio: 0.25,
+    cut: [1300, 4400], q: 0.6, formants: [[1500, 3, 1.3]], drive: 0.45, rasp: 0.03, raspHz: 4400, turbo: 0.45, turboHz: [3400, 4400], whine: 0.85, whineRatio: 7.2, gain: 1.8,
+    fire: 'electric', banks: 2, pulse: 4, rough: 0, pipe: [3, 0.1], induct: 0 },
+  // Tachyon AX-1: a high-revving hybrid flat-plane V8 to 10,000 rpm with a motor whine over it and straight-cut gears
+  tachyon: { layout: 'V8 flat-plane hybrid, high-rev', cyl: 8, tilt: 0.48, odd: 0.42, sub: 0.03, subRatio: 0.5, lope: 0.01, lopeRatio: 0.25,
+    cut: [1150, 4800], q: 1.4, formants: [[780, 5, 2], [2900, 4, 2.4]], drive: 2.6, rasp: 0.3, raspHz: 3400, whine: 0.5, whineRatio: 9.8, crackle: 0.45, gain: 2.1,
+    fire: 'flatplane', banks: 2, pulse: 4.6, rough: 0.02, pipe: [3.0, 0.46], induct: 0.5, gearWhine: 0.35 },
+  // Helion Sixteen: a naturally aspirated V16 — a deep, velvet, organ-like hum (sixteen pulses a cycle), a long pipe and
+  // a soft burble on the overrun through four side pipes
+  helion: { layout: 'V16 naturally aspirated', cyl: 16, tilt: 1.05, odd: 0.1, sub: 0.18, subRatio: 0.25, lope: 0.04, lopeRatio: 0.125,
+    cut: [460, 2500], q: 1.2, formants: [[150, 6, 1.2], [520, 4, 1.4], [1600, 2, 1.6]], drive: 2.2, rasp: 0.1, raspHz: 1200, crackle: 0.3, gain: 2.0,
+    fire: 'even', banks: 2, pulse: 10, rough: 0.03, pipe: [6.4, 0.46], induct: 0.3 },
 
   // ---- voices for the opponent-only cars (src/data/rivalCars.ts RIVAL_LOOKS → voice); pitch follows the rival's class
   // Pellet K-Van / Mote 660: a tiny buzzing kei triple

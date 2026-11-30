@@ -47,6 +47,8 @@ export const BENCHMARK_MPH: Partial<Record<CarId, number>> = {
   scamp: 98, vandal: 141, stiletto: 255, // 1.17 Car Mastery: a low-geared rally hatch, a launch-first V8, a long-legged long tail
   // 1.23 Supercar Six: the 80s wedge and the hybrid coupe run out before the T10 cars; the W16 is the fastest car in the game
   spectre: 210, raijin: 200, corsair: 245, zephyr: 230, nocturne: 280, vortex: 195,
+  // 1.29 Apex: the streamliner takes the top-speed crown from the Nocturne; the rest sit among the T10 flagships
+  zenith: 300, obsidian: 260, aurora: 255, tachyon: 250, helion: 265,
 };
 
 export const DRIVETRAINS: Record<CarId, Drivetrain> = {
@@ -129,6 +131,20 @@ export const DRIVETRAINS: Record<CarId, Drivetrain> = {
   zephyr: { poorShift: 2.2, gears: [0.62, 1.32], idle: 500, redline: 18000, band: [0.78, 0.97], windowS: 0.6, shiftS: 0.01, lowPull: 1, gaugeMph: 280, topScale: 1.17, accelScale: 0.943, pullExp: 1.5 },
   nocturne: { gears: [0.28, 0.39, 0.5, 0.6, 0.7, 0.84, 1.34], idle: 800, redline: 7100, band: [0.74, 0.95], windowS: 0.5, shiftS: 0.02, lowPull: 0.992, gaugeMph: 340, topScale: 1.3, accelScale: 0.9, pullExp: 5.6 },
   vortex: { gears: [0.27, 0.39, 0.51, 0.63, 0.76, 1.22], idle: 1500, redline: 10500, band: [0.86, 0.975], windowS: 0.44, shiftS: 0.012, autoS: 0.28, lowPull: 0.572, gaugeMph: 260, topScale: 1.03, accelScale: 0.95, pullExp: 2.8 },
+  // ---- 1.29 Apex (CARS; tuned with the race sim at T10 and Uprated to T15: tests/apex-cars.test.ts). Zenith LS-1: a
+  // streamliner on seven tall gears with the least drag in the game (pullExp 6: it keeps pulling almost to its top) and
+  // the highest top speed, but a modest pull (accelScale) and launch, so it needs a long road to get there. Obsidian
+  // F-7: a twin-turbo V8 with lag (lowPull 0.6) on six close gears; its edge is the afterburner (CARS perfectMul: the
+  // strongest Perfect boost in the game). Aurora H2: fuel-cell motors on a four-speed: full torque (lowPull 1), the
+  // widest band of the T10 cars and a soft penalty for a poor shift. Tachyon AX-1: a hybrid V8 on seven quick dog-box
+  // gears, a high, narrow band and a long, slow-fading pull (the flaps lie flat on the straights). Helion Sixteen: a
+  // naturally aspirated V16 on five long gears: a low redline, a wide low band and pull everywhere (lowPull 0.98), the
+  // biggest accelScale of the late cars (the roll-on), fading early at the top (pullExp 2.2).
+  zenith: { gears: [0.3, 0.42, 0.53, 0.64, 0.75, 0.88, 1.36], idle: 900, redline: 8200, band: [0.8, 0.96], windowS: 0.5, shiftS: 0.018, lowPull: 0.8, gaugeMph: 360, topScale: 1.3, accelScale: 0.85, pullExp: 6 },
+  obsidian: { poorShift: 1.3, gears: [0.29, 0.44, 0.59, 0.73, 0.87, 1.3], idle: 1000, redline: 9000, band: [0.82, 0.97], windowS: 0.46, shiftS: 0.014, lowPull: 0.6, gaugeMph: 320, topScale: 1.28, accelScale: 0.92, pullExp: 3 },
+  aurora: { poorShift: 0.8, gears: [0.4, 0.62, 0.86, 1.32], idle: 500, redline: 16000, band: [0.7, 0.97], windowS: 0.6, shiftS: 0.01, lowPull: 1, gaugeMph: 310, topScale: 1.25, accelScale: 0.92, pullExp: 2.6 },
+  tachyon: { poorShift: 1.2, gears: [0.27, 0.38, 0.49, 0.6, 0.72, 0.86, 1.3], idle: 1100, redline: 10000, band: [0.84, 0.975], windowS: 0.44, shiftS: 0.012, autoS: 0.3, lowPull: 0.8, gaugeMph: 320, topScale: 1.25, accelScale: 0.95, pullExp: 3.2 },
+  helion: { poorShift: 1.3, gears: [0.36, 0.56, 0.76, 0.98, 1.34], idle: 700, redline: 7000, band: [0.66, 0.95], windowS: 0.52, shiftS: 0.022, lowPull: 0.98, gaugeMph: 330, topScale: 1.27, accelScale: 1.2, pullExp: 2.2 },
   // ---- 1.16 Night Shift (content): the Wisp S, a featherweight with a screaming little four: six short, close gears,
   // a 9,800 rpm redline and a high, narrow band; light enough that grip, not power, decides its corners (~130 mph flat
   // out). The Monsoon GT-T, a wide turbo six: a low redline, the widest band of its tier and strong pull below it

@@ -18,6 +18,7 @@ import * as SH from './shelf'; // 1.9 Parts Shelf
 import * as SU from './scrapUse'; // 1.26 Parts Counter
 import * as CI from './circuit'; // 1.9 Circuit (Racing workstream)
 import * as BC from './buyCar'; // buy the next car for cash (after the Lumen RS)
+import * as H from './heat'; // 1.29 Apex: dynamic difficulty (Heat)
 import * as WK from './weekend'; // 1.16 Race Weekends
 import * as OR from './orders'; // 1.16 Workshop Orders
 import * as MA from './mastery'; // 1.17 Car Mastery
@@ -381,8 +382,14 @@ export class Game {
     this.transact((d) => {
       const r = P.startRace(d, eventId, now);
       if (!r.ok) return [{ type: 'invalid', reason: r.why }];
-      if (opts.sameSeed !== undefined && (!opts.sameAs || opts.sameAs === r.eventId)) d.pendingRace!.seed = opts.sameSeed >>> 0;
+      const same = opts.sameSeed !== undefined && (!opts.sameAs || opts.sameAs === r.eventId);
+      if (same) d.pendingRace!.seed = opts.sameSeed! >>> 0;
       const raced = eventById(r.eventId);
+      // 1.29 Apex Heat (core/heat.ts): the field answers your build and your streak; a same-seed rematch reuses the
+      // Heat its original race had, so it reproduces exactly
+      const again = same ? H.rematchHeat(d, d.pendingRace!.seed, r.eventId) : null;
+      const heat = again !== null ? again : H.heatSetup(d, raced, d.activeCar);
+      H.noteSetup(d, d.pendingRace!.id, d.pendingRace!.seed, r.eventId, heat);
       const lo = computeLoadout(d, d.activeCar, undefined, raced.partCap ?? eventById(raced.heatOf ?? raced.id).partCap);
       const cls = carById(d.activeCar);
       setup = {
@@ -392,6 +399,7 @@ export class Game {
         nitroCharges: d.nitro + CREW_NITRO,
         rivalShift: P.rivalShiftFor(raced), // tuned per event: clean rivals from the Coastal Highway on
         windowScale: d.stats.races === 0 ? 1.6 : 1, // the first race is practice: wider windows
+        ...(heat ? { heat } : {}),
       };
       setup = F.applyKits(d, d.pendingRace!.id, setup!); // ---- Scrap & surplus: armed Fab bench kits ride in this race
       return [];
@@ -410,7 +418,10 @@ export class Game {
       const ev: GameEvent[] = [];
       const nitroBefore = d.nitro; // Scrap & surplus: canister charges never come out of the bank
       const jobCar = d.pendingRace?.car ?? d.activeCar; // Job Board
+      const heatEv = d.pendingRace?.id === raceId ? eventById(d.pendingRace.eventId) : null; // 1.29 Apex Heat
+      const heatOn = !!heatEv && H.heatOn(d, heatEv, jobCar);
       res = P.commitRace(d, { raceId, mode: 'live', outcome: leanOutcome(outcome) }, ev);
+      if (res && heatOn) H.onLiveResult(d, heatEv!, outcome.place); // 1.29: the win streak
       if (res) J.onRace(d, J.raceSummary(raceId, outcome, jobCar, (res as LastResult).eventId), now, ev); // Job Board: in the race's single-use commit
       if (res) ev.push(...F.consumeKits(d, raceId, nitroBefore, outcome.nitroUsed ?? 0));
       // 1.9 Circuit (core/circuit.ts): ghost, rival ladder, series and milestone prizes, in the same transaction

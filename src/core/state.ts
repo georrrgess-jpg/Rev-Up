@@ -12,6 +12,7 @@ import { cleanChapters } from './chapters'; // 1.26 Rival Chapters
 import { cleanSpec } from './spec'; // 1.26 Spec Challenge
 import { cleanPartPin } from './scrapUse'; // 1.26 Parts Counter
 import { sanitizeLooks, type LooksState } from './looks'; // 1.26 Custom Garage
+import { cleanHeat } from './heat'; // 1.29 Apex: dynamic difficulty (Heat)
 import {
   ACTIVE_FAMILIES, BOARD_BASE, CarId, DATA_MAX_TIER, Family, NITRO_CAP, Quality, STARTER_CRATES, TRAY_SLOTS,
 } from '../data/tables';
@@ -240,6 +241,9 @@ export interface GameState {
   spec?: import('./spec').SpecSave;
   /** 1.26 Parts Counter (core/scrapUse.ts): the one pinned catalog part (car, family, tier). Optional; null = none. */
   partPin?: { car: CarId; family: Family; tier: number } | null;
+  /** 1.29 Apex Heat (core/heat.ts): the live win streak, the Challenge setting and the last race's Heat (for a same-seed
+   *  rematch). Optional; malformed values dropped. */
+  heat?: import('./heat').HeatSave;
   // ---- end Scrap & surplus
   settings: { muted: boolean; reducedMotion: boolean; nitroCue: boolean; /** 0..1, default 0.7 */ musicVol?: number; /** 0..1, default 1 */ sfxVol?: number; /** the intro has been seen once (repeat launches are quick) */ introSeen?: boolean; /** 1.13 the id of the last intro film watched (a new film plays once for every player) */ filmSeen?: string; /** 1.10 lighter race effects (fewer particles, no heat shimmer or streaks) */ lightFx?: boolean };
   stats: { fusions: number; races: number; wins: number; mints: number; polished: number; scrapped: number; milestones: Record<string, number>; earned?: number; spent?: number };
@@ -506,6 +510,8 @@ export function migrate(raw: unknown): GameState | null {
   const sp = cleanSpec(g.spec); // ---- 1.26 Spec Challenge: known challenges, whole counts, medals 0–3
   if (sp) merged.spec = sp; else delete merged.spec;
   sanitizeLooks(merged, g.looks); // ---- 1.26 Custom Garage: two named looks per car, the accent colour (core/looks.ts)
+  const ht = cleanHeat(g.heat); // ---- 1.29 Apex Heat: streak, Challenge, last race's Heat
+  if (ht) merged.heat = ht; else delete merged.heat;
   // ---- 1.16 Night Shift: Race Weekends and Workshop Orders (optional; malformed values dropped, never fatal)
   const wk = cleanWeekends(g.weekends);
   if (wk) merged.weekends = wk; else delete merged.weekends;

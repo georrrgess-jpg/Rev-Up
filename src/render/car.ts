@@ -5,7 +5,14 @@ import { type KitAnchors, type KitCtx, computeAnchors, kitDecals, kitGlass, kitG
 import { type Kit, FLAME_COLOURS, KIT_SLOT_IDS, isSuperLook, kitColour } from '../data/kit';
 import type { Tier } from '../data/masteryTiers';
 import { MASTERY } from '../data/mastery';
-import { SIX_ART, SIX_RACE_RIMS, SIX_RIMS, SIX_RIM_TONE, type SixKit, type SixRim } from './supercarSix'; // 1.23 Supercar Six
+import { SIX_ART as SIX_BASE_ART, SIX_RACE_RIMS as SIX_BASE_RACE, SIX_RIMS as SIX_BASE_RIMS, SIX_RIM_TONE as SIX_BASE_TONE, type SixArt, type SixKit, type SixRim as SixBaseRim } from './supercarSix'; // 1.23 Supercar Six
+import { APEX_ART, APEX_RACE_RIMS, APEX_RIMS, APEX_RIM_TONE, type ApexRim } from './apexCars'; // 1.29 Apex
+// 1.29 Apex: the five Apex cars draw through the Supercar Six hooks, so both sets share one table
+type SixRim = SixBaseRim | ApexRim;
+const SIX_ART: Record<string, SixArt> = { ...SIX_BASE_ART, ...APEX_ART };
+const SIX_RIMS = { ...SIX_BASE_RIMS, ...APEX_RIMS } as Record<SixRim, (typeof SIX_BASE_RIMS)[SixBaseRim]>;
+const SIX_RIM_TONE = { ...SIX_BASE_TONE, ...APEX_RIM_TONE } as Record<SixRim, [string, string]>;
+const SIX_RACE_RIMS = { ...SIX_BASE_RACE, ...APEX_RACE_RIMS };
 import { type SigArt, blitSigRim, drawSigFlame, drawSigRim, drawSigRimRace, isSig, sigArt, sigRimArt } from './masteryKit'; // 1.18 Mastery Tiers
 const RIVAL_ART = { ...RIVAL_ONLY, ...VARIANT_ART }; // 1.10 Redline: lookups below see both; RIVAL_ART_IDS stays rivals only
 
@@ -355,9 +362,9 @@ export const FACTORY_LOOKS: Record<string, { paint: string; trim: string }> = {
 };
 /** Ids that have their own drawing (the rest fall back to the muscle body). */
 export const ART_CARS = ['junker', 'beater', 'hothatch', 'muscle', 'tourer', 'tuner', 'super', 'rally', 'gt', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest', 'kestrelr' /* 1.10 Redline */, 'wisp', 'monsoon' /* 1.16 Night Shift */, 'scamp', 'vandal', 'stiletto' /* 1.17 Car Mastery */,
-  'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex' /* 1.23 Supercar Six */] as const;
+  'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex' /* 1.23 Supercar Six */, 'zenith', 'obsidian', 'aurora', 'tachyon', 'helion' /* 1.29 Apex */] as const;
 /** The supercars shown on a turning platform under a spotlight in the Showroom. */
-export const PLATFORM_CARS: readonly string[] = ['vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest', 'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'];
+export const PLATFORM_CARS: readonly string[] = ['vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest', 'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex', 'zenith', 'obsidian', 'aurora', 'tachyon', 'helion'];
 /** Mid-engined cars (engine / motors behind the cabin): the service bay opens the rear cover on these. */
 export const MID_ENGINE_CARS: readonly string[] = Object.keys(ENGINES).filter((id) => ENGINES[id].mid);
 

@@ -43,6 +43,8 @@ export const TEST_COURSES: Record<string, TestCourse> = {
   riviera: { id: 'esplanade', name: 'Esplanade test lap', base: 'esplanade' as Track['id'], take: 4, lastLength: 95, bend: 3, bendName: 'Casino Hairpin', launchM: 70 },
   // 1.23 the Neon Skyline (the Supercar Six): a launch, a straight and the first container hairpin of the Docklands
   neon: { id: 'docklands', name: 'Docklands test run', base: 'docklands' as Track['id'], take: 4, lastLength: 110, bend: 2, bendName: 'Container Hairpin', launchM: 80 },
+  // 1.29 Apex (the five Apex cars): a launch, the first long service road and the first gantry bend of the Gantry Loop
+  apex: { id: 'gantry', name: 'Gantry Loop test run', base: 'gantry' as Track['id'], take: 4, lastLength: 120, bend: 2, bendName: 'Gantry Bend', launchM: 80 },
 };
 
 /** The fixed seed every test run uses (no rivals, so it only fixes the run's tiny variance). */

@@ -45,6 +45,13 @@ const ROOMS: Record<string, { wall: [number, number, number]; spot: string; floo
   zephyr: { wall: [40, 120, 150], spot: '236,252,255', floor: '#03090c', rim: '#16c8e0' },
   nocturne: { wall: [60, 50, 30], spot: '255,240,210', floor: '#050403', rim: '#c9a24a' },
   vortex: { wall: [150, 60, 15], spot: '255,236,220', floor: '#0d0602', rim: '#ff6a13' },
+  // 1.29 Apex: a salt-flat dawn in cobalt, a hangar dark as radar black with an afterburner rim, a polar night with a
+  // mint aurora, a launch-pad gantry in signal yellow, an art-deco salon in midnight blue
+  zenith: { wall: [40, 70, 170], spot: '236,244,255', floor: '#04060e', rim: '#2349ff' },
+  obsidian: { wall: [60, 22, 18], spot: '255,226,214', floor: '#050304', rim: '#ff4d2e' },
+  aurora: { wall: [30, 120, 110], spot: '236,255,248', floor: '#03090a', rim: '#3fe0b0' },
+  tachyon: { wall: [150, 120, 10], spot: '255,248,220', floor: '#0b0902', rim: '#ffd21a' },
+  helion: { wall: [36, 56, 100], spot: '255,244,224', floor: '#04060b', rim: '#e9e4d6' },
 };
 
 /**

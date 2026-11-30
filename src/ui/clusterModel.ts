@@ -96,6 +96,12 @@ export const DESIGNS: Partial<Record<CarId, Design>> = {
   zephyr: D({ design: 'zephyr', name: 'Minimal EV power meter on an ice-white face', bezel: 'glass', dial: ['#f6fbff', '#d2e5ef'], light: true, ink: '#0d2a36', glow: '#16c8e0', needle: '#0fb4cc', tach: 'needle', lamps: 3, minor: 1, extra: 'power', digits: 'thin', badge: 'E-ONE', motor: true }),
   nocturne: D({ design: 'nocturne', name: 'Black-and-gold chronograph with applied gold indices', bezel: 'black', dial: ['#15151b', '#040406'], ink: '#ead08a', glow: '#c9a24a', needle: '#ead08a', tach: 'needle', lamps: 5, minor: 4, extra: 'chrono', digits: 'thin', badge: 'NOCTURNE' }),
   vortex: D({ design: 'vortex', name: 'Race steering-wheel display: a lamp bar, rotary knobs and paddles', layout: 'screen', bezel: 'black', dial: ['#0e0f11', '#040405'], ink: '#ffe4d2', glow: '#ff6a13', needle: '#ffffff', tach: 'bar', lamps: 12, digits: 'lcd', badge: 'RS' }),
+  // 1.29 Apex: five bespoke instruments
+  zenith: D({ design: 'zenith', name: 'Land-speed record display: a long horizontal speed tape over a cobalt bar tach', layout: 'bar', bezel: 'titanium', dial: ['#0a1022', '#02040a'], ink: '#dfe8ff', glow: '#2349ff', needle: '#ffffff', tach: 'bar', lamps: 0, extra: 'speedo', digits: 'thin', badge: 'LS-1' }),
+  obsidian: D({ design: 'obsidian', name: 'Fighter HUD: green-on-black glass with an afterburner lamp strip', layout: 'screen', bezel: 'black', dial: ['#06100a', '#020503'], ink: '#9cffb4', glow: '#ff4d2e', needle: '#9cffb4', tach: 'led', lamps: 8, extra: 'boost', digits: 'lcd', badge: 'F-7' }),
+  aurora: D({ design: 'aurora', name: 'Pearl fuel-cell dial with a hydrogen power ring', bezel: 'glass', dial: ['#f2f6f4', '#cfe0da'], light: true, ink: '#12302a', glow: '#3fe0b0', needle: '#a070ff', tach: 'needle', lamps: 4, minor: 1, extra: 'power', digits: 'thin', badge: 'H2', motor: true }),
+  tachyon: D({ design: 'tachyon', name: 'Active-aero race display: an LED arc with a hybrid deploy bar', layout: 'screen', bezel: 'carbon', dial: ['#12100a', '#050403'], ink: '#fff4c0', glow: '#ffd21a', needle: '#ffffff', tach: 'bar', lamps: 11, extra: 'hybrid', digits: 'lcd', badge: 'AX-1' }),
+  helion: D({ design: 'helion', name: 'Art-deco ivory dial with chrome rings and a sweeping needle', bezel: 'chrome', dial: ['#efe8d6', '#d4c8a8'], light: true, ink: '#1a2238', glow: '#e9c98a', needle: '#24385a', tach: 'needle', lamps: 5, minor: 4, extra: 'speedo', digits: 'drum', badge: 'SIXTEEN' }),
   ardent: D({ design: 'ardent', name: 'Open-top classic with NOS toggle switches', bezel: 'chrome', dial: ['#f3ead4', '#d8ccae'], light: true, ink: '#1d1a14', glow: '#f26a1b', needle: '#f26a1b', lamps: 5, minor: 2, extra: 'toggles', badge: 'SPYDER' }),
 };
 
@@ -107,6 +113,7 @@ const ACCENT: Partial<Record<CarId, string>> = {
   wisp: '#9fe0c0', monsoon: '#f2b134', // 1.16
   scamp: '#ff6a4d', vandal: '#ffbf3a', stiletto: '#a77bff', // 1.17 (new cars)
   spectre: '#3dff7a', raijin: '#ff2a3a', corsair: '#9dff3a', zephyr: '#16c8e0', nocturne: '#e8c877', vortex: '#ff6a13', // 1.23
+  zenith: '#4a6bff', obsidian: '#ff4d2e', aurora: '#3fe0b0', tachyon: '#ffd21a', helion: '#e9c98a', // 1.29 Apex
 };
 const TIER: Partial<Record<CarId, ClusterTier>> = {
   junker: 'starter', beater: 'starter', hothatch: 'starter',
@@ -116,6 +123,7 @@ const TIER: Partial<Record<CarId, ClusterTier>> = {
   wisp: 'sport', monsoon: 'pro', // 1.16
   scamp: 'starter', vandal: 'sport', stiletto: 'pro', // 1.17 (new cars)
   spectre: 'pro', raijin: 'pro', corsair: 'flagship', zephyr: 'flagship', nocturne: 'flagship', vortex: 'flagship', // 1.23 Supercar Six
+  zenith: 'flagship', obsidian: 'flagship', aurora: 'flagship', tachyon: 'flagship', helion: 'flagship', // 1.29 Apex
 };
 
 /** How a car's cluster is dressed: its tier, accent and (1.19) its own instrument design. */

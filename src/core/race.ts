@@ -45,6 +45,9 @@ export interface RaceSetup {
   solo?: boolean;
   /** 1.26 Run It Back: the `replay` policy's recorded shifts, and the one (index) to take clean instead. */
   replay?: { shifts: ShiftRecord[]; fix?: number; fixAge?: number };
+  /** 1.29 Apex Heat (core/heat.ts): `pace` multiplies every rival's stats (≥ 1); `craft` (0..1) sharpens the lead
+   *  rivals' race craft (HEAT_CRAFT). Absent: the race is exactly as before. */
+  heat?: { pace: number; craft: number };
 }
 
 export interface Racer {
@@ -110,6 +113,9 @@ export interface Racer {
   /** Defending: seconds left of the push, and the segment it was used on (once per straight). */
   defendT?: number;
   defendSeg?: number;
+  /** 1.29 Heat craft (lead rivals in a hot race): a firmer defending push, and nitro saved for a fight. */
+  push?: number;
+  hb?: { left: number; mul: number };
 }
 
 /** A rival's race craft for one start: how its launch lands, whether it brakes late, whether it defends. */
@@ -130,7 +136,18 @@ export const CRAFT = {
 };
 
 /** One rival moment the HUD can call out (a new object each time). */
-export interface RivalMoment { seq: number; t: number; kind: 'bad-launch' | 'great-launch' | 'defend'; id: string }
+export interface RivalMoment { seq: number; t: number; kind: 'bad-launch' | 'great-launch' | 'defend' | 'boost'; id: string }
+
+/**
+ * 1.29 Apex Heat: the lead rivals' race craft in a hot race (RaceSetup.heat.craft, 0..1; drawn from a stream of its own,
+ * only when craft > 0, so every other race is unchanged). The lead rival (by stats; the two leads from `twoFrom`):
+ * - never bogs its launch, and gets a great one with chance greatP × craft;
+ * - brakes on time (no late-braking overcook);
+ * - always defends, with a push of CRAFT.defendPush + push × craft;
+ * - saves one nitro (× mul0 + mul × craft) and fires it in a boost zone while it is fighting the player (within
+ *   fightGap metres either way), or in the last boost zone if no fight came.
+ */
+export const HEAT_CRAFT = { twoFrom: 0.5, greatP: 0.5, push: 0.05, mul0: 0.7, mul: 0.4, fightGap: 18 };
 
 /** One gear change of the player's, for the race screen's sound and HUD (a new object each time). */
 export interface GearEvent { seq: number; t: number; dir: 'up' | 'down'; from: number; into: number; grade: ShiftGrade | 'auto-down'; auto: boolean }
@@ -461,7 +478,8 @@ export class RaceSim {
     for (const rid of setup.solo ? [] : ev.rivals) {
       const r = RIVALS[rid];
       const vary = () => 1 + (rng() * 2 - 1) * RACE.rivalVariance;
-      this.racers.push(mk(r.id, r.name, r.car, r.paint, { top: r.stats.top * vary(), accel: r.stats.accel * vary(), grip: r.stats.grip * vary() }, false, setup.rivalShift ?? 'ordinary'));
+      const k = setup.heat?.pace ?? 1; // 1.29 Apex Heat: the field answers the build you bring (core/heat.ts)
+      this.racers.push(mk(r.id, r.name, r.car, r.paint, { top: r.stats.top * vary() * k, accel: r.stats.accel * vary() * k, grip: r.stats.grip * vary() * k }, false, setup.rivalShift ?? 'ordinary'));
       if (r.look) this.racers[this.racers.length - 1].look = r.look;
       // rivals in a launch-control car are pros: they always hit it
       if (LAUNCH_CONTROL.cars.includes(r.car)) this.racers[this.racers.length - 1].lc = true;
@@ -477,9 +495,25 @@ export class RaceSim {
       const great = !this.practice && u > 1 - CRAFT.greatLaunchP;
       r.craft = { launch: r.lc || !pack ? 1 : u < CRAFT.badLaunchP ? CRAFT.badLaunch : great ? CRAFT.greatLaunch : 1, late: pack && v < CRAFT.lateP, defend: !this.practice && w < CRAFT.defendP };
     }
+    this.heatCraft(setup.heat?.craft ?? 0);
     // A no-nitro twin of the player: it never boosts, so each boost's real gain can be measured. It shifts clean.
     this.ghost = mk('ghost', 'ghost', setup.player.car, '#000000', { ...setup.player.stats }, false, 'clean');
     this.refreshAttempt();
+  }
+
+  /** 1.29 Apex Heat: sharpen the lead rivals' craft (HEAT_CRAFT). No draws at all when `c` is 0. */
+  private heatCraft(c: number) {
+    if (!(c > 0) || this.practice || this.setup.solo) return;
+    const hr = makeRng((this.setup.seed ^ 0x2c1b3c6d) >>> 0);
+    const power = (r: Racer) => r.stats.top * r.stats.accel * r.stats.grip;
+    const leads = this.racers.filter((r) => !r.isPlayer).sort((a, b) => power(b) - power(a)).slice(0, c >= HEAT_CRAFT.twoFrom ? 2 : 1);
+    for (const r of leads) {
+      const u = hr();
+      const cr = r.craft ?? { launch: 1, late: false, defend: false };
+      r.craft = { launch: r.lc ? 1 : u < HEAT_CRAFT.greatP * c ? CRAFT.greatLaunch : Math.max(1, cr.launch), late: false, defend: true };
+      r.push = CRAFT.defendPush + HEAT_CRAFT.push * c;
+      if (this.windows.length) r.hb = { left: 1, mul: HEAT_CRAFT.mul0 + HEAT_CRAFT.mul * c };
+    }
   }
 
   ghost!: Racer;
@@ -900,7 +934,18 @@ export class RaceSim {
       const gap = r.x - p.x;
       if (gap > 0 && gap < CRAFT.defendGap && p.v > r.v && p.finishTime === null) { r.defendT = CRAFT.defendS; r.defendSeg = index; this.rivalMoment('defend', r.id); }
     }
-    if ((r.defendT ?? 0) > 0) { accel *= 1 + CRAFT.defendPush; r.defendT = Math.max(0, r.defendT! - dt); }
+    if ((r.defendT ?? 0) > 0) { accel *= 1 + (r.push ?? CRAFT.defendPush); r.defendT = Math.max(0, r.defendT! - dt); }
+    // 1.29 Heat craft: a lead rival's saved nitro, fired in a boost zone while it fights the player (or in the last zone)
+    if (r.hb && r.hb.left > 0 && r.nitroLeft <= 0 && this.t > 1) {
+      const wi = this.windows.findIndex((w) => r.x >= w.start && r.x <= w.end);
+      const p = this.player;
+      if (wi >= 0 && (wi === this.windows.length - 1 || (p.finishTime === null && Math.abs(p.x - r.x) < HEAT_CRAFT.fightGap))) {
+        r.hb = { left: r.hb.left - 1, mul: r.hb.mul };
+        r.nitroLeft = RACE.nitroDurationS;
+        r.nitroMul = r.hb.mul;
+        this.rivalMoment('boost', r.id);
+      }
+    }
     let a: number;
     if (seg.type === 'launch') {
       // launch control (Tempest E4): the motors meter torque to the grip, so more of it reaches the road

@@ -10,6 +10,7 @@
 // under the best main race of their stage; away earnings and jobs keep reading the main route (stagePurse).
 // Rival pace per event (MORE_PACE) is calibrated in tests/more-races.test.ts on each event's reference build.
 import type { RaceEvent, Rival, Track } from './tables';
+import { APEX_AFTER, APEX_EVENTS, APEX_FINISHES } from './apex'; // 1.29: the Apex Frontier's side races share these rules
 
 /** Track ids added by this file (cast so the shared union in tables.ts stays as it is). */
 export type MoreTrackId = 'overpass' | 'docklands';
@@ -155,6 +156,7 @@ export const MORE_FINISHES = [
   { name: 'Revival Green', paint: '#1d5a32' },
   { name: 'Midnight Gold', paint: '#b8902f' },
   { name: 'Vortex Orange', paint: '#ff6a13' },
+  ...APEX_FINISHES, // 1.29 the Apex Frontier bosses' paints (data/apex.ts)
 ];
 
 // ---------------------------------------------------------------- events
@@ -368,6 +370,7 @@ export const MORE_AFTER: Record<string, string> = {
   'sx-boulevard-trap': 'boulevard-run', 'sx-esplanade-ta': 'boulevard-run', 'sx-airfield-drag': 'grand-riviera',
   'sx-spectre': 'launch-final', 'sx-raijin': 'launch-final', 'sx-overpass-trap': 'launch-final', 'sx-corsair': 'launch-final',
   'sx-zephyr': 'launch-final', 'sx-nocturne': 'launch-final', 'sx-vortex': 'launch-final',
+  ...APEX_AFTER, // 1.29 the Apex Frontier, after the Neon Skyline
 };
 
 /** Rival pace per new event (spread into RIVAL_PACE; measured in tests/more-races.test.ts with PROBE=1). */
@@ -400,4 +403,6 @@ export const MORE_PACE: Record<string, number> = {
   'sx-vortex': 0.961,
 };
 
-export const MORE_IDS: ReadonlySet<string> = new Set(MORE_EVENTS.map((e) => e.id));
+/** Every side race (1.29: with the Apex Frontier's, which follow the same side-race rules: never the pick unless an
+ *  unlock race, never the away-earnings yardstick). */
+export const MORE_IDS: ReadonlySet<string> = new Set([...MORE_EVENTS, ...APEX_EVENTS].map((e) => e.id));

@@ -32,7 +32,7 @@ export const EARNED_ONLY_SLOTS: readonly KitSlot[] = ['badge'];
 
 /** Cars with the supercar look: carbon sills, LED light blades, a deeper clearcoat and the spotlit platform. */
 export const SUPER_LOOK_CARS: readonly CarId[] = ['super', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest',
-  'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex' /* 1.23 Supercar Six */];
+  'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex' /* 1.23 Supercar Six */, 'zenith', 'obsidian', 'aurora', 'tachyon', 'helion' /* 1.29 Apex */];
 export const isSuperLook = (car: CarId | string) => (SUPER_LOOK_CARS as readonly string[]).includes(car);
 
 export interface KitItem {

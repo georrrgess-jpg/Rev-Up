@@ -46,6 +46,12 @@ export const NITRO_STYLE: Record<string, NitroStyle> = {
   zephyr: { family: 'arcs', glow: [120, 240, 255], sound: 'whine', pitch: 1.2 },
   nocturne: { family: 'trail', glow: [255, 210, 120], sound: 'jet', pitch: 0.7 },
   vortex: { family: 'flame', glow: [255, 130, 30], sound: 'roar', pitch: 1.45 },
+  // 1.29 Apex: a cobalt land-speed lance, a violet afterburner, mint fuel-cell arcs, yellow hybrid arcs, a gold V16 flame
+  zenith: { family: 'trail', glow: [90, 130, 255], sound: 'jet', pitch: 0.8 },
+  obsidian: { family: 'flame', glow: [255, 90, 60], sound: 'jet', pitch: 0.95 },
+  aurora: { family: 'arcs', glow: [80, 240, 190], sound: 'whine', pitch: 1.1 },
+  tachyon: { family: 'arcs', glow: [255, 220, 60], sound: 'jet', pitch: 1.3 },
+  helion: { family: 'flame', glow: [255, 190, 110], sound: 'roar', pitch: 0.6 },
   super: { family: 'trail', glow: [190, 140, 255], sound: 'jet', pitch: 1 },
   proto: { family: 'trail', glow: [90, 255, 230], sound: 'jet', pitch: 1.15 },
   sovereign: { family: 'trail', glow: [255, 214, 160], sound: 'jet', pitch: 0.85 },

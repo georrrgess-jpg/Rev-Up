@@ -1,3 +1,4 @@
+import { heatIntro } from './heat'; // 1.29 Apex Heat
 import { Look, SceneView, drawBackdrop, drawForeground, drawRoadDressing, roadColors, sceneLights, sceneLook } from '../render/scene';
 import { RaceFx, drawCourseSigns, drawTrackside } from '../render/raceFx';
 import { resultCard } from './results';
@@ -299,10 +300,13 @@ export class RaceScreen {
     // else the named event (label only)
     const quickRace = !this.test && app.isQuickRace(raceId);
     const modeLabel = this.test ? null : h('div', { class: `hud-mode${quickRace ? ' quick' : ''}` }, quickRace ? 'Quick Race' : this.eventName);
+    // 1.29 Apex Heat: the race's Heat under its label, and called out once in the countdown (why this race is hard)
+    const heatSay = this.test ? null : heatIntro(app.game.state, setup.eventId, setup.heat);
+    const heatEl = heatSay ? h('div', { class: 'hud-heat' }, h('span', { class: `heat-chip lv${heatSay.level}`, title: heatSay.text }, h('i', { 'aria-hidden': 'true' }), `Heat ${heatSay.level}`)) : null;
     this.el = h('div', { class: 'racescreen', role: 'dialog', 'aria-label': `${quickRace ? 'Quick Race' : 'Race'}: ${this.eventName}` },
       this.canvas,
       h('div', { class: 'hud' },
-        h('div', { class: 'row1' }, h('div', {}, this.posEl, this.standEl), h('div', {}, modeLabel /* [raceflow] */, this.timeEl, this.ghostEl, h('div', { style: 'margin-top:6px;text-align:right' }, pauseBtn))),
+        h('div', { class: 'row1' }, h('div', {}, this.posEl, this.standEl), h('div', {}, modeLabel /* [raceflow] */, heatEl, this.timeEl, this.ghostEl, h('div', { style: 'margin-top:6px;text-align:right' }, pauseBtn))),
         this.progEl,
         // the ticker flows under the progress bar, so a long line wraps there instead of covering the standings
         this.ticker),
@@ -328,6 +332,7 @@ export class RaceScreen {
     this.updateHud(true);
     this.showCallout('3', 'countdown');
     if (teachLaunch) this.tick('⚡ Launch control: tap LAUNCH right on GO', 'gold');
+    else if (heatSay) this.tick(heatSay.text, 'heat');
     else if (quickRace) this.tick(`Quick Race · ${this.eventName} — ${this.sim.track.course}`, 'gold'); // [raceflow] the start says it
     else if (!this.test && this.sim.track.course) this.tick(`${this.sim.track.course} — ${this.sim.track.favours}`); // 1.10: what this course asks for
     sfx.countdown(false);
@@ -659,6 +664,7 @@ export class RaceScreen {
       const nm = r.name.split(' ')[0];
       if (m.kind === 'bad-launch' && this.sim.t < 1.5) this.tick(`${nm} bogs down off the line`, 'blue');
       else if (m.kind === 'defend' && !this.defendTold) { this.defendTold = true; this.tick(`${nm} defends — keep the pressure on`); }
+      else if (m.kind === 'boost') this.tick(`${nm} hits nitro — answer it in the zone`, 'heat'); // 1.29 Heat craft
     }
     // overtakes, called out once they settle (after the launch)
     if (this.sim.t > 2) {

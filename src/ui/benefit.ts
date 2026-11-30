@@ -1,5 +1,6 @@
 // Plain-language numbers for the Shop and the Race menu: what a part would add to a car, how many goal
 // ingredients you hold, and how a race's field compares with your build. Owned by the mobile UX workstream.
+import { heatOn } from '../core/heat'; // 1.29 Apex Heat
 import { carWithCap } from '../core/uprate'; // 1.22 Beyond Ten: effective caps
 import { fullCarName, overSteps, overbuiltText } from '../core/overbuilt';
 import { allParts } from '../core/board';
@@ -68,6 +69,8 @@ export function difficulty(s: GameState, e: RaceEvent, car: CarId = s.activeCar)
   const weakest = (['top', 'accel', 'grip'] as const).reduce((a, k) => (me[k] / best[k] < me[a] / best[a] ? k : a), 'top' as 'top' | 'accel' | 'grip');
   const fam = ACTIVE_FAMILIES.find((f) => FAMILIES[f].stat === weakest)!;
   const note = `Their best ${FAMILIES[fam].statLabel.toLowerCase()} beats yours — a better ${FAMILIES[fam].name} helps`;
+  // 1.29 Apex Heat: in the late game a field your build outclasses answers it (core/heat.ts), so it is never a walkover
+  if (ratio >= 1.04 && heatOn(s, e, car)) return { label: 'Even', cls: 'even', why: 'Rivals match your build here (Heat): clean shifts and Perfect boosts decide it' };
   if (ratio >= 1.04) return { label: 'Easy', cls: 'easy', why: 'Your build is ahead of this field' };
   if (ratio >= 0.97) return { label: 'Even', cls: 'even', why: 'Close field: clean shifts and Perfect boosts decide it' };
   if (ratio >= 0.9) return { label: 'Tough', cls: 'tough', why: note };
