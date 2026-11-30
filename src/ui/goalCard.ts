@@ -17,11 +17,11 @@ import { canPickGoal, currentGoal, goalOptions, openShelfOr, pickGoal, type Goal
 import { fmt, h } from './dom';
 import { openShop } from './shop';
 import { JobsPill, initJobsFeedback } from './jobs';
-import { icon, type IconName } from './icons';
+import { icon } from './icons';
 import { MasteryPin, initMasteryFeedback } from './mastery'; // 1.17 Car Mastery: the pinned goal strip
+import { WEEKENDS } from '../data/weekend';
+import { actIcon, doneCount, goalKicker, nextButton, nextStep, roadList } from './road'; // 1.27 Road to the goal
 
-/** The goal button's icon per action kind. */
-const ACT_ICON: Partial<Record<GoalAction['kind'], IconName>> = { race: 'flag', run: 'flag', craft: 'merge', merge: 'merge', order: 'shop', upgrade: 'shop', workshop: 'fit', shelf: 'store' };
 
 /** The car a goal is about, when it names one we can draw. */
 const goalCar = (g: Goal | null): CarId | null => {
@@ -40,7 +40,13 @@ export function runGoalAction(app: App, a: GoalAction) {
   const s = app.game.state;
   const garage = app.views.garage as unknown as { showPair(family?: string, tier?: number): boolean };
   switch (a.kind) {
+    case 'weekend': { // 1.27 a Race Weekend's card (its rounds are raced from there)
+      app.go('race');
+      void import('./weekend').then((m) => m.openWeekend(app, a.weekendId));
+      return;
+    }
     case 'race': {
+      if (WEEKENDS.some((w) => w.id === a.eventId)) return runGoalAction(app, { kind: 'weekend', weekendId: a.eventId, label: a.label });
       let ev;
       try { ev = eventById(a.eventId); } catch { ev = null; }
       const race = app.views.race as unknown as { startLive(id: string): void; focusEvent?(id: string): void };
@@ -124,14 +130,19 @@ export class GoalCard {
       const g = currentGoal(s);
       this.goal = g;
       if (g) {
-        this.setText(g.title, [h('span', { class: 'need', 'data-car': `${g.title} ·` }, g.missing)], g.progress);
-        this.open.setAttribute('aria-label', `Next goal: ${g.title}. Still needed: ${g.missing}. Reward: ${g.reward}. Tap for details or to change goal.`);
-        // on the card the requirement is already shown beside the button: keep only the destination ("Race" / "Cul-de-sac Dash")
-        // the button is the verb and its icon ("Merge", "Race"): what and where is already on the card beside it
-        const verb = /^\S+/.exec(g.action.label.trim())?.[0] ?? g.action.label;
-        this.act.replaceChildren(icon(ACT_ICON[g.action.kind] ?? 'next'), h('span', { class: 'act-verb' }, verb));
-        this.act.setAttribute('aria-label', g.action.label);
-        this.act.setAttribute('aria-label', g.action.label);
+        // 1.27 the card names the very next step ("Next: Win the Night Shift Weekend") and how far along you are;
+        // its button is that step's own verb ("Race round 1", "Merge"), never a bare first word of a sentence
+        const st = nextStep(g);
+        const road = g.road ?? [];
+        const count = road.length > 1 ? `${doneCount(g)}/${road.length}` : '';
+        this.setText(g.title, [
+          count ? h('span', { class: 'gcount' }, count) : null,
+          h('span', { class: 'need', 'data-car': `${g.title} ·` }, st ? `Next: ${st.label}` : g.missing),
+        ].filter(Boolean) as HTMLElement[], g.progress);
+        this.open.setAttribute('aria-label', `Next goal: ${g.title}. ${count ? `${doneCount(g)} of ${road.length} steps done. ` : ''}Next: ${st ? `${st.label}, ${st.detail}` : g.missing}. Tap for the full checklist or to change goal.`);
+        const a = st?.action ?? g.action;
+        this.act.replaceChildren(icon(actIcon(a)), h('span', { class: 'act-verb' }, (st?.cta ?? (/^\S+/.exec(a.label.trim())?.[0] ?? a.label)).replace(/^Race round /, 'Round ')));
+        this.act.setAttribute('aria-label', a.label);
         this.act.hidden = false;
       } else {
         // every car owned and no goal offered: follow the long collection
@@ -183,7 +194,7 @@ export class GoalCard {
     const s = this.s;
     this.app.game.input();
     if (s.pendingReveal) return this.app.openReveal(s.pendingReveal);
-    if (this.goal) return runGoalAction(this.app, this.goal.action);
+    if (this.goal) return runGoalAction(this.app, nextStep(this.goal)?.action ?? this.goal.action);
     this.app.go('showroom');
   }
 
@@ -212,19 +223,22 @@ export function openGoalSheet(app: App) {
   const milestone = typeof g.sessionMilestone === 'string' ? g.sessionMilestone : g.sessionMilestone?.label ?? null;
   app.sheet((close) => h('div', { class: 'goal-sheet' },
     h('button', { class: 'btn sm close', onclick: close }, 'Close'),
-    h('small', { class: 'req-kind' }, 'Next goal'),
+    h('small', { class: 'req-kind' }, goalKicker(g)),
     h('h2', {}, g.title),
+    // 1.27 the checklist first: what is done, what is next, each with its own way there
+    (g.road ?? []).length ? roadList(g, (a) => { close(); runGoalAction(app, a); }) : null,
+    nextButton(g, (a) => { close(); runGoalAction(app, a); }, 'wide'),
     h('p', {}, g.why),
     carWhy ? h('p', { class: 'why' }, carWhy) : null,
     h('div', { class: 'goal-reward' }, h('small', {}, 'Reward'), h('b', {}, g.reward)),
     milestone ? h('p', { class: 'goal-milestone' }, h('b', {}, 'This session: '), milestone) : null,
-    h('h3', {}, 'Steps'),
-    h('ol', { class: 'goal-stages' }, ...g.stages.map((st) => h('li', { class: st.done ? 'met' : '' },
+    g.stages.length > 1 ? h('h3', {}, 'Paid on the way') : null,
+    g.stages.length <= 1 ? null : h('ol', { class: 'goal-stages' }, ...g.stages.map((st) => h('li', { class: st.done ? 'met' : '' },
       h('span', { class: 'tick', 'aria-hidden': 'true' }, st.done ? '✓' : ''), h('span', { class: 'grow' }, st.label),
       st.reward ? h('small', { class: 'st-rew' }, st.reward) : null))),
-    h('div', { class: 'goal-acts' },
-      h('button', { class: 'btn primary', onclick: () => { close(); runGoalAction(app, g.action); } }, g.action.label),
-      g.alt ? h('button', { class: 'btn', onclick: () => { close(); runGoalAction(app, g.alt!); } }, g.alt.label) : null),
+    g.alt ? h('div', { class: 'goal-acts' },
+      h('small', { class: 'd' }, 'Stuck? Something else that helps:'),
+      h('button', { class: 'btn', onclick: () => { close(); runGoalAction(app, g.alt!); } }, g.alt.label)) : null,
     // or buy it outright (opens with the Lumen RS; core/buyCar.ts) — the price stays $??? until then
     buy ? h('div', { class: 'goal-buy' },
       h('p', { class: 'why' }, buy.open ? 'Or skip the steps and buy it.' : 'Later in the game you can buy cars outright.'),

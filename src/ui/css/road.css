@@ -1,0 +1,94 @@
+/* 1.27 Road to the goal: the checklist card (Race menu top, goal sheet) and the "Step done" line on results. */
+.rd-card { position: relative; margin: 0 0 12px; padding: 12px 12px 10px 14px; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(135deg, rgba(255,206,135,.13), rgba(255,206,135,0) 55%), var(--surface-1, var(--panel));
+  border: 1px solid rgba(255,206,135,.45); box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+.rd-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, var(--gold), var(--amber)); }
+.rd-head { display: flex; align-items: center; gap: 10px; }
+.rd-titles { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rd-kicker { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .08em; text-transform: uppercase; color: var(--amber2); line-height: 1.25; }
+.rd-title { font-size: var(--fs-xl); font-weight: var(--w-heavy); line-height: 1.1; overflow-wrap: anywhere; }
+.rd-bar { display: block; height: 5px; margin-top: 4px; border-radius: 3px; background: rgba(0,0,0,.35); overflow: hidden; }
+.rd-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--amber), var(--gold)); }
+.rd-car { flex: none; width: 104px; height: 50px; }
+@media (max-width: 359px) { .rd-car { width: 80px; height: 40px; } }
+
+.rd-list { display: grid; gap: 6px; margin: 10px 0 10px; }
+.rd-step { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 7px 8px 7px 9px; border-radius: 12px; text-align: left;
+  background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.08); color: var(--text); }
+button.rd-step { cursor: pointer; }
+button.rd-step:active { transform: scale(.985); }
+.rd-step.next { border-color: rgba(255,206,135,.7); background: rgba(255,206,135,.09); box-shadow: inset 0 0 0 1px rgba(255,206,135,.2); }
+.rd-step.done { opacity: .78; }
+.rd-step.done .rd-label { color: var(--green); }
+.rd-step.locked .rd-label { color: var(--muted); }
+.rd-mark { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; }
+.rd-mark .ico-svg { width: 16px; height: 16px; }
+.rd-step.done .rd-mark { background: rgba(120,200,110,.2); color: var(--green); }
+.rd-step.locked .rd-mark { background: rgba(255,255,255,.07); color: var(--dim); }
+/* an open step: a ring that fills with its progress */
+.rd-mark > i { width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(closest-side, #151b24 72%, transparent 74% 100%), conic-gradient(var(--amber2) calc(var(--p) * 1%), rgba(255,255,255,.14) 0); }
+.rd-body { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.rd-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: var(--fs-sm); font-weight: var(--w-heavy); line-height: 1.2; overflow-wrap: anywhere; }
+.rd-now { font-style: normal; font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .06em; text-transform: uppercase; padding: 0 6px; border-radius: 6px; background: var(--amber2); color: var(--amber-ink); line-height: 1.5; }
+.rd-detail { font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
+.rd-step.next .rd-detail { color: #f3dfbd; }
+.rd-go { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 52px; max-width: 76px; padding: 4px 6px; border-radius: 10px;
+  background: #2a3442; border: 1px solid #4a5768; font-size: var(--fs-2xs); font-weight: var(--w-heavy); line-height: 1.1; text-align: center; }
+.rd-go .ico-svg { width: 16px; height: 16px; }
+.rd-step.next .rd-go { background: rgba(255,206,135,.16); border-color: rgba(255,206,135,.6); color: var(--amber2); }
+
+.rd-next { display: flex; width: 100%; min-height: 54px; align-items: center; justify-content: center; gap: 10px; padding: 8px 14px; text-align: left; }
+.rd-next .ico-svg { flex: none; width: 22px; height: 22px; }
+.rd-next .stack { display: grid; gap: 1px; min-width: 0; font-size: var(--fs-md); line-height: 1.2; overflow-wrap: anywhere; }
+.rd-next .stack small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.rd-more { display: block; margin: 8px auto 0; min-height: 40px; padding: 0 8px; font-size: var(--fs-xs); color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+
+/* the goal sheet reuses the list */
+.goal-sheet .rd-list { margin: 8px 0 12px; }
+.goal-sheet .rd-next { margin-bottom: 14px; }
+.goal-sheet .goal-acts { display: grid; gap: 6px; }
+
+/* the Garage goal card: "2/3" before the next step */
+.garage .goal .gl span.gcount { color: var(--amber-ink); background: var(--amber2); border-color: var(--amber2); font-weight: var(--w-heavy); }
+
+/* result card: a step of the goal was just completed */
+.rd-done { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; padding: 8px 10px; border-radius: 12px;
+  background: linear-gradient(120deg, rgba(120,200,110,.2), rgba(120,200,110,.05)); border: 1px solid rgba(140,215,125,.55); animation: rdPop .5s cubic-bezier(.2,1.4,.4,1); }
+.rd-done-ico { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #12301a; }
+.rd-done-ico .ico-svg { width: 18px; height: 18px; }
+.rd-done b { font-size: var(--fs-sm); line-height: 1.25; overflow-wrap: anywhere; }
+.rd-done small { font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
+.rd-done .btn { flex: none; min-height: 40px; gap: 4px; }
+.rd-done .btn .ico-svg { width: 16px; height: 16px; }
+@keyframes rdPop { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+.reduced .rd-done { animation: none; }
+@media (prefers-reduced-motion: reduce) { .rd-done { animation: none; } }
+
+/* the rest of the goal sheet (it had no styles of its own: labels ran into their values) */
+.goal-sheet h2 { margin: 2px 0 4px; }
+.goal-sheet .req-kind { display: block; font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .08em; text-transform: uppercase; color: var(--amber2); }
+.goal-sheet .goal-reward { display: grid; gap: 2px; margin: 10px 0; padding: 8px 10px; border-radius: 10px; background: rgba(255,215,94,.08); border: 1px solid rgba(255,215,94,.3); }
+.goal-sheet .goal-reward small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.goal-sheet .goal-reward b { font-size: var(--fs-sm); line-height: 1.3; }
+.goal-sheet .goal-milestone { font-size: var(--fs-sm); color: var(--muted); }
+.goal-sheet .goal-stages { list-style: none; margin: 6px 0 12px; padding: 0; display: grid; gap: 6px; }
+.goal-sheet .goal-stages li { display: grid; grid-template-columns: 20px 1fr; gap: 0 6px; align-items: baseline; font-size: var(--fs-sm); line-height: 1.3; }
+.goal-sheet .goal-stages li .tick { color: var(--green); font-weight: var(--w-heavy); }
+.goal-sheet .goal-stages li .st-rew { grid-column: 2; font-size: var(--fs-xs); color: var(--muted); }
+.goal-sheet .goal-stages li.met .grow { color: var(--green); }
+
+/* the Race menu card is compact: smaller title and car, the next step's button in the accent colour */
+.rd-card { padding: 10px 10px 4px 13px; }
+.rd-card .rd-title { font-size: var(--fs-lg); }
+.rd-card .rd-car { width: 84px; height: 40px; }
+.rd-card .rd-list { margin: 8px 0 0; gap: 5px; }
+.rd-card .rd-step { min-height: 44px; padding-block: 5px; }
+.rd-card .rd-more { margin-top: 2px; }
+.rd-step.next .rd-go { background: linear-gradient(180deg, var(--amber2), var(--amber)); border-color: #ffd27a; color: var(--amber-ink); box-shadow: 0 2px 0 #a5641a; }
+.rd-card { padding-bottom: 10px; }
+.rd-card .rd-head { width: 100%; padding: 0; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+.rd-chev { flex: none; width: 9px; height: 9px; margin: 0 4px 0 -2px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); }
+/* steps after the next one: their detail on one line (the full text is in the goal sheet) */
+.rd-card .rd-step:not(.next) .rd-detail { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rd-card .rd-step:not(.next) .rd-go { flex-direction: row; gap: 4px; min-width: 0; max-width: none; min-height: 36px; padding: 4px 8px; }

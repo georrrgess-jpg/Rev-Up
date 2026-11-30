@@ -28,7 +28,8 @@ import { jobBoardSection } from './jobs';
 import type { CarId } from '../data/tables';
 import { competitionSummary, currentGoal, type GoalAction } from './contracts';
 import { advancesPinned } from '../core/mastery';
-import { runGoalAction } from './goalCard';
+import { openGoalSheet, runGoalAction } from './goalCard';
+import { noteRoad, roadCard } from './road'; // 1.27 Road to the goal
 import { weekendCard } from './weekend';
 import { fadeRemove } from './fx'; // 1.25 the race screen fades out over the menu
 import { areasOf, eligibility, eventPay, listEvents, PAY_BASIS, quickPick, raceType, SORTS, sortEvents, stillToWin, type EventPay, type RaceSort } from './raceSort';
@@ -349,15 +350,16 @@ export class RaceView implements View {
       icon('race'), h('span', { class: 'stack' }, 'Events', h('small', {}, `${open} open · ${toWin} to win${forGoal ? ` · ◆ ${forGoal} for your goal` : ''}`)),
       h('span', { class: 'rm-chev', 'aria-hidden': 'true' }));
     const homeOut: HTMLElement[] = [];
-    // 1.26 one clear entry point for rivals, at the top: the next Rival Chapter race (Practice / Race) or the route's next rival
-    try { const nr = nextRivalCard(this.app); if (nr) { nr.dataset.jump = 'rival'; homeOut.push(nr); } } catch (err) { console.warn('nextRivalCard failed', err); }
+    // 1.27 Road to your next car, first: the steps still to do, the next one with its own button
+    const goalStrip = this.goalStrip(qe.id);
+    if (goalStrip) { goalStrip.dataset.jump = 'goal'; homeOut.push(goalStrip); }
     homeOut.push(h('div', { class: 'rm-choices' }, quickCard, eventsBtn));
+    // 1.26 one clear entry point for rivals: the next Rival Chapter race (Practice / Race) or the route's next rival
+    try { const nr = nextRivalCard(this.app); if (nr) { nr.dataset.jump = 'rival'; homeOut.push(nr); } } catch (err) { console.warn('nextRivalCard failed', err); }
     // 1.26 Spec Challenge: this week's loaner challenge, right under the two choices (Quick Race stays one tap)
     if (s.stats.races >= 3) { try { homeOut.push(specCard(this.app)); } catch (err) { console.warn('specCard failed', err); } } // (not in the first races)
     // 1.16 Race Weekends (feature UI): right under the two choices
     try { const wk = weekendCard(this.app); if (wk) homeOut.push(wk); } catch (err) { console.warn('weekendCard failed', err); }
-    const goalStrip = this.goalStrip(qe.id);
-    if (goalStrip) homeOut.push(goalStrip);
     if (q) homeOut.push(h('p', { class: 'crew-note', 'data-q': 'note' }, `Your crew is racing ${eventById(q.eventId).name} · ${Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000))} s left`));
     const jobs = jobBoardSection(this.app); // Job Board: short jobs for races
     if (jobs) { jobs.dataset.jump = 'jobs'; homeOut.push(jobs); }
@@ -439,6 +441,7 @@ export class RaceView implements View {
     }
     const g = currentGoal(s);
     if (!g) return null;
+    if ((g.road ?? []).length) { return roadCard(this.app, g, (a) => this.goalAct(a), () => openGoalSheet(this.app)); }
     const a = g.action;
     const isPick = a.kind === 'race' && a.eventId === quickId;
     return h('section', { class: 'rm-goal', 'aria-label': `Working toward ${g.title}. Still needed: ${g.missing}` },
@@ -452,8 +455,7 @@ export class RaceView implements View {
 
   /** The goal's action; a race goal opens that race in Events instead of starting it unseen. */
   private goalAct(a: GoalAction) {
-    if (a.kind === 'race') {
-      try { eventById(a.eventId); } catch { return; }
+    if (a.kind === 'race' && listEvents().some((e) => e.id === a.eventId)) {
       this.focusEvent(a.eventId, { events: true });
       return;
     }
@@ -576,6 +578,7 @@ export class RaceView implements View {
   /** A Rival Run: the run's car rule, cap and nitro are applied by the game; the result card offers a fast retry. */
   startRivalRun(runId: string, car: CarId, opts: { practice?: boolean } = {}) {
     if (this.app.busy) return;
+    noteRoad(currentGoal(this.app.game.state)); // 1.27
     const setup = this.app.game.startRivalRun(runId, car, undefined, opts);
     if (!setup) return;
     this.app.busy = true;
@@ -613,6 +616,7 @@ export class RaceView implements View {
       this.app.game.setActiveCar(u.switchCar);
       this.app.toast(`Racing the ${carById(u.switchCar).model} for ${eventById(id).name}`);
     }
+    noteRoad(currentGoal(this.app.game.state)); // 1.27 so the result card can say which goal step this race completed
     const setup = this.app.game.startRace(id, undefined, { sameSeed: opts.sameSeed, sameAs: opts.sameAs }); // [runback]
     if (!setup) return;
     const base = eventById(id).heatOf ?? id;

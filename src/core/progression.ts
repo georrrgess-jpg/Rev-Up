@@ -141,7 +141,7 @@ export function carStages(c: CarClass): StageDef[] {
     addExtra(true);
     add('half', `Reach ${half.toLocaleString('en-US')} Rep`, { rep: half }, { part: { family: u.family, tier: Math.max(1, u.tier - 2) } });
     addExtra(false);
-    add('key', `Craft a T${u.tier} ${fam}`, { craft: { family: u.family, tier: u.tier } }, { tune: true });
+    add('key', `Craft ${/s$/.test(fam) ? '' : 'a '}T${u.tier} ${fam}`, { craft: { family: u.family, tier: u.tier } }, { tune: true });
     if (u.event) add('podium', `A top 3 in ${eventById(u.event).name}`, { podium: u.event }, { scrap: SCRAP_VALUE[c.cap] ?? 0 });
     for (const l of STAGE_LINKS[c.id] ?? []) add(l.id, l.label, { win: l.win }, l.reward);
   }
@@ -161,7 +161,7 @@ export function stageMet(s: GameState, d: StageDef): boolean {
 /** One line for a stage's payout, from the same data that pays it. */
 export function stageRewardText(s: GameState, r: StageReward): string {
   const out: string[] = [];
-  if (r.part) out.push(`a T${r.part.tier} ${FAMILIES[r.part.family].name}`);
+  if (r.part) { const n = FAMILIES[r.part.family].name; out.push(`${/s$/.test(n) ? '' : 'a '}T${r.part.tier} ${n}`); }
   if (r.tune) {
     const car = carById(s.activeCar);
     const st = s.tune?.[s.activeCar] ?? 0;
@@ -704,7 +704,7 @@ export function adviceText(s: GameState, o: LeanOutcome): string {
   const have = eq ? eq.t : 0;
   if ((o.nitroLeft ?? 0) > 0 && o.perfects === 0) return `You finished with ${o.nitroLeft} nitro unused. Tap NITRO inside a boost zone: a Perfect boost is 1.5× stronger.`;
   const lost = a.lost > 0.05 ? ` — you lost ${a.lost.toFixed(1)} s on the ${a.segment}` : '';
-  if (have < carCap(s, s.activeCar)) return `Build a T${have + 1} ${fam.name} for the ${a.segment}${lost}.`;
+  if (have < carCap(s, s.activeCar)) return `Build ${/s$/.test(fam.name) ? '' : 'a '}T${have + 1} ${fam.name} for the ${a.segment}${lost}.`;
   if (o.perfects === 0) return `Tap NITRO inside a boost zone: a Perfect boost is 1.5× stronger${lost}.`;
   const g = goalStatus(s);
   if (g) return `${fam.name} is maxed for the ${cls.model} (T${carCap(s, s.activeCar)})${lost}. ${g.line}.`;

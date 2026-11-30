@@ -35,16 +35,18 @@ import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factor
 //                                 don't repeat the same sentence
 //   Game.pickGoal(key | null)     set or clear the pick (a key from goalOptions)
 import {
-  CarClass, CarId, DISTRICTS, EVENTS, FAMILIES, Family, RIVALS, SIGNATURE_FINISHES, TUNE_STAGES, UPGRADES, UpgradeId,
+  CarClass, CarId, DISTRICTS, EVENTS, type RaceEvent, FAMILIES, Family, RIVALS, SIGNATURE_FINISHES, TUNE_STAGES, UPGRADES, UpgradeId,
   carById, eventById, scrapOrderCost, tunePrice,
 } from '../data/tables';
 import { allParts, canFuse, craftedTier, orderMaxTier, orderPrice } from './board';
 import {
-  chaseableCars, collection, eventUnlocked, goalStatus, recommendedCar, recommendedEvent, stageViews, unlockEventDone, unlockEventText,
+  chaseableCars, collection, eventUnlocked, goalStatus, recommendedCar, recommendedEvent, stageViews, starsIn, unlockEventDone, unlockEventText,
   upgradeCost, upgradeLock,
 } from './progression';
 import { autoTradePick } from './shelf';
 import { prizeText, redlineView } from './rivalRuns';
+import { WEEKENDS } from '../data/weekend';
+import { nextIndex, overallPlace, readWeekend } from './weekend';
 import type { GameState } from './state';
 
 export type GoalAction = { label: string } & (
@@ -56,7 +58,26 @@ export type GoalAction = { label: string } & (
   | { kind: 'shelf' }
   | { kind: 'upgrade'; id: UpgradeId }
   /** 1.10: a Redline Series step (open its brief in the Race menu: car choice, rule, prize). */
-  | { kind: 'run'; runId: string });
+  | { kind: 'run'; runId: string }
+  /** 1.27: a Race Weekend (open its card: the next round, standings and setup). Weekends are not in the Events list. */
+  | { kind: 'weekend'; weekendId: string });
+
+/** 1.27 Road to the goal: one row per requirement, in the order they are shown, each with its own way forward. */
+export interface RoadStep {
+  key: 'part' | 'race' | 'weekend' | 'stars' | 'rep' | 'step';
+  /** what is asked, as a goal ("Win the Night Shift Weekend") */
+  label: string;
+  /** where you stand and what to do next, concretely ("Round 1 of 3 next: Neon Loop") */
+  detail: string;
+  done: boolean;
+  /** 0..1 */
+  progress: number;
+  /** why it can't be worked on yet ("" when it can) */
+  locked: string;
+  action?: GoalAction;
+  /** short button text for this step ("Race round 1", "Merge", "Race for Rep") */
+  cta: string;
+}
 
 export interface GoalStage { label: string; done: boolean; reward: string }
 export interface Goal {
@@ -73,10 +94,16 @@ export interface Goal {
   action: GoalAction;
   alt?: GoalAction;
   recommended: boolean;
+  /** 1.27 every requirement as a checklist row */
+  road: RoadStep[];
+  /** index in `road` of the step `action` works on (-1 when none) */
+  next: number;
 }
 
 const usd = (x: number) => `$${x.toLocaleString('en-US')}`;
 const the = (n: string) => (n.startsWith('The ') ? n : `the ${n}`);
+/** "a T6 Engine", but "T9 Tires" (a set, never "a Tires") */
+const aT = (t: number, name: string) => `${/s$/.test(name) ? '' : 'a '}T${t} ${name}`;
 
 /** Lost at least twice and never won: the route has stalled. */
 const stalled = (s: GameState, eventId: string) => {
@@ -93,7 +120,7 @@ function altAction(s: GameState, main: GoalAction): GoalAction | undefined {
   const g = goalStatus(s);
   if (g && !g.keystoneDone && main.kind !== 'shelf') {
     const t = Math.max(1, Math.min(orderMaxTier(s), g.tier - 1));
-    if (autoTradePick(s, g.family, t)) return { kind: 'shelf', label: `Trade spare parts for a T${t} ${FAMILIES[g.family].name}` };
+    if (autoTradePick(s, g.family, t)) return { kind: 'shelf', label: `Trade spare parts for ${aT(t, FAMILIES[g.family].name)}` };
   }
   for (const u of UPGRADES) {
     const c = upgradeCost(s, u.id);
@@ -120,14 +147,15 @@ function carAction(s: GameState, c: CarClass): GoalAction {
     const held = bench.filter((p) => p.t === t).length;
     if (held < 2) {
       const price = orderPrice(s, t);
-      if (s.cash >= price) return { kind: 'order', family: u.family, tier: t, currency: 'cash', label: `Order a T${t} ${fam.name} for ${usd(price)}: two make the T${t + 1}` };
-      if (s.scrap >= scrapOrderCost(t)) return { kind: 'order', family: u.family, tier: t, currency: 'scrap', label: `Order a T${t} ${fam.name} for ${scrapOrderCost(t)} scrap` };
-      if (autoTradePick(s, u.family, t)) return { kind: 'shelf', label: `Trade spare parts for a T${t} ${fam.name}` };
+      if (s.cash >= price) return { kind: 'order', family: u.family, tier: t, currency: 'cash', label: `Order ${aT(t, fam.name)} for ${usd(price)}: two make the T${t + 1}` };
+      if (s.scrap >= scrapOrderCost(t)) return { kind: 'order', family: u.family, tier: t, currency: 'scrap', label: `Order ${aT(t, fam.name)} for ${scrapOrderCost(t)} scrap` };
+      if (autoTradePick(s, u.family, t)) return { kind: 'shelf', label: `Trade spare parts for ${aT(t, fam.name)}` };
     }
   }
   if (u.event && !unlockEventDone(s, u.event)) {
     const e = eventById(u.event);
     const un = eventUnlocked(s, e);
+    if (un.ok && isWeekend(e.id)) return weekendAction(s, e.id);
     if (un.ok || un.switchCar) return { kind: 'race', eventId: e.id, label: `${unlockEventText(s, e.id)}${e.boss ? ` — beat ${RIVALS[e.boss.rival].name}` : ''}` };
     const pre = e.requires.afterWin ? eventById(e.requires.afterWin) : null;
     if (pre && eventUnlocked(s, pre).ok) return { kind: 'race', eventId: pre.id, label: `Win ${the(pre.name)} to open ${the(e.name)}` };
@@ -136,10 +164,106 @@ function carAction(s: GameState, c: CarClass): GoalAction {
   if (s.rep < u.rep) return { kind: 'race', eventId: e.id, label: `Race ${e.name}: ${(u.rep - s.rep).toLocaleString('en-US')} more Rep` };
   if (!keyDone) {
     const t = Math.max(1, Math.min(orderMaxTier(s), u.tier - 1));
-    return { kind: 'race', eventId: e.id, label: `Race ${e.name} for cash toward a T${t} ${fam.name} (${usd(orderPrice(s, t))})` };
+    return { kind: 'race', eventId: e.id, label: `Race ${e.name} for cash toward ${aT(t, fam.name)} (${usd(orderPrice(s, t))})` };
   }
   return { kind: 'race', eventId: e.id, label: `Race ${e.name}` };
 }
+
+const isWeekend = (id: string) => WEEKENDS.some((w) => w.id === id);
+const rname = (n: string) => n.replace(/^Round \d+ · /, '');
+const ord = (n: number) => ['1st', '2nd', '3rd', '4th'][n - 1] ?? `${n}th`;
+const num = (n: number) => n.toLocaleString('en-US');
+
+/** A weekend's next round, spelled out: "Race round 2 of the Night Shift Weekend". */
+function weekendAction(s: GameState, id: string): GoalAction {
+  const w = WEEKENDS.find((x) => x.id === id)!;
+  const n = nextIndex(readWeekend(s, id));
+  const label = n >= w.rounds.length ? `Run the ${w.name} again` : `Race round ${n + 1} of ${the(w.name)}`;
+  return { kind: 'weekend', weekendId: id, label };
+}
+
+/** Where a weekend stands, in one line. */
+function weekendDetail(s: GameState, id: string): { text: string; progress: number; cta: string } {
+  const w = WEEKENDS.find((x) => x.id === id)!;
+  const run = readWeekend(s, id);
+  const n = nextIndex(run);
+  const of = w.rounds.length;
+  if (n === 0) return { text: `${of} rounds vs the same 3 rivals · most points wins · round 1: ${rname(w.rounds[0].name)}`, progress: 0, cta: 'Race round 1' };
+  if (n >= of) return { text: `Finished ${ord(overallPlace(s, id, run))} on points · run it again to win it`, progress: 0, cta: 'Run it again' };
+  return { text: `Round ${n + 1} of ${of} next: ${rname(w.rounds[n].name)} · you're ${ord(overallPlace(s, id, run))} on points`, progress: n / of, cta: `Race round ${n + 1}` };
+}
+
+/** The open race that pays the most Rep for a win (where Rep is the thing still missing). */
+function bestRepRace(s: GameState) {
+  let best = recommendedEvent(s);
+  for (const e of EVENTS) if (!e.heatOf && !e.series && eventUnlocked(s, e).ok && (e.payout.rep[0] ?? 0) > (best.payout.rep[0] ?? 0)) best = e;
+  return best;
+}
+
+/** Every requirement of a car's unlock as a checklist row, and which one `action` works on. */
+function carRoad(s: GameState, c: CarClass, action: GoalAction): { road: RoadStep[]; next: number } {
+  const u = c.unlock!;
+  const fam = FAMILIES[u.family];
+  const road: RoadStep[] = [];
+  const have = craftedTier(s, u.family);
+  const partDone = have >= u.tier;
+  const partAct: GoalAction = ['craft', 'merge', 'order', 'shelf'].includes(action.kind) ? action
+    : { kind: 'craft', family: u.family, tier: u.tier, label: `Merge up to the T${u.tier} ${fam.name}` };
+  road.push({
+    key: 'part', label: `Build ${aT(u.tier, fam.name)}`, done: partDone, progress: partDone ? 1 : Math.min(0.95, have / u.tier), locked: '',
+    detail: partDone ? `Built (your best: T${have})` : have ? `Your best so far: T${have} · merge two T${u.tier - 1}s to make it` : `Merge two T${u.tier - 1} ${fam.plural} to make it`,
+    action: partDone ? undefined : partAct, cta: partAct.kind === 'order' ? 'Order' : partAct.kind === 'shelf' ? 'Trade' : 'Merge',
+  });
+  if (u.event) {
+    const e = eventById(u.event);
+    const done = unlockEventDone(s, u.event);
+    const un = eventUnlocked(s, e);
+    const wk = isWeekend(e.id);
+    // a race behind other races (a series round, a final): walk back to the first one you can enter now
+    const chain: RaceEvent[] = [];
+    for (let x: RaceEvent | null = e; x && !eventUnlocked(s, x).ok && !eventUnlocked(s, x).switchCar && x.requires.afterWin && chain.length < 6;) { x = eventById(x.requires.afterWin); chain.unshift(x); }
+    const first = chain[0];
+    const pre = first && (eventUnlocked(s, first).ok || eventUnlocked(s, first).switchCar) ? first : null;
+    const locked = done || un.ok || un.switchCar ? '' : first ? `Opens after ${chain.map((x) => x.name).join(' → ')}${pre ? '' : ` (${eventUnlocked(s, first).why || 'later'})`}` : `Opens later: ${un.why}`;
+    let detail: string, progress = done ? 1 : 0, cta = 'Race';
+    let act: GoalAction | undefined;
+    if (done) detail = 'Won';
+    else if (wk && un.ok) { const d = weekendDetail(s, e.id); detail = d.text; progress = d.progress; cta = d.cta; act = weekendAction(s, e.id); }
+    else if (pre) {
+      const steps = [...chain, e];
+      detail = `${steps.length} races in order · start: ${pre.name}`;
+      progress = (steps.indexOf(pre)) / steps.length;
+      act = { kind: 'race', eventId: pre.id, label: `Win ${the(pre.name)}${steps.length > 2 ? ` (${steps.indexOf(pre) + 1} of ${steps.length} on the way to ${the(e.name)})` : ` to open ${the(e.name)}`}` };
+    }
+    else if (un.ok || un.switchCar) {
+      const pods = s.events[e.id]?.podiums ?? 0;
+      detail = `${e.boss ? `Beat ${RIVALS[e.boss.rival].name} · ` : ''}${DISTRICTS[e.district]?.name ?? ''}${pods ? ` · ${pods} podium${pods > 1 ? 's' : ''} so far` : ''}`;
+      act = { kind: 'race', eventId: e.id, label: `${unlockEventText(s, e.id)}${e.boss ? ` — beat ${RIVALS[e.boss.rival].name}` : ''}` };
+    } else detail = locked;
+    road.push({ key: wk ? 'weekend' : 'race', label: unlockEventText(s, e.id).replace(/ \(or .*\)$/, ''), detail, done, progress, locked: act ? '' : locked, action: done ? undefined : act, cta });
+  }
+  if (u.stars) {
+    const st = Math.min(starsIn(s), u.stars);
+    const ev = EVENTS.find((e) => !e.heatOf && e.district === 'downtown' && e.goals && eventUnlocked(s, e).ok && (s.stars?.[e.id] ?? 0) !== 7);
+    road.push({ key: 'stars', label: `Earn ${u.stars} Downtown stars`, done: st >= u.stars, progress: st / u.stars, locked: '',
+      detail: st >= u.stars ? `${st} of ${u.stars}` : `${st} of ${u.stars} · stars come from race goals${ev ? ` (try ${ev.name})` : ''}`,
+      action: st >= u.stars || !ev ? undefined : { kind: 'race', eventId: ev.id, label: `Race ${ev.name} for stars` }, cta: 'Race' });
+  }
+  const repDone = s.rep >= u.rep;
+  const best = bestRepRace(s);
+  const per = Math.max(1, best.payout.rep[0] ?? 1);
+  const wins = Math.ceil((u.rep - s.rep) / per);
+  road.push({ key: 'rep', label: `Reach ${num(u.rep)} Rep`, done: repDone, progress: Math.min(1, s.rep / Math.max(1, u.rep)), locked: '',
+    detail: repDone ? `${num(s.rep)} Rep` : `${num(u.rep - s.rep)} to go · about ${wins} win${wins > 1 ? 's' : ''} at ${best.name}`,
+    action: repDone ? undefined : action.kind === 'race' && !road.some((r) => r.action && r.action.kind === 'race' && r.action.eventId === action.eventId) ? action : { kind: 'race', eventId: best.id, label: `Race ${best.name} for Rep (+${per} a win)` },
+    cta: 'Race' });
+  // the step the main action works on
+  let next = road.findIndex((r) => !r.done && r.action && sameAction(r.action, action));
+  if (next < 0) next = road.findIndex((r) => !r.done && !!r.action);
+  return { road, next };
+}
+
+const sameAction = (a: GoalAction, b: GoalAction) => a.kind === b.kind && a.label === b.label;
 
 function carWhy(s: GameState, c: CarClass): string {
   const best = Math.max(...s.owned.map((id) => carCap(s, id)));
@@ -159,7 +283,9 @@ function carGoal(s: GameState, c: CarClass, rec: boolean): Goal {
   const action = carAction(s, c);
   const raceStalled = action.kind === 'race' && stalled(s, action.eventId);
   const short = action.kind === 'race' && /for cash toward/.test(action.label);
+  const r = carRoad(s, c, action);
   return {
+    road: r.road, next: r.next,
     key: c.id, kind: 'car', title: c.model, car: c.id, why: carWhy(s, c),
     reward: `The ${c.model} (${c.name}, ${DISTRICTS[c.district]?.name ?? c.district}): T${c.cap} parts${sv.length ? ` · ${sv.length} stage payouts on the way` : ''}`,
     missing, progress: g.progress, stages,
@@ -180,6 +306,7 @@ function challengeGoal(s: GameState): Goal | null {
       reward: `${usd(r.cash)}, ${r.crates} crates, the ${r.blueprint} paint and the ${r.badge} badge`,
       missing: `Beat ${who}`, progress: 0, stages: [{ label: `Beat ${who}`, done: false, reward: `${usd(r.cash)} and ${r.crates} crates` }],
       sessionMilestone: `Beat ${who} → ${usd(r.cash)}`, action, ...(stalled(s, boss.id) ? { alt: altAction(s, action) } : {}), recommended: false,
+      road: [{ key: 'race', label: `Beat ${who} in ${boss.name}`, detail: `${DISTRICTS[boss.district]?.name ?? ''} · pays ${usd(r.cash)} and ${r.crates} crates`, done: false, progress: 0, locked: '', action, cta: 'Race' }], next: 0,
     };
   }
   const c = collection(s);
@@ -192,7 +319,8 @@ function challengeGoal(s: GameState): Goal | null {
     : ev.timeAttack || ev.speedTrap ? `${['Bronze', 'Silver', 'Gold'][Math.min(2, m)]} at ${ev.name}` : `Goals left on ${ev.name}`;
   const action: GoalAction = { kind: 'race', eventId: ev.id, label: what };
   return { key: `challenge:${ev.id}`, kind: 'challenge', title: ev.name, why: ev.blurb, reward: 'Collection: trophies, medals and goal stars (each pays once)', missing: what,
-    progress: c.total ? c.have / c.total : 0, stages: [{ label: what, done: false, reward: 'Cash and crates, once' }], sessionMilestone: what, action, recommended: false };
+    progress: c.total ? c.have / c.total : 0, stages: [{ label: what, done: false, reward: 'Cash and crates, once' }], sessionMilestone: what, action, recommended: false,
+    road: [{ key: 'race', label: what, detail: `${DISTRICTS[ev.district]?.name ?? ''} · each trophy, medal and star pays once`, done: false, progress: 0, locked: '', action, cta: 'Race' }], next: 0 };
 }
 
 /** 1.10 Redline Series: the chain as a goal (open and not finished): the reward car, the steps, the next step. */
@@ -209,6 +337,9 @@ function seriesGoal(s: GameState): Goal | null {
     sessionMilestone: `${n.name} → ${prizeText(n.prize)}`,
     action: { kind: 'run', runId: n.id, label: `Redline ${n.series!.step}/${v.of} · ${n.name}: ${n.goal}` },
     recommended: false,
+    road: v.steps.map((x) => ({ key: 'step' as const, label: `${x.step}. ${x.run.name}`, detail: x.done ? 'Done' : x.run.goal, done: x.done, progress: x.done ? 1 : 0,
+      locked: !x.done && x.run.id !== n.id ? 'Do the steps in order' : '', action: x.run.id === n.id ? { kind: 'run' as const, runId: n.id, label: `Redline ${n.series!.step}/${v.of} · ${n.name}: ${n.goal}` } : undefined, cta: 'Race' })),
+    next: v.steps.findIndex((x) => x.run.id === n.id),
   };
 }
 

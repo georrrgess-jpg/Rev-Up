@@ -6,6 +6,16 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Saira Semi Condensed, three weights, ~55 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.27 · Road to the next car
+
+- **The goal is now a checklist:** your next car's requirements (build the part, win the race or weekend, stars, Rep), each with a tick or a progress ring and where you stand in plain words ("Round 1 of 3 next: Bridge Drag", "900 to go · about 20 wins at Stoplight Drag", "4 races in order · start: Foundry Invitational"). The next step is highlighted, and every unfinished step has its own button (`src/core/goals.ts` `road`, `src/ui/road.ts`).
+- **The Race menu leads with it:** a compact card at the top lists the steps still to do. Tapping its title opens the full checklist, the reward, the payouts on the way and other goals. Quick Race stays in view right under it on a 320×568 phone.
+- **The Garage card** shows "2/3 · Next: Win the Night Shift Weekend" and a button that names that step ("Round 1", "Merge", "Order") instead of the first word of a sentence.
+- **Weekend goals work:** a car earned by a Race Weekend (Wisp S, Monsoon GT-T) used to point at a race that isn't in the Events list, so its "Win" button did nothing. It now opens that weekend on its next round, and the Race menu's weekend card features the weekend your goal needs.
+- **Races behind other races** (a series round, a final) walk back to the first race you can enter now, instead of showing as locked.
+- **Step done:** when a race completes a requirement, the result card says so ("Step done: Reach 2,300 Rep · Altamar GT · 1 of 3 done · next: Build a T6 Engine") with a button for the next step.
+- Grammar: "T9 Tires", not "a T9 Tires". The goal sheet got proper spacing for its reward and payout rows. `tests/road.test.ts` checks that every goal's next step is something you can do right now, across a new game and nine stages of the ladder.
+
 ## Update 1.26 · Come Back For
 
 - **Parts Counter:** Storage filters (Fits this car / Spares / Higher tier), stat-number comparisons against what's fitted, a star toggle in Storage, a 1-for-1 part swap with an exact in/out preview, Storage opened from the Mechanic with "Fits this car" preselected, and a fixed-price scrap catalog in the Shop with a pinned target part. Merge All, its preview and cascades now skip starred parts, as recycling already did.

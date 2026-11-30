@@ -9,6 +9,7 @@ import * as B from '../core/board';
 import * as P from '../core/progression';
 import * as CX from '../core/circuit';
 import type { SlotRef } from '../core/events';
+import type { RoadStep } from '../core/goals';
 import type { Game } from '../core/game';
 import type { App } from './app';
 import type { GameState, LastResult, Part } from '../core/state';
@@ -24,7 +25,8 @@ export type GoalAction = { label: string } & (
   | { kind: 'merge' }
   | { kind: 'shelf' }
   | { kind: 'upgrade'; id: string }
-  | { kind: 'run'; runId: string }); // 1.10 Redline Series step (core/goals.ts seriesGoal)
+  | { kind: 'run'; runId: string } // 1.10 Redline Series step (core/goals.ts seriesGoal)
+  | { kind: 'weekend'; weekendId: string }); // 1.27 a Race Weekend's card
 
 export interface Goal {
   key: string;
@@ -38,6 +40,10 @@ export interface Goal {
   sessionMilestone?: string | null | { label: string; done?: boolean };
   action: GoalAction;
   alt?: GoalAction;
+  /** 1.27 Road to the goal (core/goals.ts): the requirements as a checklist, and the step `action` works on */
+  kind?: 'car' | 'challenge' | 'series';
+  road?: RoadStep[];
+  next?: number;
 }
 
 export interface CompetitionSummary {

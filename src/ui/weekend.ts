@@ -2,6 +2,7 @@
 // RACEMENU only calls weekendCard / weekendResult; keep those signatures stable. Rules: src/core/weekend.ts.
 import './css/weekend.css';
 import type { App } from './app';
+import { currentGoal } from './contracts'; // 1.27
 import { h } from './dom';
 import { icon } from './icons';
 import * as P from '../core/progression';
@@ -23,6 +24,11 @@ function openWeekends(app: App) {
 /** The weekend to feature: one in progress, else the latest open one not won yet, else the latest open one. */
 export function featuredWeekend(app: App): WeekendDef | null {
   const list = openWeekends(app).filter((x) => x.open.ok);
+  // 1.27 the weekend your goal car needs comes first, so the card and the goal never point at different weekends
+  const g = currentGoal(app.game.state);
+  const need = g?.road?.find((r) => r.key === 'weekend' && !r.done && r.action?.kind === 'weekend')?.action;
+  const goalWk = need?.kind === 'weekend' ? list.find((x) => x.w.id === need.weekendId) : undefined;
+  if (goalWk) return goalWk.w;
   const going = list.find((x) => WK.nextIndex(x.run) > 0 && !x.run.runWon);
   if (going) return going.w;
   const unwon = [...list].reverse().find((x) => !x.run.champion);
