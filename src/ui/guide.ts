@@ -40,7 +40,7 @@ export function openGuide(app: App) {
         'Shift has its own button: shift on the cue to keep full acceleration. Too early or late costs a little speed; miss it and the car shifts itself on the limiter.',
         `Every live race includes ${CREW_NITRO} free crew nitro. Three quick merges in a row bank another charge (up to ${NITRO_CAP}).`,
         'Tap NITRO inside a boost zone (amber on the road) for a Perfect boost — 1.5× stronger. A tap anywhere else still helps a little.',
-        'Quick Race (top of the Race menu) puts you straight into the best race for the car you drive: full purse. A Crew run lets your crew repeat an event you have won while you keep merging: it pays a share and no bonuses.'), // [raceflow 1.17]
+        'Quick Race (the coral button in the Garage and at the top of the Race Hub) puts you straight into the best race for the car you drive: full purse. A Crew run lets your crew repeat an event you have won while you keep merging: it pays a share and no bonuses.'), // [raceflow 1.17]
       sec('Cash, Rep and scrap',
         'Cash is spending money: parts from the Shop (a known family and tier), tune-ups, garage upgrades, and looks in the Paint shop. Rep is earned progress: every race adds it, nothing spends it, and thresholds open races and cars (tap Rep in the top bar to see the next one). Scrap, from parts you recycle, orders the exact part you pick in the Workshop, or polishes one.',
         'Every live place pays. Before a race you see each place’s purse, the Perfect bonus and any first-win money; after it, where every dollar came from. Crew runs pay your crew 70% of the purse (85% with the Pit crew).' /* [raceflow 1.17] */,
