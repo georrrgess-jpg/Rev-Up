@@ -215,8 +215,8 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
     h('div', { class: 'btns res-btns' },
       !s.pendingReveal ? h('button', { class: `btn res-rematch${rematchFirst ? ' primary' : ''}${sameOk ? ' same' : ''}`, 'aria-label': `Rematch: race ${quick ? 'this Quick Race' : ev.name} again${sameOk ? ' with the same rivals and the same start' : ''}. ${hint}`, onclick: rematch },
         icon('flag'), h('span', { class: 'stack' }, 'Rematch', sameOk ? h('small', { class: 'rb-same' }, 'Same rivals, same start') : null, h('small', {}, hint))) : null,
-      s.pendingReveal ? null : h('button', { class: 'btn res-back', 'aria-label': quick ? 'Back to the Race menu' : 'Back to events, where you left the list', onclick: () => { close(); app.returnToRace(base, { events: !quick }); } },
-        icon('race'), quick ? 'Race menu' : 'Back to events'),
+      s.pendingReveal ? null : h('button', { class: 'btn res-back', 'aria-label': quick ? 'Back to the Race Hub' : 'Back to events, where you left the list', onclick: () => { close(); app.returnToRace(base, { events: !quick }); } },
+        icon('race'), quick ? 'Race Hub' : 'Back to events'),
       s.pendingReveal ? null : h('button', { class: 'btn link res-garage', 'aria-label': 'Back to Garage', onclick: () => { close(); app.go('garage'); } }, icon('garage'), 'Garage')),
     // 1.26 the timing slip, one tap away
     o.runBack?.slip ?? null,

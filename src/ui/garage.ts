@@ -34,6 +34,7 @@ import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signat
 import { SIGS } from '../data/signature';
 import { sigText } from './signature';
 import { sigNumbers } from '../core/signature';
+import './css/garage28.css'; // 1.28 Merge First layout
 
 const PRESS: SlotRef = { zone: 'tray', i: -1 }; // sentinel for the scrap press
 
@@ -53,7 +54,7 @@ export class GarageView implements View {
   el: HTMLElement;
   private benchStatus: HTMLElement;
   private equipEl: HTMLElement;
-  private capEl: HTMLElement;
+  private tray28: HTMLElement;
   private boardEl: HTMLElement;
   private trayEl: HTMLElement;
   private pressEl: HTMLButtonElement;
@@ -100,7 +101,6 @@ export class GarageView implements View {
   constructor(private app: App) {
     this.goal = new GoalCard(app);
     this.equipEl = h('div', { class: 'equip fitstrip', role: 'group', 'aria-label': 'Parts fitted to your car. Tap a slot to fit parts.' });
-    this.capEl = h('div', { class: 'capnote' });
     this.benchStatus = h('span', { class: 'num' });
     this.boardEl = h('div', { class: 'board', role: 'grid', 'aria-label': 'Parts board' });
     this.trayEl = h('div', { class: 'tray', role: 'grid', 'aria-label': 'Spare rack' });
@@ -116,10 +116,13 @@ export class GarageView implements View {
       icon('store'), h('span', { class: 'sl' }, h('span', { class: 'sl-long' }, 'Parts '), 'Storage'), h('span', { class: 'st-n num' }));
     // 1.18 Auto Fit (opens at Garage Level AUTO_FIT_LEVEL): the best parts from the bench, rack and Storage in one tap
     this.autoFitBtn = h('button', { class: 'btn sm autofit', hidden: true, onclick: () => this.onAutoFit() }, icon('fit'), h('span', { class: 'sl' }, h('span', { class: 'sl-long' }, 'Auto '), 'Fit'));
-    this.boardBar = h('div', { class: 'boardbar' }, this.hintEl, this.autoFitBtn, this.storageBtn, this.sortBoardBtn);
+    // 1.28 Merge First: Sort sits on the Merge Bench header; Parts Storage and Merge All sit right under the board
+    // (the hint floats over the board's bottom edge from this bar); Auto Fit sits with the car it fits.
+    this.boardBar = h('div', { class: 'boardbar g28-under' }, this.hintEl, this.storageBtn);
     this.printerBar = h('i');
     this.cratesBtn = h('button', { class: 'btn tool crates', onclick: () => this.onCrates() });
-    this.mergeAllBtn = h('button', { class: 'btn tool', 'data-coach': 'merge-all', onclick: () => this.onMergeAll() });
+    this.mergeAllBtn = h('button', { class: 'btn merge-all', 'data-coach': 'merge-all', onclick: () => this.onMergeAll() });
+    this.boardBar.append(this.mergeAllBtn);
     this.raceBtn = h('button', { class: 'btn primary race', onclick: () => this.onRace() });
     // Selection actions: while a part is picked up, the action bar's left side says what can be done with it.
     this.selBar = h('div', { class: 'selbar', role: 'group', 'aria-label': 'Selected part' });
@@ -130,17 +133,18 @@ export class GarageView implements View {
     this.carCanvas = h('canvas', { 'aria-hidden': 'true' });
     this.carName = h('span', { class: 'mycar-n' });
     this.carBtn = h('button', { class: 'mycar', 'data-coach': 'fit-now', onclick: () => { if (this.carBtn.classList.contains('fitnow')) this.fitBenchUpgrades(); else openMechanic(this.app); } }, this.carCanvas, this.carName, icon('fit', 'mycar-fit'));
-    // The bench header folded into the spare-rack row: free slots and Keep / Recycle sit beside the rack they sort.
-    const sortBtn = h('button', { class: 'traycaption sort-spares', 'aria-label': 'Keep or recycle spare parts', onclick: () => openSpares(this.app) },
-      icon('spares', 'tc-i'), h('span', { class: 'tc-t' }, 'Spares'), this.benchStatus);
-    this.el = h('section', { class: 'view garage', 'aria-label': 'Garage' },
-      h('div', { class: 'garage-body scroll' },
+    // The spare rack and the press: the press recycles a picked-up part, or (nothing picked up) opens Keep / Recycle
+    this.tray28 = h('div', { class: 'trayrow' }, this.trayEl, this.pressEl);
+    // The Merge Bench header: what the board is, how much room is left, and Sort
+    const benchHd = h('div', { class: 'g28-hd' },
+      icon('merge', 'g28-hd-i'), h('h2', {}, 'Merge Bench'), h('span', { class: 'g28-free' }, this.benchStatus), this.sortBoardBtn);
+    this.el = h('section', { class: 'view garage g28', 'aria-label': 'Garage' },
+      h('div', { class: 'garage-body g28-body' },
         this.goal.el,
-        h('div', { class: 'boardwrap' }, this.boardEl),
-        h('div', { class: 'carrow' }, this.carBtn, this.equipEl), this.capEl,
-        h('div', { class: 'trayrow' }, sortBtn, this.trayEl, this.pressEl),
-        this.boardBar),
-      this.actionsEl = h('div', { class: 'actions' }, this.cratesBtn, shopBtn, this.mergeAllBtn, this.selBar, this.raceBtn),
+        h('div', { class: 'g28-bench' }, benchHd, h('div', { class: 'boardwrap' }, this.boardEl)),
+        h('div', { class: 'g28-dock' }, this.boardBar, this.tray28),
+        h('div', { class: 'carrow g28-cartray', role: 'group', 'aria-label': 'Your car and its fitted parts' }, this.carBtn, this.equipEl, this.autoFitBtn)),
+      this.actionsEl = h('div', { class: 'actions' }, shopBtn, this.cratesBtn, this.selBar, this.raceBtn),
     );
     this.coach = new Coach(this.el,
       (id) => { this.app.game.markTip(id); this.render(); },
@@ -154,13 +158,10 @@ export class GarageView implements View {
     // the view also changes height without a window resize (the top bar can take a second row)
     let lastH = 0;
     new ResizeObserver(() => { const hh = this.el.clientHeight; if (hh !== lastH) { lastH = hh; if (this.visible) this.layout(); else this.layoutDirty = true; } }).observe(this.el);
-    // the bar under the board (hint + Sort) can change height with its text: re-fit the board so nothing hides under it
-    let barH = 0;
-    new ResizeObserver(() => { const hh = this.boardBar.offsetHeight; if (hh !== barH) { barH = hh; if (this.visible) this.layout(); else this.layoutDirty = true; } }).observe(this.boardBar);
     // the board's row is what the other rows leave: re-fit when one of them changes height (a hint line, the goal card)
     // (not mid-drag: the hint line comes and goes under the finger; the board re-fits once the part is let go)
     const rows = new ResizeObserver(() => { if (!this.visible) { this.layoutDirty = true; return; } if (this.drag) this.refitAfterDrag = true; else this.layout(); });
-    for (const k of Array.from(this.el.querySelector('.garage-body')!.children)) if (!k.classList.contains('boardwrap')) rows.observe(k);
+    for (const k of [this.goal.el, benchHd, ...Array.from(this.el.querySelectorAll('.g28-dock, .g28-cartray'))]) rows.observe(k);
   }
 
   get s() { return this.app.game.state; }
@@ -198,44 +199,34 @@ export class GarageView implements View {
   private layout() {
     requestAnimationFrame(() => this.coach?.place());
     const s = this.s;
+    // 1.28 Merge First: the board takes every pixel the other rows leave (they keep their own sizes, so the sum is
+    // never circular): its cells fill the width up to 88 px, and on a short phone shrink to a 26 px floor rather than
+    // push anything off screen (the Garage never scrolls).
     const body = this.el.querySelector('.garage-body') as HTMLElement;
+    const wrap = this.el.querySelector('.boardwrap') as HTMLElement;
     const gap = s.cols >= 6 ? 4 : 5;
     this.setVar('--gap', `${gap}px`);
-    const pad = 10; // board padding + border, both sides
-    const vw = body.clientWidth - 4;
-    const cellW = (Math.min(vw, 560) - pad - gap * (s.cols - 1)) / s.cols;
-    const fixed = [this.goal.el, this.el.querySelector('.carrow')!, this.capEl, this.boardBar]
-      .reduce((a, e) => a + (e as HTMLElement).offsetHeight, 0) + 14;
-    // the board takes what is left; the spare rack (0.8 of a cell, plus its frame) sits under it
-    const H = body.clientHeight - fixed;
-    const cellH = (H - pad - gap * (s.rows - 1) - 14) / (s.rows + 0.8);
-    // a 7-row bench on a very short phone may go to 36 px so the whole board shows without scrolling (CSS matches)
-    const floor = 26; // 1.26: the Garage never scrolls; cells shrink instead
-    const cell = Math.max(floor, Math.min(88, Math.floor(Math.min(cellW, cellH))));
-    this.setVar('--cell', `${cell}px`);
-    // the floating hint pill rises past your car's row (and the cap note) to sit over the board's bottom edge
-    this.setVar('--hint-lift', `${(this.el.querySelector('.carrow') as HTMLElement).offsetHeight + this.capEl.offsetHeight + 6}px`);
-    // The board's own cell: no larger than the board's row allows, in width and height (one row taller than wide,
-    // 40 px floor, 36 px for a 7-row bench on a short phone). This used to be a CSS container query on the board's
-    // row, which re-styled and re-laid-out the whole board whenever anything in the Garage changed (a hint, a
-    // count): ~20 ms per change on a slowed phone. Worked out here instead, only when a size changes (1.15).
-    const wrap = this.el.querySelector('.boardwrap') as HTMLElement;
-    let rowH = body.clientHeight;
     const bcs = getComputedStyle(body);
-    rowH -= parseFloat(bcs.paddingTop) + parseFloat(bcs.paddingBottom);
-    for (const k of Array.from(body.children) as HTMLElement[]) {
-      if (k === wrap) continue;
+    let rowH = body.clientHeight - parseFloat(bcs.paddingTop) - parseFloat(bcs.paddingBottom);
+    const rowGap = parseFloat(bcs.rowGap) || 0;
+    const kids = (Array.from(body.children) as HTMLElement[]).filter((k) => getComputedStyle(k).display !== 'none');
+    rowH -= rowGap * Math.max(0, kids.length - 1);
+    for (const k of kids) {
       const cs = getComputedStyle(k);
-      if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') continue;
-      rowH -= k.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+      if (k.classList.contains('g28-bench')) {
+        // the bench panel: its header and frame stay, the board takes the rest
+        const hd = k.firstElementChild as HTMLElement;
+        rowH -= hd.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) + (parseFloat(cs.rowGap) || 0);
+      } else rowH -= k.offsetHeight;
+      rowH -= parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
     }
-    const short = s.rows >= 7 && window.innerHeight <= 660;
-    const framePad = short ? 8 : 10;
-    const wrapW = (wrap.clientWidth - 10 - gap * (s.cols - 1)) / s.cols;
-    const wrapH = Math.max(26, (rowH - framePad - gap * s.cols) / (s.cols + 1));
-    const boardCell = Math.max(1, Math.min(cell, wrapW, wrapH));
-    this.setVar('--cell-board', `${boardCell}px`);
-    this.cellPx = boardCell;
+    const frame = 10; // board padding + border, both sides
+    const cellW = (Math.min(wrap.clientWidth, 600) - frame - gap * (s.cols - 1)) / s.cols;
+    const cellH = (rowH - frame - gap * (s.rows - 1)) / s.rows;
+    const cell = Math.max(26, Math.min(88, Math.floor(Math.min(cellW, cellH))));
+    this.setVar('--cell', `${cell}px`);
+    this.setVar('--cell-board', `${cell}px`);
+    this.cellPx = cell;
     this.gapPx = gap;
     // small cells: quality tags shrink to a glyph and the art fills more of the tile
     this.el.classList.toggle('cells-sm', cell < 50);
@@ -440,7 +431,7 @@ export class GarageView implements View {
         return { id: step, targets: pair.map(cell), text: `Drag one ${fam.name} onto the other to merge them — or tap one, then the other.` };
       }
       case 'race1':
-        return { id: step, targets: [this.raceBtn], text: `Race ${P.recommendedEvent(s).name} next — your ${car.model} can win it, and every live race comes with a free crew nitro.` };
+        return { id: step, targets: [this.raceBtn], text: `Quick Race ${this.quickEvent().name} next — your ${car.model} can win it, and every live race comes with a free crew nitro.` };
       case 'craftGoal': {
         const fam = FAMILIES[g!.family];
         return { id: step, targets: pairOf(g!.family)!.map(cell), ack: true, text: `Merge your ${fam.plural}: crafting a T${g!.tier} ${fam.name} is one of the two things the ${g!.car.model} needs.` };
@@ -476,7 +467,6 @@ export class GarageView implements View {
   /** The car's slots: each shows what is fitted, and flags an empty slot or a better part waiting on the bench. */
   private renderEquip(lo: ReturnType<typeof computeLoadout>) {
     const s = this.s;
-    const cls = carById(s.activeCar);
     const rec = I.recommendedFit(s, s.activeCar);
     const kids: HTMLElement[] = [];
     for (const f of ACTIVE_FAMILIES) {
@@ -485,15 +475,17 @@ export class GarageView implements View {
       const fromBench = !!r && 'at' in r;
       const state = !p ? 'empty' : fromBench ? 'better' : 'ok';
       const fam = FAMILIES[f];
+      // 1.28 an overbuilt part says what it runs as right on its slot ("T13 → T10"); the slot opens its full detail
+      const ov = p && lo.blocked[f] ? partOnCar(s, p, s.activeCar) : null;
       const label = p
-        ? `${fam.name} slot: T${p.t}${p.q !== 'std' ? ` ${qualityName(p.q)}` : ''} fitted${lo.blocked[f] ? `, ${partOnCar(s, p, s.activeCar).short}` : ''}${fromBench ? `. A T${r!.part.t} on the bench is better` : ''}. Tap to fit parts`
+        ? `${fam.name} slot: T${p.t}${p.q !== 'std' ? ` ${qualityName(p.q)}` : ''} fitted${ov ? `, runs as T${ov.runsAs}${ov.steps ? ` plus Overbuilt +${ov.steps}` : ''} on this car` : ''}${fromBench ? `. A T${r!.part.t} on the bench is better` : ''}. Tap for details and to fit parts`
         : `${fam.name} slot empty${r ? `. A T${r.part.t} is ready to fit` : ''}. Tap to fit parts`;
-      const key = `${f}|${p ? `${p.id}:${p.t}:${p.q}` : '-'}|${state}|${r?.part.id ?? ''}|${lo.blocked[f] ? 1 : 0}`;
+      const key = `${f}|${p ? `${p.id}:${p.t}:${p.q}` : '-'}|${state}|${r?.part.id ?? ''}|${ov ? `${ov.runsAs}+${ov.steps}` : 0}`;
       let slot = this.eqSlots[f];
       if (!slot || slot.dataset.k !== key) {
-        slot = h('button', { class: `eq ${state}${lo.blocked[f] ? ' capped' : ''}`, 'data-fit': f, 'data-k': key, 'aria-label': label },
+        slot = h('button', { class: `eq ${state}${ov ? ' capped' : ''}`, 'data-fit': f, 'data-k': key, 'aria-label': label, title: ov ? ov.line : '' },
           h('span', { class: 'eqart', html: p ? partTileHtml(p.f, p.t, p.q, 'mini', '', p.x) : `<span class="eqempty">${familyIcon(f)}</span>` }),
-          h('span', { class: 'eqt' }, h('b', {}, p ? `T${p.t}` : 'Empty'), h('span', { class: 'eqn' }, fam.name)),
+          h('span', { class: 'eqt' }, h('b', {}, p ? `T${p.t}` : 'Empty', ov ? h('span', { class: 'eq-runs' }, `→T${ov.runsAs}`) : null), h('span', { class: 'eqn' }, fam.name)),
           state === 'better' ? h('span', { class: 'eqbadge up', 'aria-hidden': 'true' }, `↑T${r!.part.t}`)
             : state === 'empty' && r ? h('span', { class: 'eqbadge add', 'aria-hidden': 'true' }, `+T${r.part.t}`) : null);
         this.eqSlots[f] = slot;
@@ -501,11 +493,6 @@ export class GarageView implements View {
       kids.push(slot);
     }
     if (kids.some((k, i) => this.equipEl.children[i] !== k) || this.equipEl.children.length !== kids.length) this.equipEl.replaceChildren(...kids);
-    const blocked = (Object.keys(lo.blocked) as Family[])[0];
-    // Parts Progression: what the over-cap part really does here, and where it runs in full
-    const bv = blocked ? partOnCar(s, lo.blocked[blocked]!, s.activeCar) : null;
-    this.capEl.textContent = bv ? `Your T${lo.blocked[blocked]!.t} ${FAMILIES[blocked].name} runs as T${bv.runsAs}${bv.steps ? ` + Overbuilt +${bv.steps} (${bv.bonus})` : ''} on the ${cls.model} · full T${lo.blocked[blocked]!.t} on ${bv.fullOn?.owned ? 'your' : 'the'} ${bv.fullOn?.model}` : '';
-    this.capEl.style.display = blocked ? '' : 'none';
   }
 
   renderActions() {
@@ -531,7 +518,8 @@ export class GarageView implements View {
     const unlocked = P.mergeAllUnlocked(s);
     const racesLeft = Math.max(0, MERGE_ALL_UNLOCK_RACES - s.stats.races);
     const hasPair = unlocked && B.hasAnyPair(s);
-    this.mergeAllBtn.replaceChildren(...[icon(unlocked ? 'merge' : 'lock'), h('span', { class: 'tl' }, 'Merge all'), hasPair ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null].filter((x): x is HTMLElement => !!x));
+    this.mergeAllBtn.replaceChildren(...[icon(unlocked ? 'merge' : 'lock'), h('span', { class: 'sl' }, 'Merge All'), hasPair ? h('span', { class: 'dot', 'aria-hidden': 'true' }) : null].filter((x): x is HTMLElement => !!x));
+    this.mergeAllBtn.classList.toggle('locked', !unlocked);
     this.mergeAllBtn.classList.toggle('off', !hasPair);
     this.mergeAllBtn.setAttribute('aria-label', unlocked ? `Merge All: ${hasPair ? 'pairs ready' : 'no pairs on the bench'}` : `Merge All unlocks after ${racesLeft} more finishes`);
     this.mergeAllBtn.title = unlocked ? '' : `Opens in ${racesLeft} race${racesLeft === 1 ? '' : 's'}`;
@@ -541,18 +529,20 @@ export class GarageView implements View {
     this.benchStatus.parentElement?.classList.toggle('full', !open);
     const q = s.pendingQuick;
     const left2 = q ? Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000)) : 0;
-    const raceKey = q ? `q|${q.eventId}|${left2}|${s.nitro}` : `r|${P.recommendedEvent(s).id}|${s.nitro}`;
+    const qe = q ? null : this.quickEvent();
+    const raceKey = q ? `q|${q.eventId}|${left2}|${s.nitro}` : `r|${qe!.id}|${s.nitro}`;
     // 1.20: rebuilt only when what it says changes, so its streaming chevrons (.race-fx) never restart mid-loop
     if (raceKey !== this.raceKey) {
       this.raceKey = raceKey;
       if (q) this.raceBtn.replaceChildren(icon('flag'), h('span', { class: 'stack' }, 'Crew racing', h('small', {}, `${eventById(q.eventId).name} · ${left2} s`)));
-      else this.raceBtn.replaceChildren(icon('flag'), h('span', { class: 'stack' }, 'Race', h('small', {}, P.recommendedEvent(s).name)));
+      // 1.28 the same Quick Race as the Race menu's: the same event, the same mode label through the race and results
+      else this.raceBtn.replaceChildren(icon('flag'), h('span', { class: 'stack' }, 'Quick Race', h('small', {}, qe!.name)), h('span', { class: 'qr-chev', 'aria-hidden': 'true' }));
       // banked nitro rides on the Race button: it is spent in races
       this.raceBtn.prepend(this.raceGlow, this.raceFx);
       this.raceBtn.append(h('span', { class: `nitro-badge${s.nitro ? ' on' : ''}`, 'aria-hidden': 'true' }, icon('nitro'), String(s.nitro)));
     }
     const cap = nitroCapFor(s.upgrades.nitroTank);
-    this.raceBtn.setAttribute('aria-label', `${q ? `Crew racing ${eventById(q.eventId).name}` : `Race ${P.recommendedEvent(s).name}`}. Nitro banked ${s.nitro} of ${cap}`);
+    this.raceBtn.setAttribute('aria-label', `${q ? `Crew racing ${eventById(q.eventId).name}` : `Quick Race: ${qe!.name} in your ${carById(s.activeCar).model}`}. Nitro banked ${s.nitro} of ${cap}`);
   }
 
   updatePrinter() {
@@ -1469,10 +1459,29 @@ export class GarageView implements View {
     this.app.game.mergeAll();
   }
 
+  /** The Race menu's Quick Race (its pick of the best race for the car you drive), cached per car, Rep and race count
+   *  so a merge never re-ranks the events. Falls back to the recommended event. */
+  private qeKey = '';
+  private qeId = '';
+  private quickEvent() {
+    const s = this.s;
+    const key = `${s.activeCar}|${s.rep}|${s.stats.races}|${s.owned.length}|${Object.values(I.fitted(s, s.activeCar)).map((p) => p ? `${p.id}:${p.t}` : '-').join(',')}`;
+    if (key !== this.qeKey) {
+      this.qeKey = key;
+      const race = this.app.views.race as unknown as { quickEvent?(): { id: string } } | undefined;
+      let id = '';
+      try { id = race?.quickEvent?.().id ?? ''; } catch { id = ''; }
+      this.qeId = id || P.recommendedEvent(s).id;
+    }
+    try { return eventById(this.qeId); } catch { this.qeKey = ''; return P.recommendedEvent(s); }
+  }
+
   private onRace() {
     const s = this.s;
     if (s.pendingQuick) { this.app.go('race'); return; }
     this.app.game.markTip('nitro');
-    (this.app.views.race as unknown as { startLive(id: string): void }).startLive(P.recommendedEvent(s).id);
+    const race = this.app.views.race as unknown as { startLive(id: string, o?: { quick?: boolean }): void; startQuickRace?(): void };
+    if (race.startQuickRace) race.startQuickRace();
+    else race.startLive(this.quickEvent().id, { quick: true });
   }
 }

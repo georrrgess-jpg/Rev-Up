@@ -119,6 +119,18 @@ export function weekendCard(app: App): HTMLElement | null {
     others ? h('button', { class: 'linkish wk-others', onclick: () => openWeekendList(app) }, `${others} more weekend${others > 1 ? 's' : ''} open`) : null);
 }
 
+/** 1.28 The Race Hub row: the featured weekend and where you stand, one action (the weekend sheet: rounds, setup,
+ *  standings and Race; every other weekend one tap below). */
+export function weekendRow(app: App): HTMLElement | null {
+  const w = featuredWeekend(app);
+  if (!w) return null;
+  const status = statusLine(app, w);
+  return h('button', { class: 'ux-row amber rh-row rh-slim', 'data-weekend': w.id, 'aria-label': `Race Weekend: ${w.name}. ${status}. Open the weekend`, onclick: () => openWeekend(app, w.id) },
+    h('span', { class: 'ux-ico' }, icon('trophy')),
+    h('span', { class: 'ux-txt' }, h('b', {}, 'Race Weekend'), h('span', {}, `${w.name} · ${status}`)),
+    h('span', { class: 'ux-chev', 'aria-hidden': 'true' }));
+}
+
 /** One weekend in full: standings by round, the next round, the setup decision (measured for your car), Pit Setup,
  *  race / retry, and the reward. */
 export function openWeekend(app: App, id: string) {
@@ -170,6 +182,8 @@ export function openWeekend(app: App, id: string) {
         canRetry ? h('button', { class: 'btn wide', onclick: () => go(w.rounds[retryIdx].id) }, `Retry ${w.rounds[retryIdx].name.split(' · ')[0].toLowerCase()} (best result counts)`) : null,
         !next && lock.ok ? h('button', { class: 'btn wide primary', onclick: () => { app.game.restartWeekend(w.id); build(); } }, 'Run it again (round purses only)') : null,
         h('div', { class: 'wk-field' }, h('small', {}, 'The field'), ...w.field.map((rid) => h('div', {}, h('b', {}, RIVALS[rid].name), ` — ${RIVALS[rid].line}`))),
+        // 1.28 every other weekend, one tap away (the hub shows the featured one)
+        ((others) => others ? h('button', { class: 'btn wide wk-others', onclick: () => { close(); openWeekendList(app); } }, `All Race Weekends · ${others} more open`) : null)(openWeekends(app).filter((x) => x.open.ok && x.w.id !== w.id).length),
       ].filter((x): x is HTMLElement => !!x));
     };
     build();

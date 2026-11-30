@@ -1,0 +1,176 @@
+/* =====================================================================================================================
+   1.28 Menu Redesign: the Shop sheet (src/ui/shop.ts) and its kit bench (src/ui/fabrication.ts). Parts reads
+   Choose a part → Choose a tier → Compare (fitted vs selected) → one order button; Scrap is a counter: the balance,
+   then Recycle Parts / Order Parts / Race Kits rows that open in place, then Build Sheet and Restoration.
+   Built on system.css (.ux-title, .ux-hd, .ux-row, .ux-seg, .ux-tier, .ux-banner). Amber for buying, cyan for scrap.
+   ===================================================================================================================== */
+.workshop.s28 { --acc: var(--acc-garage); --acc2: var(--acc-garage-2); }
+
+/* ---------------------------------------------------------------- header: SHOP / car ......... [Mechanic] [Close] */
+.workshop.s28 .sh-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.workshop.s28 .sh-head .ux-title { flex: 1; margin: 0; min-width: 0; }
+.workshop.s28 .sh-head .ux-title small { overflow-wrap: anywhere; }
+.workshop.s28 .sh-head .btn.close { float: none; margin: 0; flex: none; order: 3; }
+.workshop.s28 .sh-head .btn.mech-entry { width: auto; margin: 0; justify-content: center; background: var(--panel2); box-shadow: none; flex: none; gap: 6px; min-height: 44px; padding: 4px 10px; border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); color: var(--acc2); }
+.workshop.s28 .sh-head .mech-entry .ico-svg { width: 18px; height: 18px; }
+.workshop.s28 .wallet { margin: 4px 0 8px; }
+.workshop.s28 .wallet .goal-note { flex-basis: 100%; margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.workshop.s28 .sh-best { margin: 0 0 8px; }
+.workshop.s28 .sh-best .ux-txt b { font-size: var(--fs-sm); }
+.workshop.s28 .sh-best .sh-why { font-size: var(--fs-2xs); color: var(--muted); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.workshop.s28 .sh-best .btn.buy { flex: none; min-width: 76px; }
+.workshop.s28 .segs.five { margin-bottom: 2px; }
+
+/* ---------------------------------------------------------------- 1 · family cards with the part art */
+.workshop.s28 .sp-fams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.workshop.s28 .sp-fam { display: grid; justify-items: center; gap: 0; min-width: 0; padding: 6px 4px 8px; border-radius: var(--r-lg); border: 1.5px solid var(--stroke);
+  background: var(--glass, var(--surface-1)); color: var(--text); text-align: center; }
+.workshop.s28 .sp-fam .sp-art { width: 72px; height: 72px; margin: -2px 0 -4px; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+.workshop.s28 .sp-fam b { font-size: var(--fs-md); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .03em; line-height: 1.1; }
+.workshop.s28 .sp-fam small { font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-strong); line-height: 1.2; overflow-wrap: anywhere; }
+.workshop.s28 .sp-fam.on { border-color: var(--acc); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 26%, transparent), var(--surface-1) 85%);
+  box-shadow: 0 0 0 1px var(--acc), 0 4px 14px rgba(0,0,0,.35); }
+.workshop.s28 .sp-fam.on small { color: var(--acc2); }
+
+/* ---------------------------------------------------------------- 2 · one tier selector (shared by the scrap counter) */
+.workshop.s28 .ux-hd .ux-tier { flex: none; }
+.workshop.s28 .sp-tiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.workshop.s28 .sp-tier { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 46px; padding: 3px 2px; border-radius: 10px;
+  border: 1.5px solid color-mix(in srgb, var(--tier-c) 55%, transparent); background: color-mix(in srgb, var(--tier-c) 10%, var(--surface-1)); color: var(--text); }
+.workshop.s28 .sp-tier b { font-size: var(--fs-md); font-weight: var(--w-heavy); color: var(--tier-c); line-height: 1; }
+.workshop.s28 .sp-tier small { font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-strong); white-space: nowrap; }
+.workshop.s28 .sp-tier.on { border-color: var(--acc); background: color-mix(in srgb, var(--tier-c) 24%, var(--surface-2, var(--surface-1))); box-shadow: 0 0 0 1.5px var(--acc), 0 0 12px color-mix(in srgb, var(--acc) 40%, transparent); }
+.workshop.s28 .sp-tier.on small { color: var(--text); }
+.workshop.s28 .sp-tier.lock { border-style: dashed; border-color: var(--stroke); background: transparent; }
+.workshop.s28 .sp-tier.lock b { color: var(--muted); font-size: var(--fs-sm); }
+.workshop.s28 .sp-q { margin-top: 8px; }
+.workshop.s28 .sp-q > button { font-size: var(--fs-xs); white-space: normal; line-height: 1.15; }
+
+/* ---------------------------------------------------------------- 3 · FITTED vs SELECTED */
+.workshop.s28 .sp-cmp { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); align-items: stretch; gap: 4px; }
+.workshop.s28 .sp-card { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 8px 6px 10px; border-radius: var(--r-lg);
+  border: 1.5px solid var(--stroke); background: var(--glass, var(--surface-1)); text-align: center; }
+.workshop.s28 .sp-card.selected { border-color: var(--acc); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 18%, transparent), var(--surface-1) 80%); }
+.workshop.s28 .sp-card.selected.merge { border-color: color-mix(in srgb, var(--acc-scrap) 70%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--acc-scrap) 13%, transparent), var(--surface-1) 80%); }
+.workshop.s28 .sp-card.selected.cap { border-color: var(--stroke); }
+.workshop.s28 .sp-lbl { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: var(--w-heavy); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.workshop.s28 .sp-card .sp-art { width: 92px; height: 92px; max-width: 100%; filter: drop-shadow(0 5px 8px rgba(0,0,0,.5)); }
+.workshop.s28 .sp-card .sp-art.empty { display: grid; place-items: center; opacity: .3; }
+.workshop.s28 .sp-card .sp-art.empty svg { width: 64px; height: 64px; }
+.workshop.s28 .sp-name { font-size: var(--fs-sm); font-weight: var(--w-heavy); line-height: 1.15; overflow-wrap: anywhere; }
+.workshop.s28 .sp-stat { display: grid; justify-items: center; line-height: 1.1; }
+.workshop.s28 .sp-stat b { font-size: var(--fs-lg); font-weight: var(--w-heavy); font-variant-numeric: tabular-nums; }
+.workshop.s28 .sp-stat small { font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-strong); text-transform: uppercase; letter-spacing: .05em; }
+.workshop.s28 .sp-stat small.down { color: #ff9b8a; font-size: var(--fs-xs); text-transform: none; letter-spacing: 0; }
+.workshop.s28 .sp-stat small.up { color: var(--green); font-size: var(--fs-xs); text-transform: none; letter-spacing: 0; }
+.workshop.s28 .sp-vs { align-self: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--acc); position: relative; }
+.workshop.s28 .sp-vs::after { content: ''; position: absolute; left: 4px; top: 5px; width: 5px; height: 5px; border-right: 2px solid var(--acc); border-top: 2px solid var(--acc); transform: rotate(45deg); }
+
+/* ---------------------------------------------------------------- verdict + order */
+.workshop.s28 .sp-verdict { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 10px 0 0; padding: 8px 10px; border-radius: var(--r-md);
+  border: 1px solid var(--stroke); background: rgba(0,0,0,.25); font-size: var(--fs-xs); line-height: 1.3; color: var(--muted); }
+.workshop.s28 .sp-verdict b { flex: none; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .05em; border: 1.5px solid currentColor; }
+.workshop.s28 .sp-verdict span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.workshop.s28 .sp-verdict.up b { color: var(--green); }
+.workshop.s28 .sp-verdict.merge b { color: var(--acc-scrap); }
+.workshop.s28 .sp-verdict.cap b { color: var(--acc2); }
+.workshop.s28 .sp-goal { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--acc2); line-height: 1.3; }
+.workshop.s28 .sp-order { margin-top: 10px; min-height: 54px; font-size: var(--fs-md); }
+.workshop.s28 .sp-order .stack { line-height: 1.15; }
+.workshop.s28 .sp-note { margin: 6px 0 0; font-size: var(--fs-2xs); color: var(--muted); text-align: center; line-height: 1.3; }
+.workshop.s28 .sp-more { margin-top: 14px; }
+.workshop.s28 .sp-more .ux-row { min-height: 60px; }
+.workshop.s28 .sp-more .ux-row .ux-txt b { font-size: var(--fs-md); }
+.workshop.s28 .sp-more .ux-row .ux-txt span { font-size: var(--fs-xs); }
+.workshop.s28 .sp-more .btn.buy { flex: none; }
+
+/* ---------------------------------------------------------------- Scrap Counter: balance */
+.workshop.s28 .sc-bal { margin: 10px 0 10px; border-radius: var(--r-lg); border: 1.5px solid color-mix(in srgb, var(--acc-scrap) 65%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--acc-scrap) 16%, transparent), var(--surface-1) 75%); overflow: hidden; }
+.workshop.s28 .sc-amt { display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: var(--acc-scrap); }
+.workshop.s28 .sc-amt .ico-svg { width: 30px; height: 30px; flex: none; }
+.workshop.s28 .sc-amt b { font-size: var(--fs-2xl); font-weight: var(--w-heavy); font-style: italic; color: var(--acc-scrap-2); font-variant-numeric: tabular-nums; line-height: 1; }
+.workshop.s28 .sc-amt span { font-size: var(--fs-lg); font-weight: var(--w-heavy); font-style: italic; text-transform: uppercase; color: var(--text); }
+.workshop.s28 .sc-use { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-top: 1px solid color-mix(in srgb, var(--acc-scrap) 30%, transparent); background: rgba(0,0,0,.2); }
+.workshop.s28 .sc-use .grow { flex: 1; min-width: 0; display: grid; }
+.workshop.s28 .sc-use small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .07em; text-transform: uppercase; color: var(--acc-scrap); }
+.workshop.s28 .sc-use span { font-size: var(--fs-sm); font-weight: var(--w-strong); line-height: 1.2; overflow-wrap: anywhere; }
+.workshop.s28 .sc-use .btn { flex: none; }
+
+/* ---------------------------------------------------------------- Scrap Counter: rows and their panels */
+.workshop.s28 .sc-row { min-height: 72px; }
+.workshop.s28 .sc-row .ux-art { position: relative; width: 76px; height: 52px; }
+.workshop.s28 .sc-art img { position: absolute; width: 46px; height: 46px; top: 3px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+.workshop.s28 .sc-art img:nth-child(1) { left: 0; z-index: 3; }
+.workshop.s28 .sc-art img:nth-child(2) { left: 16px; z-index: 2; top: 0; }
+.workshop.s28 .sc-art img:nth-child(3) { left: 32px; z-index: 1; top: 5px; }
+.workshop.s28 .sc-art img:only-child { left: 15px; }
+.workshop.s28 .sc-ico, .workshop.s28 .sc-kit { position: absolute; inset: 0; display: grid; place-items: center; color: var(--acc-scrap); }
+.workshop.s28 .sc-ico .ico-svg { width: 34px; height: 34px; }
+.workshop.s28 .sc-kit { font-size: 32px; line-height: 1; }
+.workshop.s28 .sc-row .ux-chev { transition: transform .15s; }
+.workshop.s28 .sc-row.open { border-color: color-mix(in srgb, var(--acc-scrap) 60%, transparent); border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+.workshop.s28 .sc-row.open .ux-chev { transform: rotate(135deg); }
+.reduced .workshop.s28 .sc-row .ux-chev { transition: none; }
+.workshop.s28 .sc-panel { margin-top: calc(var(--ux-gap) * -1 + 2px); padding: 10px; border-radius: 4px 4px var(--r-lg) var(--r-lg); border: 1px solid color-mix(in srgb, var(--acc-scrap) 40%, transparent);
+  border-top: 0; background: rgba(6,10,20,.55); display: grid; gap: 8px; min-width: 0; }
+.workshop.s28 .sc-panel > p { margin: 0; }
+.workshop.s28 .sc-lead { font-size: var(--fs-xs); color: var(--muted); }
+.workshop.s28 .sc-h { margin: 6px 0 0; font-size: var(--fs-xs); font-weight: var(--w-heavy); letter-spacing: .07em; text-transform: uppercase; color: var(--acc-scrap); }
+.workshop.s28 .sc-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; }
+.workshop.s28 .sc-pick { display: grid; justify-items: center; gap: 1px; min-height: 64px; padding: 3px 2px; border-radius: 10px; border: 1.5px solid var(--stroke); background: rgba(0,0,0,.25); opacity: .45; }
+.workshop.s28 .sc-pick.on { opacity: 1; border-color: var(--acc-scrap); background: color-mix(in srgb, var(--acc-scrap) 12%, transparent); }
+.workshop.s28 .sc-pick .sc-tile { width: 42px; height: 42px; display: block; }
+.workshop.s28 .sc-pick .sc-tile .part { width: 42px; height: 42px; }
+.workshop.s28 .sc-pick small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); color: var(--acc-scrap-2); }
+.workshop.s28 .sc-more { display: grid; place-items: center; font-size: var(--fs-2xs); color: var(--muted); text-align: center; }
+.workshop.s28 .sc-out { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; padding: 8px 10px; border-radius: var(--r-md); background: rgba(0,0,0,.3); }
+.workshop.s28 .sc-out span { font-size: var(--fs-sm); color: var(--muted); }
+.workshop.s28 .sc-out b { font-size: var(--fs-lg); font-weight: var(--w-heavy); color: var(--acc-scrap-2); }
+.workshop.s28 .sc-out small { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.workshop.s28 .sc-go.primary { background: linear-gradient(180deg, var(--acc-scrap-2), var(--acc-scrap)); border-color: #c9f6ff; color: #04212b; box-shadow: 0 4px 0 #1a7f96, 0 6px 14px rgba(0,0,0,.35); }
+.workshop.s28 .sc-go.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 #1a7f96; }
+.workshop.s28 .sc-cat { --acc: var(--acc-scrap); --acc2: var(--acc-scrap-2); }
+.workshop.s28 .sc-cat .ux-txt b { font-weight: var(--w-strong); }
+.workshop.s28 .sc-cat .btn { flex: none; }
+.workshop.s28 .sc-panel .ux-seg { --acc: var(--acc-scrap); }
+.workshop.s28 .sc-panel .sp-tier.on { border-color: var(--acc-scrap); box-shadow: 0 0 0 1.5px var(--acc-scrap); }
+.workshop.s28 .sc-order { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.workshop.s28 .sc-order .sp-art { flex: none; width: 60px; height: 60px; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+.workshop.s28 .sc-order .grow { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
+.workshop.s28 .sc-order b { font-size: var(--fs-md); color: var(--text); }
+.workshop.s28 .sc-order .up { color: var(--green); }
+.workshop.s28 .sc-order .goal { color: var(--acc2); }
+.workshop.s28 .sc-panel > .btn.buy { width: 100%; min-height: 50px; }
+.workshop.s28 .sc-panel .polish-row { margin: 0; }
+.workshop.s28 .sc-more2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.workshop.s28 .sc-tile2 { justify-content: flex-start; gap: 8px; min-height: 56px; padding: 6px 10px; text-align: left; }
+.workshop.s28 .sc-tile2 .ico-svg { flex: none; width: 22px; height: 22px; color: var(--acc2); }
+.workshop.s28 .sc-tile2 .stack { align-items: flex-start; min-width: 0; text-transform: uppercase; letter-spacing: .02em; }
+.workshop.s28 .sc-tile2 .stack small { text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- kit bench (Shop, Pit Setup, Mechanic): Craft vs Equip */
+.fab .fab-next { margin: 0 0 4px; font-size: var(--fs-sm); font-weight: var(--w-heavy); color: var(--muted); }
+.fab .fab-next.on { color: var(--acc-garage-2); }
+.fab .kit-on { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .05em;
+  background: var(--acc-garage); color: var(--ink-dark); vertical-align: 1px; }
+.fab .kits .kit.armed { border-color: var(--acc-garage); box-shadow: inset 0 0 0 1px var(--acc-garage), 0 0 14px color-mix(in srgb, var(--acc-garage) 25%, transparent); }
+.fab .kit-btns .btn.kit-equip.on { background: color-mix(in srgb, var(--acc-garage) 22%, var(--panel2)); border-color: var(--acc-garage); color: var(--acc-garage-2); }
+.fab .kit-btns .btn.kit-craft:not(.off) { border-color: color-mix(in srgb, var(--acc-scrap) 70%, transparent); color: var(--acc-scrap-2); background: color-mix(in srgb, var(--acc-scrap) 10%, var(--panel2)); }
+.fab .kit-btns .btn.kit-craft:not(.off) small { color: var(--acc-scrap); }
+/* in the Shop the kits read as one list: a kit per card, Equip and Craft side by side under it */
+.workshop.s28 .sc-panel .fab .kits { grid-template-columns: 1fr; gap: 8px; }
+.workshop.s28 .sc-panel .fab .kit { padding: 8px; }
+.workshop.s28 .sc-panel .fab .kit-ico { width: 36px; height: 36px; font-size: var(--fs-lg); }
+@media (max-width: 359px) {
+  .workshop.s28 .sp-fam .sp-art { width: 60px; height: 60px; }
+  .workshop.s28 .sp-card .sp-art { width: 76px; height: 76px; }
+  .workshop.s28 .sp-tier small { font-size: 9.5px; }
+  .workshop.s28 .sc-row .ux-art { width: 60px; }
+  .workshop.s28 .sc-art img { width: 40px; height: 40px; }
+  .workshop.s28 .sc-art img:nth-child(2) { left: 10px; }
+  .workshop.s28 .sc-art img:nth-child(3) { left: 20px; }
+  .workshop.s28 .sc-more2 { grid-template-columns: 1fr; }
+}
+.workshop.s28 .ux-hd > h3 { margin: 0; color: var(--text); }
+.workshop.s28 .ux-hd { margin: 14px 0 8px; }

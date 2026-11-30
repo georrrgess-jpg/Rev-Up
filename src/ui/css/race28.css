@@ -1,0 +1,112 @@
+/* =====================================================================================================================
+   1.28 Race Hub (RACE): the slim car row, the coral Quick Race button with its race and 1st-place pay, the goal card
+   compacted under it, one .ux-row per mode (Rival Chapters, Events, Spec Challenge), "More racing" rows, the Events
+   header (Hub, title, Show, Sort) and the chapter / loaner car blocks in their sheets. Builds on system.css; selectors
+   start at .race-view so they win over race-menu.css, skin.css and theme.css without !important.
+   ===================================================================================================================== */
+
+/* ---------------------------------------------------------------- the slim car row: the car over a dusk skyline */
+.race-view .racehead { position: relative; isolation: isolate; overflow: hidden; min-height: 54px;
+  background: linear-gradient(180deg, #2a2350 0%, #1a1d3a 58%, #121629 100%); border-color: #3d4874; }
+.race-view .racehead::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .55;
+  /* a skyline drawn in code: towers on the left, a low glow on the horizon */
+  background:
+    linear-gradient(0deg, rgba(255,79,126,.22), transparent 38%),
+    linear-gradient(90deg, transparent 0 4%, #0d1124 4% 7%, transparent 7% 9%, #0d1124 9% 11%, transparent 11% 15%, #0d1124 15% 19%, transparent 19% 22%, #0d1124 22% 24%, transparent 24%) 0 100% / 100% 46% no-repeat,
+    linear-gradient(90deg, transparent 0 1%, #0d1124 1% 3%, transparent 3% 12%, #0d1124 12% 13.5%, transparent 13.5% 20%, #0d1124 20% 21%, transparent 21%) 0 100% / 100% 70% no-repeat; }
+.race-view .racehead canvas { width: 92px; height: 44px; }
+
+/* ---------------------------------------------------------------- the hub page */
+.race-view .rm-home { padding-top: 2px; }
+.race-view .rm-home .rm-choices { margin: 0 0 10px; gap: 0; }
+
+/* Quick Race: one big coral button (race + pay on it), a one-line caption under it */
+.race-view .rm-quick.rh-quick { padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; isolation: auto; }
+.race-view .rm-quick.rh-quick::before { content: none; }
+.race-view .rh-quick .rm-quick-go { min-height: 92px; padding: 10px 14px 10px 10px; justify-content: flex-start; gap: 0; border-radius: var(--r-lg); color: var(--ink-dark); text-align: left; }
+.race-view .rh-qflag { flex: none; display: grid; place-items: center; width: 52px; align-self: stretch; margin-right: 12px; border-right: 2px solid rgba(58,12,22,.28); }
+.race-view .rh-qflag .ico-svg { width: 32px; height: 32px; }
+.race-view .rh-qtxt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.race-view .rh-qtitle { font-size: var(--fs-2xl); font-weight: var(--w-heavy); font-style: italic; text-transform: uppercase; letter-spacing: .01em; line-height: 1; }
+.race-view .rh-qevent { font-size: var(--fs-md); font-weight: var(--w-heavy); line-height: 1.15; overflow-wrap: anywhere; }
+.race-view .rh-qpay { font-size: var(--fs-sm); font-weight: var(--w-strong); line-height: 1.2; color: #3a0c16; }
+.race-view .rh-qpay b { font-weight: var(--w-heavy); color: var(--ink-dark); }
+.race-view .rh-qcap { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin: 7px 2px 0; font-size: var(--fs-xs); color: var(--muted); }
+.race-view .rh-qcap .rh-qnow { color: var(--acc2); font-weight: var(--w-heavy); }
+.race-view .rh-qcap .rh-qdot { opacity: .6; }
+
+/* the goal card, compact under Quick Race: the next step only (the head opens the full checklist) */
+.race-view .rh-goal { margin: 0 0 10px; }
+.race-view .rh-goal.rd-card .rd-list:has(> .rd-step.next) > .rd-step:not(.next) { display: none; }
+.race-view .rh-goal.rm-goal { margin: 0 0 10px; }
+
+/* the mode rows: art + one action word on the right */
+.race-view .rh-modes { margin: 0 0 4px; }
+.race-view .rh-row { min-height: 68px; }
+.race-view .rh-row .ux-txt b { font-size: var(--fs-lg); }
+.race-view .rh-row .ux-txt .rh-sortnow { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .05em; text-transform: uppercase; color: var(--row-acc2, var(--acc2)); }
+.race-view .rh-side { flex: none; display: grid; justify-items: end; align-content: center; gap: 2px; }
+.race-view .rh-side .ch-thumb { display: block; }
+.race-view .rh-act { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); font-weight: var(--w-heavy); color: var(--row-acc2, var(--acc2)); white-space: nowrap; }
+.race-view .rh-act .ux-chev { width: 8px; height: 8px; margin-right: 2px; border-color: var(--row-acc2, var(--acc2)); }
+.race-view .rh-row.has-art { padding-right: 10px; }
+/* the Events row: was a .btn (race-menu.css / theme.css); the shared row look wins here */
+.race-view .ux-row.rm-events-go { min-height: 68px; padding: 10px 12px 10px 14px; gap: 12px; justify-content: flex-start; border-radius: var(--r-lg); background: var(--glass); border-color: var(--stroke); flex-direction: row; }
+.race-view .ux-row.rm-events-go .ux-txt span, .race-view .ux-row.rm-events-go .ux-txt small { white-space: normal; }
+
+/* More racing: slimmer rows */
+.race-view .rh-more { margin: 4px 0 0; }
+.race-view .rh-more .ux-hd { margin: 12px 2px 8px; }
+.race-view .rh-more .ux-hd h2 { color: var(--muted); }
+.race-view .rh-slim { min-height: 56px; padding-block: 8px; }
+.race-view .rh-slim .ux-ico { width: 34px; height: 34px; }
+.race-view .rh-slim .ux-ico .ico-svg { width: 22px; height: 22px; }
+.race-view .rh-slim .ux-txt b { font-size: var(--fs-md); }
+.race-view .rh-slim .ux-txt b.feat-label { color: var(--text); letter-spacing: .02em; }
+.race-view .rh-slim .ux-txt span { font-size: var(--fs-xs); }
+.race-view .rm-home > .comp-strip { margin-top: 12px; }
+.race-view .rm-home > .crew-note { margin: 8px 2px 0; }
+
+/* ---------------------------------------------------------------- Events header: Hub · EVENTS · Show, then Sort */
+.race-view .rm-evtitle .rh-evh { display: grid; gap: 0; min-width: 0; font-size: var(--fs-xl); font-style: italic; text-transform: uppercase; line-height: 1.05; }
+.race-view .rm-evtitle .rh-evh small { font-size: var(--fs-2xs); font-style: normal; text-transform: none; font-weight: var(--w-strong); color: var(--muted); -webkit-text-fill-color: var(--muted); white-space: nowrap; }
+.race-view .rh-sortrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.race-view .rh-sortlab { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.race-view .rh-sortlab .ico-svg { width: 16px; height: 16px; color: var(--acc2); }
+.race-view .rh-sortrow .rm-sort.ux-seg { flex: 1; display: flex; border-radius: 12px; padding: 3px; gap: 2px; }
+.race-view .rh-sortrow .rm-sort.ux-seg .chip { flex: 1; min-width: 0; min-height: 40px; border-radius: 9px; border: 0; background: none; justify-content: center; }
+.race-view .rh-sortrow .rm-sort.ux-seg .chip.on { background: var(--grad-race); color: var(--ink-dark); }
+
+/* ---------------------------------------------------------------- the chapter view and the Spec sheet: the car you race */
+.ch-intro .ch-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 4px; }
+.ch-intro .ch-stage b { font-size: var(--fs-sm); }
+.ch-intro .ch-stage .tag { padding: 2px 8px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); background: rgba(255,79,126,.16); color: var(--acc-race-2); border: 1px solid rgba(255,79,126,.4); }
+.ch-yourcar { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding: 8px 12px 8px 8px; border-radius: var(--r-md); border: 1px solid var(--stroke);
+  background: linear-gradient(100deg, rgba(255,79,126,.12), var(--surface-1) 70%); }
+.ch-yourcar > div { display: grid; gap: 1px; min-width: 0; }
+.ch-yourcar small { font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-strong); overflow-wrap: anywhere; }
+.ch-yourcar small:first-child { letter-spacing: .07em; text-transform: uppercase; font-weight: var(--w-heavy); color: var(--acc-race-2); }
+.ch-yourcar b { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.sp-yourcar { background: linear-gradient(100deg, rgba(79,224,255,.12), var(--surface-1) 70%); }
+.sp-yourcar small:first-child { color: var(--acc-scrap-2); }
+.ch-intro .ch-alllink { display: block; min-height: 40px; margin: 4px 0; padding: 0 2px; font-size: var(--fs-sm); font-weight: var(--w-heavy); color: var(--acc-race-2); text-decoration: underline; text-underline-offset: 3px; }
+.rh-runs-sheet .rival-runs, .rh-runs-sheet .redline-series { margin-top: 8px; }
+
+/* ---------------------------------------------------------------- small screens */
+@media (max-width: 359px) {
+  .race-view .rh-qtitle { font-size: var(--fs-xl); }
+  .race-view .rh-quick .rm-quick-go { min-height: 84px; padding-right: 10px; }
+  .race-view .rh-qflag { width: 40px; margin-right: 10px; }
+  .race-view .rh-row.has-art .ux-ico { display: none; }
+  .race-view .rh-side .ch-thumb { width: 76px !important; height: 30px !important; }
+  .race-view .rh-row .ux-txt b { font-size: var(--fs-md); }
+  .race-view .rm-evtitle .rh-evh { font-size: var(--fs-lg); }
+  .race-view .rh-sortlab { display: none; }
+  .race-view .rh-sortrow .rm-sort.ux-seg .chip { padding-inline: 2px; font-size: var(--fs-xs); }
+  .race-view .rh-goal.rd-card .rd-step.next .rd-detail { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+@media (max-height: 600px) {
+  .race-view .rh-quick .rm-quick-go { min-height: 80px; padding-block: 8px; }
+  .race-view .rh-qcap { margin-top: 5px; }
+}
+.reduced .race-view button.ux-row:active { transform: none; }

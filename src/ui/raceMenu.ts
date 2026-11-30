@@ -22,18 +22,21 @@ import { openFitParts } from './fit';
 import { RaceScreen } from './raceScreen';
 import { openPitSetup } from './pitSetup';
 import { rivalRunsSection } from './rivalRuns';
-import { needsIntro, nextRivalCard, openChapterIntro } from './chapters'; // 1.26 Rival Chapters
-import { specCard } from './spec'; // 1.26 Spec Challenge
-import { jobBoardSection } from './jobs';
+import { chapterRow, needsIntro, openChapterIntro } from './chapters'; // 1.26 Rival Chapters (1.28: one hub row)
+import { specRow } from './spec'; // 1.26 Spec Challenge (1.28: one hub row)
+import { openJobBoard } from './jobs';
+import * as J from '../core/jobs';
+import * as RR from '../core/rivalRuns';
 import type { CarId } from '../data/tables';
 import { competitionSummary, currentGoal, type GoalAction } from './contracts';
 import { advancesPinned } from '../core/mastery';
 import { openGoalSheet, runGoalAction } from './goalCard';
 import { noteRoad, roadCard } from './road'; // 1.27 Road to the goal
-import { weekendCard } from './weekend';
+import { weekendRow } from './weekend';
 import { fadeRemove } from './fx'; // 1.25 the race screen fades out over the menu
 import { areasOf, eligibility, eventPay, listEvents, PAY_BASIS, quickPick, raceType, SORTS, sortEvents, stillToWin, type EventPay, type RaceSort } from './raceSort';
 import './css/race-menu.css';
+import './css/race28.css'; // 1.28 Race Hub
 import { icon } from './icons';
 import { onIdle, quietly, sizeCanvas, watchBox } from './artCache';
 
@@ -249,7 +252,7 @@ export class RaceView implements View {
       : fs.better.length ? `${fs.better.length === 1 && fs.better[0] !== 'tires' ? `A better ${FAMILIES[fs.better[0]].name} is` : `Better ${fs.better.map((f) => FAMILIES[f].name).join(' and ')} are`} on your bench, not on the car.` : '';
     this.fitBar.hidden = !fitMsg;
     this.fitBar.replaceChildren(...(fitMsg ? [h('span', { class: 'grow' }, fitMsg),
-      h('button', { class: 'btn sm', 'data-coach': 'race-fit', onclick: () => openFitParts(this.app, s.activeCar, undefined, { onClose: () => this.app.returnToRace() }) }, icon('fit'), 'Fit parts')] : []));
+      h('button', { class: 'btn sm', 'data-coach': 'race-fit', onclick: () => openFitParts(this.app, s.activeCar, undefined, { onClose: () => this.app.returnToRace(undefined, { events: this.page === 'events' }) }) }, icon('fit'), 'Fit parts')] : []));
 
     const rec = P.recommendedEvent(s);
     const q = s.pendingQuick;
@@ -327,49 +330,64 @@ export class RaceView implements View {
       h('b', { class: 'num rm-cash' }, `$${fmtN(x.cash)}`), h('b', { class: 'num rm-rep' }, `${x.rep} Rep`),
       x.bonus && big ? h('span', { class: 'rm-bonus num' }, `+$${fmtN(x.bonus)} ${x.bonusLabel}`) : null);
 
-    // ================= home: two clear choices, then the rest of the Race tab
+    // ================= home (1.28 Race Hub): Quick Race right under the car, the goal, then one row per mode
     const qe = this.quickEvent();
     const qPay = eventPay(s, qe);
     const qd = difficulty(s, qe);
     const qTag = safeAdvances(s, qe.id);
-    const { available, locked } = sortEvents(s, readSort(), listEvents(), rec.id);
+    const sort = readSort();
+    const { available, locked } = sortEvents(s, sort, listEvents(), rec.id);
     const open = available.length;
     const toWin = available.filter((x) => stillToWin(s, x.e)).length;
     const forGoal = available.filter((x) => safeAdvances(s, x.e.id)).length;
-    const quickCard = h('section', { class: 'rm-quick', 'aria-label': 'Quick Race', 'data-event': qe.id },
-      h('button', { class: `btn primary rm-quick-go${q?.eventId === qe.id ? ' off' : ''}`, 'data-coach': 'race-live', 'data-quick': qe.id,
-        'aria-label': `Quick Race: ${qe.name} in your ${cls.model}. You drive; it pays the race's full purse: $${fmtN(qPay.cash)} and ${qPay.rep} Rep for 1st`, onclick: () => this.startQuickRace() },
-        icon('flag'), h('span', { class: 'stack' }, 'Quick Race', h('small', {}, `Race now · ${cls.model.split(' ')[0]}`))),
-      h('div', { class: 'rm-qmeta' },
-        h('div', { class: 'grow' },
-          h('b', { class: 'rm-qname' }, qe.name),
-          h('span', { class: 'rm-qsub' }, raceType(qe), ' · ', h('span', { class: `diff ${qd.cls}`, title: qd.why }, qd.label), qTag ? h('span', { class: 'tag mastery' }, '◆ ', qTag) : null)),
-        h('div', { class: 'rm-qpay' }, h('small', {}, '1st'), rewardBox(qPay))),
-      h('p', { class: 'rm-qnote' }, 'You drive: the race’s full purse and bonuses.'));
-    const eventsBtn = h('button', { class: 'btn rm-events-go', 'aria-label': `Events: ${open} open, ${toWin} still to win. Pick a race and sort by cash or Rep`, onclick: () => { this.setPage('events'); } },
-      icon('race'), h('span', { class: 'stack' }, 'Events', h('small', {}, `${open} open · ${toWin} to win${forGoal ? ` · ◆ ${forGoal} for your goal` : ''}`)),
-      h('span', { class: 'rm-chev', 'aria-hidden': 'true' }));
-    const homeOut: HTMLElement[] = [];
-    // 1.27 Road to your next car, first: the steps still to do, the next one with its own button
+    const crewHere = q?.eventId === qe.id;
+    // The coral button names the race it starts and what 1st pays; the caption under it says what a tap does (no
+    // preview step: it starts the race at once, in the car you drive).
+    const quickCard = h('section', { class: 'rm-quick rh-quick', 'aria-label': 'Quick Race', 'data-event': qe.id },
+      h('button', { class: `btn primary rm-quick-go${crewHere ? ' off' : ''}`, 'data-coach': 'race-live', 'data-quick': qe.id,
+        'aria-label': `Quick Race: ${qe.name} in your ${cls.model}. Starts now; you drive for the full purse: $${fmtN(qPay.cash)} and ${qPay.rep} Rep for 1st`, onclick: () => this.startQuickRace() },
+        h('span', { class: 'rh-qflag', 'aria-hidden': 'true' }, icon('flag')),
+        h('span', { class: 'rh-qtxt' },
+          h('span', { class: 'rh-qtitle' }, 'Quick Race'),
+          h('span', { class: 'rh-qevent rm-qname' }, qe.name),
+          h('span', { class: 'rh-qpay num' }, '1st · ', h('b', { class: 'rm-cash' }, `$${fmtN(qPay.cash)}`), ' · ', h('b', { class: 'rm-rep' }, `${qPay.rep} Rep`)))),
+      h('p', { class: 'rh-qcap rm-qsub' },
+        h('span', { class: 'rh-qnow' }, crewHere ? 'Your crew is on this race' : `Starts now · ${cls.model.split(' ')[0]}`),
+        h('span', { class: 'rh-qdot', 'aria-hidden': 'true' }, '·'), raceType(qe),
+        h('span', { class: `diff ${qd.cls}`, title: qd.why }, qd.label),
+        qTag ? h('span', { class: 'tag mastery' }, '◆ ', qTag) : null));
+    const sortLabel = SORTS.find((o) => o.id === sort)?.label ?? 'Recommended';
+    const eventsBtn = h('button', { class: 'ux-row coral rh-row rm-events-go', 'aria-label': `Events: ${open} open, ${toWin} still to win, sorted by ${sortLabel}. Pick a race and sort by cash or Rep`, onclick: () => { this.setPage('events'); } },
+      h('span', { class: 'ux-ico' }, icon('race')),
+      h('span', { class: 'ux-txt' }, h('b', {}, 'Events'),
+        h('span', {}, `${open} open · ${toWin} to win${forGoal ? ` · ` : ''}`, forGoal ? h('span', { class: 'ux-hl' }, `◆ ${forGoal} for your goal`) : null),
+        h('small', { class: 'rh-sortnow' }, `Sorted: ${sortLabel}`)),
+      h('span', { class: 'ux-chev', 'aria-hidden': 'true' }));
+    const homeOut: HTMLElement[] = [h('div', { class: 'rm-choices' }, quickCard)];
+    // 1.27 Road to your next car: right under Quick Race (compact on the hub: the next step; the head opens the rest)
     const goalStrip = this.goalStrip(qe.id);
-    if (goalStrip) { goalStrip.dataset.jump = 'goal'; homeOut.push(goalStrip); }
-    homeOut.push(h('div', { class: 'rm-choices' }, quickCard, eventsBtn));
-    // 1.26 one clear entry point for rivals: the next Rival Chapter race (Practice / Race) or the route's next rival
-    try { const nr = nextRivalCard(this.app); if (nr) { nr.dataset.jump = 'rival'; homeOut.push(nr); } } catch (err) { console.warn('nextRivalCard failed', err); }
-    // 1.26 Spec Challenge: this week's loaner challenge, right under the two choices (Quick Race stays one tap)
-    if (s.stats.races >= 3) { try { homeOut.push(specCard(this.app)); } catch (err) { console.warn('specCard failed', err); } } // (not in the first races)
-    // 1.16 Race Weekends (feature UI): right under the two choices
-    try { const wk = weekendCard(this.app); if (wk) homeOut.push(wk); } catch (err) { console.warn('weekendCard failed', err); }
+    if (goalStrip) { goalStrip.dataset.jump = 'goal'; goalStrip.classList.add('rh-goal'); homeOut.push(goalStrip); }
+    // the race modes: one row each, one action each (details sit one tap behind, in their own sheet or page)
+    const modes: HTMLElement[] = [];
+    try { const ch = chapterRow(this.app); if (ch) { ch.dataset.jump = 'rival'; modes.push(ch); } } catch (err) { console.warn('chapterRow failed', err); }
+    modes.push(eventsBtn);
+    if (s.stats.races >= 3) { try { modes.push(specRow(this.app)); } catch (err) { console.warn('specRow failed', err); } } // (not in the first races)
+    homeOut.push(h('div', { class: 'ux-rows rh-modes', role: 'group', 'aria-label': 'Race modes' }, ...modes));
     if (q) homeOut.push(h('p', { class: 'crew-note', 'data-q': 'note' }, `Your crew is racing ${eventById(q.eventId).name} · ${Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000))} s left`));
-    const jobs = jobBoardSection(this.app); // Job Board: short jobs for races
-    if (jobs) { jobs.dataset.jump = 'jobs'; homeOut.push(jobs); }
-    const runs = rivalRunsSection(this.app, (id, car) => this.startRivalRun(id, car));
-    if (runs) { runs.dataset.jump = 'runs'; homeOut.push(runs); }
+    // More racing: Race Weekend, Job Board and Rival Runs as slim rows (each opens its own sheet), then the strip
+    const more: HTMLElement[] = [];
+    try { const wk = weekendRow(this.app); if (wk) more.push(wk); } catch (err) { console.warn('weekendRow failed', err); }
+    const jobs = this.jobsRow();
+    if (jobs) { jobs.dataset.jump = 'jobs'; more.push(jobs); }
+    const runs = this.runsRow();
+    if (runs) { runs.dataset.jump = 'runs'; more.push(runs); }
+    if (more.length) homeOut.push(h('section', { class: 'rh-more', 'aria-label': 'More racing' },
+      h('div', { class: 'ux-hd' }, h('h2', {}, 'More racing')),
+      h('div', { class: 'ux-rows' }, ...more)));
     const comp = competitionStrip(s, (id) => this.focusEvent(id, { events: true }));
     if (comp) homeOut.push(comp);
 
     // ================= Events: sort (Recommended · Most Cash · Most Rep) on one payout basis; locked folded away
-    const sort = readSort();
     const rowFor = (x: EventPay) => {
       const e = x.e;
       const rs = raceState(e);
@@ -384,7 +402,7 @@ export class RaceView implements View {
       return row;
     };
     const hideDone = readHideDone();
-    const sortBar = h('div', { class: 'rm-sort', role: 'radiogroup', 'aria-label': 'Sort races' },
+    const sortBar = h('div', { class: 'rm-sort ux-seg', role: 'radiogroup', 'aria-label': 'Sort races' },
       ...SORTS.map((o) => h('button', { class: `chip${sort === o.id ? ' on' : ''}`, role: 'radio', 'aria-checked': String(sort === o.id), 'data-sort': o.id,
         onclick: () => { if (readSort() !== o.id) { writeSort(o.id); this.scrollAt.events = 0; this.render(); this.list.scrollTop = 0; } } }, o.label)));
     const filter = h('div', { class: 'race-filter', role: 'group', 'aria-label': 'Show races' },
@@ -403,11 +421,12 @@ export class RaceView implements View {
         onchange: (ev: Event) => { writeArea((ev.target as HTMLSelectElement).value); this.scrollAt.events = 0; this.render(); this.list.scrollTop = 0; } },
       h('option', { value: '', ...(area ? {} : { selected: '' }) }, `All areas · ${available.length + locked.length}`),
       ...areas.map((d) => h('option', { value: d, ...(area === d ? { selected: '' } : {}) }, `${DISTRICTS[d]?.name ?? d} · ${[...available, ...locked].filter((x) => x.e.district === d).length}`)))) : null;
+    // 1.28 the Events header: Back to the hub, the title, then Sort (kept per device: revup:raceSort) and Show
     this.evHead.replaceChildren(
       h('div', { class: 'rm-evtitle' },
-        h('button', { class: 'btn sm secondary rm-back', 'aria-label': 'Back to Quick Race', onclick: () => this.setPage('home') }, h('span', { class: 'rm-backchev', 'aria-hidden': 'true' }), 'Race'),
-        h('h2', {}, 'Events'), filter),
-      sortBar,
+        h('button', { class: 'btn sm secondary rm-back', 'aria-label': 'Back to the Race Hub', onclick: () => this.setPage('home') }, h('span', { class: 'rm-backchev', 'aria-hidden': 'true' }), 'Hub'),
+        h('h2', { class: 'rh-evh' }, 'Events', h('small', {}, `${available.length} open · ${toWin} to win`)), filter),
+      h('div', { class: 'rh-sortrow' }, h('span', { class: 'rh-sortlab', 'aria-hidden': 'true' }, icon('sort'), 'Sort'), sortBar),
       h('div', { class: 'rm-basis-row' }, h('small', { class: 'rm-basis' }, `Rewards shown: ${PAY_BASIS}`), areaPick));
     const evOut: HTMLElement[] = [];
     evOut.push(h('div', { class: 'rm-rows' }, ...shown.map(rowFor), h('p', { class: 'all-won' }, area ? '✓ Every open race here is complete' : '✓ Every open race is complete')));
@@ -451,6 +470,45 @@ export class RaceView implements View {
         h('span', { class: 'rm-miss' }, isPick ? `${g.missing} · Quick Race does it` : g.missing),
         h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round(Math.max(0, Math.min(1, g.progress)) * 100)}%` }))),
       isPick ? null : h('button', { class: 'btn sm', 'aria-label': a.label, onclick: () => this.goalAct(a) }, icon(a.kind === 'race' || a.kind === 'run' ? 'flag' : a.kind === 'order' || a.kind === 'upgrade' ? 'shop' : a.kind === 'shelf' ? 'store' : a.kind === 'workshop' ? 'fit' : 'merge'), h('span', { class: 'rm-verb' }, /^\S+/.exec(a.label.trim())?.[0] ?? a.label)));
+  }
+
+  /** 1.28 Job Board as one hub row: open jobs and jobs done; it opens the board (jobs and Workshop Orders). */
+  private jobsRow(): HTMLElement | null {
+    const s = this.app.game.state;
+    if (!J.jobsUnlocked(s)) return null;
+    const j = J.readJobs(s);
+    const openJobs = j.slots.filter((x) => !!x).length;
+    return h('button', { class: 'ux-row amber rh-row rh-slim', 'data-coach': 'jobs', 'aria-label': `Job Board: ${openJobs} open jobs, ${j.done} done. Open the board`, onclick: () => openJobBoard(this.app) },
+      h('span', { class: 'ux-ico' }, icon('jobs')),
+      h('span', { class: 'ux-txt' }, h('b', { class: 'feat-label' }, 'Job Board'),
+        h('span', {}, `${openJobs} open job${openJobs === 1 ? '' : 's'} · ${j.done} done${j.streak ? ` · streak ${j.streak}` : ''}`)),
+      h('span', { class: 'ux-chev', 'aria-hidden': 'true' }));
+  }
+
+  /** 1.28 Rival Runs (with the Redline Series above them) as one hub row; the runs open in a sheet. */
+  private runsRow(): HTMLElement | null {
+    const s = this.app.game.state;
+    const list = RR.runsToShow(s);
+    const series = RR.redlineView(s);
+    if (!list.length && !series.visible) return null;
+    const solo = RR.RIVAL_RUNS.filter((r) => !r.series);
+    const claimed = solo.filter((r) => RR.runRecord(s, r.id).claimed).length;
+    const bits = [series.visible ? `Redline Series ${series.done}/${series.of}` : '', list.length ? `${claimed}/${solo.length} prizes` : ''].filter(Boolean);
+    return h('button', { class: 'ux-row lav rh-row rh-slim', 'aria-label': `Rival Runs: ${bits.join(', ')}. Open the runs`, onclick: () => this.openRuns() },
+      h('span', { class: 'ux-ico' }, icon('flag')),
+      h('span', { class: 'ux-txt' }, h('b', {}, 'Rival Runs'), h('span', {}, bits.join(' · '))),
+      h('span', { class: 'ux-chev', 'aria-hidden': 'true' }));
+  }
+
+  /** The Rival Runs (and Redline Series) in a sheet; starting a run closes it. */
+  private openRuns() {
+    this.app.sheet((close) => {
+      const start = (id: string, car: CarId) => { close(); this.startRivalRun(id, car); };
+      return h('div', { class: 'pit rh-runs-sheet', 'aria-label': 'Rival Runs' },
+        h('button', { class: 'btn sm close', onclick: close }, 'Close'),
+        h('h2', {}, 'Rival Runs'),
+        rivalRunsSection(this.app, start) ?? h('p', { class: 'd' }, 'No runs open yet.'));
+    });
   }
 
   /** The goal's action; a race goal opens that race in Events instead of starting it unseen. */
@@ -513,7 +571,15 @@ export class RaceView implements View {
    * Select a race and bring it into view in Events, opened (its group unfolded), with a short flash. A card already
    * in view stays exactly where it is (Back to events keeps the player's place).
    */
-  focusEvent(id: string, _opts: { events?: boolean } = {}) {
+  focusEvent(id: string, opts: { events?: boolean } = {}) {
+    // 1.28 a Quick Race result's "Race Hub" (events: false) goes back to the hub it was started from, not the list
+    if (opts.events === false) {
+      this.keepScroll();
+      this.app.setRaceView('home');
+      this.applyPage();
+      if (this.dirty) this.render();
+      return;
+    }
     let e: RaceEvent;
     try { e = eventById(id); } catch { return; }
     if (e.heatOf) e = eventById(e.heatOf);

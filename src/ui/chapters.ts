@@ -95,6 +95,65 @@ export function nextRivalCard(app: App): HTMLElement | null {
         h('span', { class: 'stack' }, 'All chapters', h('small', {}, `${won}/${CH.CHAPTERS.length} won`))))(CH.CHAPTERS.filter((c) => CH.chapterView(s, c).complete).length)));
 }
 
+/** 1.28 hub art: one small drawing per rival (or car), kept and reused, so a menu rebuild never redraws it. */
+const thumbs = new Map<string, HTMLCanvasElement>();
+export function cachedThumb(key: string, make: () => HTMLCanvasElement): HTMLCanvasElement {
+  let c = thumbs.get(key);
+  if (!c) { c = make(); thumbs.set(key, c); }
+  return c;
+}
+
+/** The car you race in a chapter race, drawn in its own paint (art that is not ready leaves it blank). */
+function carArt(app: App, car: CarId, w = 120, hgt = 48): HTMLCanvasElement {
+  const cv = h('canvas', { class: 'ch-thumb ch-mycar', width: w * 2, height: hgt * 2, 'aria-hidden': 'true', style: `width:${w}px;height:${hgt}px` });
+  try {
+    const ctx = cv.getContext('2d');
+    const cls = carById(car);
+    if (ctx) { ctx.scale(2, 2); drawCar(ctx, car, 4, hgt * 0.9, w - 8, { paint: app.game.state.paints[car] ?? cls.paint, trim: cls.trim, shadow: false }); }
+  } catch { /* art not ready */ }
+  return cv;
+}
+
+/** 1.28 The Race Hub row for Rival Chapters: the rival, "Race 1 of 3" and one action, Continue, which opens the
+ *  chapter view (the rival, stage progress, your car, Practice and Race). Before chapters open: the route's next rival
+ *  (Show opens that race in Events) or what opens the first chapter. */
+export function chapterRow(app: App): HTMLElement | null {
+  const s = app.game.state;
+  const v = CH.featuredChapter(s);
+  const row = (o: { label: string; status: string; act: string; art?: HTMLElement | null; data?: Record<string, string>; run: () => void }) =>
+    h('button', { class: `ux-row gold rh-row rh-chapter${o.art ? ' has-art' : ''}`, 'aria-label': `Rival Chapters: ${o.status}. ${o.act}`, onclick: o.run, ...(o.data ?? {}) },
+      h('span', { class: 'ux-ico' }, icon('trophy')),
+      h('span', { class: 'ux-txt' }, h('b', {}, o.label), h('span', {}, o.status)),
+      h('span', { class: 'rh-side' }, o.art ?? null, h('span', { class: 'rh-act' }, o.act, h('span', { class: 'ux-chev', 'aria-hidden': 'true' }))));
+  if (!v) {
+    if (s.stats.races < 3) return null; // the first races keep the hub to Quick Race and Events
+    const nr = competitionSummary(s)?.nextRival;
+    const lockedCh = CH.nextLockedChapter(s);
+    if (nr?.eventId) return row({ label: 'Next rival', status: `${nr.name}${nr.ready ? ' · ready' : ''}${nr.prize ? ` · ${nr.prize}` : ''}`, act: 'Show', run: () => starter(app).focusEvent(nr.eventId!, { events: true }) });
+    if (lockedCh) return row({ label: 'Rival Chapters', status: `Opens with the ${carById(lockedCh.ch.opens).model}`, act: 'View', run: () => openChapters(app) });
+    return null;
+  }
+  const ch = v.ch;
+  const rv = RIVALS[ch.rival];
+  const art = cachedThumb(`rv:${ch.rival}`, () => rivalThumb(ch.rival, 92, 36));
+  if (v.pickPending) {
+    return row({ label: 'Rival Chapters', status: `${rv.name} · pick your part`, act: 'Pick', art, data: { 'data-chapter': ch.id }, run: () => openPick(app, ch, v.car ?? s.activeCar) });
+  }
+  const run = v.next!;
+  return row({ label: 'Rival Chapters', status: `${rv.name} · Race ${run.series!.step} of 3`, act: 'Continue', art, data: { 'data-chapter': ch.id, 'data-run': run.id }, run: () => openChapterIntro(app, run.id, v.car!) });
+}
+
+/** The part pick after race 2, as its own sheet (from the hub row). */
+function openPick(app: App, ch: Chapter, car: CarId) {
+  const rv = RIVALS[ch.rival];
+  app.sheet((close) => h('div', { class: 'pit ch-intro', 'aria-label': `${ch.name}: pick your part` },
+    h('button', { class: 'btn sm close', onclick: close }, 'Close'),
+    h('div', { class: 'ch-kicker' }, `Rival Chapter · ${ch.name}`),
+    h('h2', {}, rv.name),
+    h('p', { class: 'ch-status' }, `You beat ${rv.name.split(' ')[0]} in race 2. Pick your part:`),
+    pickBlock(app, ch, car, close)));
+}
+
 /** No chapter open: the main route's next named rival (from the competition summary) and when chapters start. */
 function fallbackCard(app: App): HTMLElement | null {
   const s = app.game.state;
@@ -137,20 +196,39 @@ export function openChapterIntro(app: App, runId: string, car: CarId, onRace?: (
   const race = ch.races[step - 1];
   const ev = eventById(run.event);
   const go = (practice: boolean) => { if (onRace) onRace(practice); else goChapter(app, runId, car, { practice, skipIntro: true }); };
+  // 1.28 the chapter view (from the hub's Continue, and before a race's first start): the rival, stage progress, the
+  // car you will race (required by the chapter's car rule), Practice and Race; every chapter one tap below
+  const s = app.game.state;
+  const v = CH.chapterView(s, ch);
+  const rec = RR.runRecord(s, run.id);
+  const counts = CH.countsForPinned(s, run);
+  const ruled = run.cars.length > 0;
+  const won = CH.CHAPTERS.filter((c) => CH.chapterView(s, c).complete).length;
   app.sheet((close) => h('div', { class: 'pit ch-intro', 'aria-label': `${rv.name}: ${run.name}` },
     h('button', { class: 'btn sm close', onclick: close }, 'Close'),
-    h('div', { class: 'ch-kicker' }, `Rival Chapter · race ${step} of 3`),
+    h('div', { class: 'ch-kicker' }, `Rival Chapter · ${ch.name}`),
     h('div', { class: 'ch-intro-head' },
       rivalThumb(ch.rival, 120, 48),
       h('div', {}, h('h2', {}, rv.name), h('small', {}, rivalCarModel(rv)))),
+    h('div', { class: 'ch-race ch-stage' },
+      stepPips(v.done, step - 1),
+      h('b', {}, `Race ${step} of 3 · ${run.name}`),
+      h('span', { class: 'tag ch-twist' }, race.twist),
+      counts ? h('span', { class: 'tag mastery', title: `Counts for your pinned goal: ${counts}` }, '◆ ', counts) : null),
+    rec.tries ? h('small', { class: 'ch-tries' }, `${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}${rec.bestGap !== null ? ` · closest ${rec.bestGap >= 0 ? 'win' : 'finish'} ${Math.abs(rec.bestGap).toFixed(2)} s ${rec.bestGap >= 0 ? 'ahead' : 'behind'}` : ''}`) : null,
     h('p', { class: 'ch-who-line' }, rv.line),
     step === 1 ? h('p', { class: 'ch-lines' }, ch.intro[0], ' ', ch.intro[1]) : null,
     h('p', { class: 'rr-taunt' }, race.line),
+    h('div', { class: 'ch-yourcar', 'aria-label': `You race the ${carById(car).model}` },
+      carArt(app, car, 108, 42),
+      h('div', {}, h('small', {}, ruled ? 'Car rule · you race' : 'You race'), h('b', {}, carById(car).model),
+        ruled ? h('small', {}, `Allowed: ${carsText(run.cars)}`) : null)),
     h('div', { class: 'rr-facts' },
       fact('To win', `${race.twist}: ${run.goal}`),
       fact('Course', `${TRACKS[ev.track].name} · ${TRACKS[ev.track].course}`),
       fact('Rules', `${carsText(run.cars)} · ${run.nitro} nitro · one on one · no cash or Rep`),
       fact('Prize', prizeLine(run, ch))),
+    h('button', { class: 'linkish ch-alllink', onclick: () => { close(); openChapters(app); } }, `All chapters · ${won}/${CH.CHAPTERS.length} won`),
     h('div', { class: 'pit-actions' },
       h('button', { class: 'btn', onclick: () => { close(); openRivalBrief(app, runId, (id, c) => goChapter(app, id, c, { skipIntro: true }), car); } }, h('span', { class: 'stack' }, 'Car & parts', h('small', {}, carById(car).model))),
       h('button', { class: 'btn', onclick: () => { close(); go(true); } }, h('span', { class: 'stack' }, 'Practice', h('small', {}, 'wider boost zones'))),

@@ -1,0 +1,187 @@
+/* =====================================================================================================================
+   1.28 Garage · Merge First. The merge board is the hero: a slim goal banner, the MERGE BENCH panel (title, room left,
+   Sort) with the board filling the width, Parts Storage and Merge All right under it, the spare rack and scrap press,
+   then a compact tray with your car and its Engine / Tires / Turbo slots (Auto Fit beside them). The action bar is
+   Shop · Crates · Quick Race. The body never scrolls: garage.ts gives the board whatever height the rows leave, with
+   a 26 px cell floor. Loaded after system.css (imported by garage.ts); every rule is scoped to .view.garage.g28.
+   ===================================================================================================================== */
+.view.garage.g28 { --acc: var(--acc-garage, #ffb347); --acc2: var(--acc-garage-2, #ffd590); --tcell: 40px;
+  padding-left: calc(var(--safe-l) + 6px); padding-right: calc(var(--safe-r) + 6px); }
+@media (min-width: 420px) { .view.garage.g28 { padding-left: calc(var(--safe-l) + 10px); padding-right: calc(var(--safe-r) + 10px); } }
+
+.view.garage.g28 .garage-body.g28-body { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 2px; overflow: hidden; touch-action: none; }
+.view.garage.g28 .g28-body > * { flex: none; margin: 0; position: relative; bottom: auto; box-shadow: none; }
+
+/* ---------------------------------------------------------------- the goal banner: car · "2/3 · Next: …" · one action */
+.view.garage.g28 .goal-row { margin: 0; gap: 6px; flex-wrap: nowrap; }
+.view.garage.g28 .goal { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 3px 4px 3px 6px;
+  border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--acc) 15%, transparent), var(--surface-1, #1d2530) 72%); box-shadow: none; }
+.view.garage.g28 .goal::after { display: none; }
+.view.garage.g28 .goal .goal-open { flex: 1; min-width: 0; min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 0; }
+.view.garage.g28 .goal .goal-open canvas { flex: none; width: 66px; height: 34px; }
+.view.garage.g28 .goal .gtxt { flex: 1; min-width: 0; display: grid; gap: 2px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.1); }
+.view.garage.g28 .goal .gt { display: block; margin: 0; font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .07em; text-transform: uppercase; color: var(--acc2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.view.garage.g28 .goal .gl { display: block; margin: 0; max-height: none; font-size: var(--fs-sm); font-weight: var(--w-strong); line-height: 1.2; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.view.garage.g28 .goal .gl span, .view.garage.g28 .goal .gl span + span { display: inline; padding: 0; border: 0; background: none; font-size: inherit; color: inherit; font-weight: inherit; }
+.view.garage.g28 .goal .gl .gcount { color: var(--acc2); font-weight: var(--w-heavy); }
+.view.garage.g28 .goal .gl .gcount::after { content: ' · '; color: var(--muted); font-weight: var(--w-strong); }
+.view.garage.g28 .goal .gl .need { white-space: nowrap; }
+.view.garage.g28 .goal .bar { margin: 1px 0 0; height: 4px; max-width: 160px; }
+.view.garage.g28 .goal .goal-act { flex: none; min-width: 52px; min-height: 42px; padding: 2px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  border-radius: 10px; border: 1.5px solid var(--acc); background: rgba(40,26,8,.7); color: var(--acc2); font-size: var(--fs-2xs); font-weight: var(--w-heavy); line-height: 1.1; box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 25%, transparent); }
+.view.garage.g28 .goal .goal-act .ico-svg { width: 20px; height: 20px; }
+.view.garage.g28 .goal .goal-act .act-verb { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view.garage.g28 .goal.ready { border-color: var(--green); }
+/* the Job Board pill and a pinned Mastery goal ride beside the banner (both open their own boards) */
+.view.garage.g28 .goal-row > .jobs-pill { width: 64px; min-height: 48px; padding: 2px 6px; gap: 0; }
+.view.garage.g28 .goal-row > .jobs-pill .bar { margin-top: 2px; }
+.view.garage.g28 .goal-row:has(.mpin:not([hidden])) { flex-wrap: nowrap; }
+.view.garage.g28 .goal-row > .mpin { flex: 0 1 112px; min-width: 64px; }
+.view.garage.g28 .goal-row > .mpin .mp-race { display: none; } /* the mastery sheet races it; the banner keeps one action */
+.view.garage.g28 .goal-row > .mpin .mp-open { min-height: 48px; padding: 3px 6px; }
+.view.garage.g28 .goal-row > .mpin .mp-txt { flex-direction: column; gap: 0; }
+@media (max-width: 400px) {
+  .view.garage.g28 .goal-row:has(.jobs-pill:not([hidden])) .goal .goal-open canvas { width: 48px; }
+  .view.garage.g28 .goal-row:has(.mpin:not([hidden])) .goal .goal-open canvas { display: none; }
+  .view.garage.g28 .goal-row:has(.mpin:not([hidden])) .goal .gtxt { border-left: 0; padding-left: 0; }
+  .view.garage.g28 .goal .gl { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--fs-2xs); line-height: 1.15; }
+  .view.garage.g28 .goal .gt { line-height: 1.1; }
+  .view.garage.g28 .goal .gtxt { gap: 1px; }
+  .view.garage.g28 .goal .gl .need { white-space: normal; }
+  .view.garage.g28 .goal .gtxt .bar { display: none; }
+}
+
+/* ---------------------------------------------------------------- the MERGE BENCH panel: header + board */
+.view.garage.g28 .g28-bench { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 2px 6px 6px;
+  border-radius: var(--r-lg, 14px); border: 1px solid color-mix(in srgb, var(--acc) 38%, transparent);
+  background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--acc) 9%, transparent), transparent 70%), var(--surface-1, #1b222c);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 0 22px color-mix(in srgb, var(--acc) 10%, transparent); }
+.view.garage.g28 .g28-hd { flex: none; display: flex; align-items: center; gap: 7px; min-height: 40px; min-width: 0; }
+.view.garage.g28 .g28-hd .g28-hd-i { flex: none; color: var(--acc); display: grid; }
+.view.garage.g28 .g28-hd .g28-hd-i .ico-svg { width: 20px; height: 20px; }
+.view.garage.g28 .g28-hd h2 { margin: 0; flex: none; font-size: var(--fs-md); font-weight: var(--w-heavy); font-style: italic; text-transform: uppercase; letter-spacing: .04em; line-height: 1.1; white-space: nowrap; }
+.view.garage.g28 .g28-hd .g28-free { flex: 1; min-width: 0; font-size: var(--fs-2xs); font-weight: var(--w-heavy); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.view.garage.g28 .g28-hd .g28-free.full { color: var(--acc2); }
+.view.garage.g28 .g28-hd .sort-board { flex: none; margin: 0 0 0 auto; min-height: 36px; min-width: 44px; padding: 3px 12px; gap: 6px; border-radius: 10px; font-size: var(--fs-xs); font-weight: var(--w-heavy); letter-spacing: .05em; text-transform: uppercase;
+  background: rgba(0,0,0,.28); border: 1px solid var(--stroke, #3d4a5a); color: var(--text); }
+.view.garage.g28 .g28-hd .sort-board .ico-svg { width: 16px; height: 16px; color: var(--acc2); }
+.view.garage.g28 .g28-hd .sort-board .sl { display: inline; }
+.view.garage.g28 .g28-bench .boardwrap { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; align-items: flex-start; container-type: normal; }
+.view.garage.g28 .g28-bench .boardwrap .board { --cell: var(--cell-board, 44px); padding: 4px; border-radius: 12px; background: rgba(6,10,16,.35); border-color: rgba(255,255,255,.07); box-shadow: inset 0 2px 8px rgba(0,0,0,.35); }
+.view.garage.g28 .board .cell { border-radius: max(6px, calc(var(--cell) * .2)); }
+
+/* ---------------------------------------------------------------- under the board: Parts Storage · Merge All · the spare rack · the press
+   One row (the board keeps the height); on a screen 720 px or wider the buttons lie flat. The press opens Keep / Recycle (Spares) when nothing is picked up. */
+.view.garage.g28 .g28-dock { position: relative; display: flex; align-items: stretch; gap: 5px; }
+.view.garage.g28 .g28-under { flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; gap: 5px; padding: 0; margin: 0; position: static; justify-content: stretch; }
+.view.garage.g28 .g28-under .storage-open, .view.garage.g28 .g28-under .merge-all { position: relative; flex: 1 1 0; min-width: 52px; min-height: 44px; margin: 0; padding: 3px 4px; gap: 1px; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .03em; line-height: 1.1; text-transform: uppercase; white-space: nowrap; }
+.view.garage.g28 .g28-under .storage-open { border: 1.5px solid color-mix(in srgb, var(--acc-scrap) 70%, transparent); background: linear-gradient(180deg, rgba(40,90,120,.35), rgba(16,32,46,.92)); color: #dff6ff;
+  box-shadow: 0 0 12px rgba(79,224,255,.12); }
+.view.garage.g28 .g28-under .storage-open .ico-svg, .view.garage.g28 .g28-under .merge-all .ico-svg { width: 18px; height: 18px; }
+.view.garage.g28 .g28-under .storage-open .ico-svg { color: var(--acc-scrap); }
+.view.garage.g28 .g28-under .storage-open .sl-long { display: none; }
+.view.garage.g28 .g28-under .storage-open .st-n { position: absolute; top: -7px; right: -3px; padding: 0 5px; border-radius: 999px; font-size: 10px; line-height: 1.5; color: #0c2333; background: var(--acc-scrap); letter-spacing: 0; }
+.view.garage.g28 .g28-under .storage-open.full .st-n { background: var(--acc2); color: var(--amber-ink, #2a1a00); }
+.view.garage.g28 .g28-under .merge-all { border: 1.5px solid var(--acc); background: linear-gradient(180deg, rgba(120,78,20,.4), rgba(40,26,8,.92)); color: var(--acc2);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--acc) 18%, transparent); }
+.view.garage.g28 .g28-under .merge-all .ico-svg { color: var(--acc); }
+.view.garage.g28 .g28-under .merge-all.off { opacity: .6; box-shadow: none; }
+.view.garage.g28 .g28-under .merge-all.locked { border-style: dashed; }
+.view.garage.g28 .g28-under .merge-all .dot { position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--green, #6fd38a); box-shadow: 0 0 6px var(--green, #6fd38a); }
+/* the hint floats over the board's bottom edge (a pill, so the board never moves) */
+.view.garage.g28 .g28-under .hint:not(:empty) { bottom: calc(100% + 10px); }
+.view.garage.g28 .g28-under .hint:has(> .recover) { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); z-index: 4; margin: 0; padding: 0; width: max-content; max-width: 100%; }
+.view.garage.g28 .g28-under .hint:has(> .recover) .recover { min-height: 40px; border-radius: 999px; border-color: var(--acc); background: rgba(40,26,8,.95); color: var(--acc2); box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.view.garage.g28 .g28-under .hint:empty { position: absolute; }
+
+.view.garage.g28 .trayrow { flex: none; display: flex; align-items: stretch; gap: 5px; padding: 0; margin: 0; background: none; position: static; }
+.view.garage.g28 .tray { --cell: var(--tcell); grid-template-columns: repeat(4, var(--tcell)); gap: 3px; padding: 3px; border-radius: 12px; align-content: center; }
+.view.garage.g28 .tray .cell { width: var(--tcell); height: var(--tcell); }
+.view.garage.g28 .press { flex: none; width: auto; min-width: 48px; min-height: 44px; height: auto; padding: 2px 5px; }
+@media (min-width: 720px) {
+  .view.garage.g28 { --tcell: 44px; }
+  .view.garage.g28 .g28-under .storage-open, .view.garage.g28 .g28-under .merge-all { flex-direction: row; gap: 8px; font-size: var(--fs-sm); padding-inline: 10px; }
+  .view.garage.g28 .g28-under .storage-open .st-n { position: static; }
+}
+
+/* ---------------------------------------------------------------- the car tray: your car · Engine · Tires · Turbo · Auto Fit */
+.view.garage.g28 .g28-cartray { display: flex; align-items: stretch; gap: 6px; min-width: 0; padding: 4px; border-radius: var(--r-lg, 14px); border: 1px solid var(--stroke, #3d4a5a);
+  background: linear-gradient(180deg, var(--surface-2, #252e3a), var(--surface-1, #1b222c)); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+.view.garage.g28 .g28-cartray .mycar { flex: 0 0 96px; width: auto; min-height: 50px; border-radius: 10px; padding: 2px 4px 3px; }
+.view.garage.g28 .g28-cartray .mycar canvas { height: 30px; }
+.view.garage.g28 .g28-cartray .mycar .mycar-n { font-size: var(--fs-2xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-align: center; }
+.view.garage.g28 .g28-cartray .eqbadge { top: 2px; right: 2px; }
+.view.garage.g28 .g28-cartray > .equip.fitstrip { flex: 1 1 0; min-width: 0; display: flex; gap: 5px; margin: 0; padding: 0 0 0 6px; border-left: 1px solid rgba(255,255,255,.1); }
+.view.garage.g28 .g28-cartray .fitstrip .eq { min-height: 50px; padding: 2px 3px; gap: 0; flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: center; }
+.view.garage.g28 .g28-cartray .fitstrip .eq .part.mini, .view.garage.g28 .g28-cartray .fitstrip .eqempty { --cell: 32px; width: 32px; height: 32px; }
+.view.garage.g28 .g28-cartray .fitstrip .eq .eqt { flex: none; display: flex; flex-direction: row; align-items: baseline; justify-content: center; gap: 4px; max-width: 100%; line-height: 1.15; }
+.view.garage.g28 .g28-cartray .fitstrip .eq .eqt b { display: inline-flex; gap: 2px; align-items: baseline; font-size: var(--fs-2xs); }
+.view.garage.g28 .g28-cartray .fitstrip .eq .eq-runs { font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-heavy); }
+.view.garage.g28 .g28-cartray .fitstrip .eq .eqn { text-transform: uppercase; letter-spacing: .04em; font-weight: var(--w-heavy); }
+.view.garage.g28 .g28-cartray .autofit { flex: none; min-width: 48px; min-height: 50px; margin: 0; padding: 2px 6px; display: flex; flex-direction: column; gap: 1px; border-radius: 10px; font-size: var(--fs-2xs); line-height: 1.1;
+  background: rgba(0,0,0,.25); border: 1px solid var(--stroke, #3d4a5a); }
+.view.garage.g28 .g28-cartray .autofit[hidden] { display: none; }
+.view.garage.g28 .g28-cartray .autofit .ico-svg { width: 18px; height: 18px; }
+.view.garage.g28 .g28-cartray .autofit .sl { display: flex; flex-direction: column; align-items: center; }
+.view.garage.g28 .g28-cartray .autofit .sl-long { display: block; }
+@container (max-width: 92px) { .view.garage.g28 .g28-cartray .fitstrip .eq .eqt { display: flex; } .view.garage.g28 .g28-cartray .fitstrip .eq .eqt .eqn { display: none; } }
+
+/* ---------------------------------------------------------------- the action bar: Shop · Crates · QUICK RACE */
+.view.garage.g28 .actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.3fr); gap: 6px; padding-top: 6px; }
+.view.garage.g28 .actions.sel-on { grid-template-columns: minmax(0, 3.2fr) minmax(0, 1.25fr); }
+.view.garage.g28 .actions .selbar { grid-column: 1; }
+.view.garage.g28 .actions .btn.tool { min-height: 56px; flex-direction: column; gap: 2px; font-size: var(--fs-xs); font-weight: var(--w-heavy); letter-spacing: .05em; text-transform: uppercase; }
+.view.garage.g28 .actions .selbar .btn.tool { text-transform: none; letter-spacing: 0; }
+.view.garage.g28 .actions .btn.race { min-height: 56px; justify-content: flex-start; padding-inline: 12px 30px; gap: 10px; background: var(--grad-race, linear-gradient(100deg, #ff7a6b, #ff5277)); }
+.view.garage.g28 .actions .btn.race .stack { align-items: flex-start; font-size: var(--fs-lg); font-weight: var(--w-heavy); font-style: italic; text-transform: uppercase; letter-spacing: .02em; line-height: 1.05; }
+.view.garage.g28 .actions .btn.race .stack small { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: var(--w-strong); opacity: .92; }
+.view.garage.g28 .actions .btn.race .qr-chev { position: absolute; right: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; z-index: 2;
+  border-right: 3px solid currentColor; border-top: 3px solid currentColor; transform: rotate(45deg); opacity: .85; }
+.view.garage.g28 .actions.sel-on .btn.race { padding-inline: 8px; }
+.view.garage.g28 .actions.sel-on .btn.race .qr-chev, .view.garage.g28 .actions.sel-on .btn.race .stack small { display: none; }
+.view.garage.g28 .actions.sel-on .btn.race .stack { font-size: var(--fs-sm); }
+
+/* ---------------------------------------------------------------- short phones (≤ 700 px tall): one dock row, thinner rows */
+@media (max-height: 700px) {
+  .view.garage.g28 { --tcell: 32px; }
+  .view.garage.g28 .garage-body.g28-body { gap: 4px; padding-top: 2px; }
+  .view.garage.g28 .goal { min-height: 44px; padding-block: 1px; }
+  .view.garage.g28 .goal .goal-open { min-height: 40px; }
+  .view.garage.g28 .goal .goal-open canvas { width: 54px; height: 28px; }
+  .view.garage.g28 .goal .goal-act { min-height: 40px; }
+  .view.garage.g28 .goal-row > .jobs-pill, .view.garage.g28 .goal-row > .mpin .mp-open { min-height: 44px; }
+  .view.garage.g28 .g28-bench { padding: 0 4px 4px; gap: 0; }
+  .view.garage.g28 .g28-hd { min-height: 40px; }
+  .view.garage.g28 .g28-cartray { padding: 1px; gap: 4px; }
+  .view.garage.g28 .g28-cartray .mycar { flex-basis: 78px; min-height: 44px; }
+  .view.garage.g28 .g28-cartray .mycar canvas { height: 22px; }
+  .view.garage.g28 .g28-cartray .fitstrip .eq, .view.garage.g28 .g28-cartray .autofit, .view.garage.g28 .g28-cartray .mycar { min-height: 42px; padding-block: 1px; }
+  .view.garage.g28 .g28-cartray .fitstrip .eq .part.mini, .view.garage.g28 .g28-cartray .fitstrip .eqempty { --cell: 26px; width: 26px; height: 26px; }
+  .view.garage.g28 .g28-cartray .fitstrip .eq .eqt { font-size: 10px; }
+  .view.garage.g28 .actions .btn.tool, .view.garage.g28 .actions .btn.race { min-height: 48px; }
+}
+@media (max-height: 660px) {
+  .view.garage.g28 .garage-body.g28-body { gap: 3px; }
+  .view.garage.g28 .goal { min-height: 42px; }
+  .view.garage.g28 .g28-bench { padding-bottom: 3px; }
+}
+@media (max-height: 620px) {
+  .view.garage.g28 .actions .btn.tool, .view.garage.g28 .actions .btn.race { min-height: 44px; }
+  .view.garage.g28 .actions .btn.tool .ico-svg { width: 18px; height: 18px; }
+}
+@media (max-width: 359px) {
+  .view.garage.g28 { --tcell: 29px; }
+  .view.garage.g28 .g28-cartray .mycar { flex-basis: 64px; }
+  .view.garage.g28 .g28-cartray .fitstrip { padding-left: 4px; gap: 3px; }
+  .view.garage.g28 .g28-cartray .autofit { min-width: 42px; padding-inline: 3px; }
+  .view.garage.g28 .actions .btn.race { padding-inline: 8px 22px; gap: 6px; }
+  .view.garage.g28 .actions .btn.race > .ico { display: none; }
+  .view.garage.g28 .actions .btn.race .stack { font-size: var(--fs-md); }
+  .view.garage.g28 .actions .btn.race .qr-chev { right: 8px; width: 10px; height: 10px; margin-top: -5px; }
+  .view.garage.g28 .g28-hd h2 { font-size: var(--fs-sm); }
+}

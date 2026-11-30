@@ -11,6 +11,8 @@ import type { App } from './app';
 import { h } from './dom';
 import { icon } from './icons';
 import { addResultHook, renderResultHooks, type ResultHookCtx } from './resultHooks';
+import { drawCar } from '../render/car';
+import { cachedThumb } from './chapters';
 import type { ResultOpts } from './results';
 
 interface SpecStarter { startSpec(id: string): void; startQuickRace(): void }
@@ -51,6 +53,32 @@ export function specCard(app: App, now = Date.now()): HTMLElement {
       h('button', { class: 'btn sp-more', onclick: () => openSpec(app, c.id) }, h('span', { class: 'stack' }, 'Details', h('small', {}, arch ? `${arch} in the archive` : 'Medal times')))));
 }
 
+/** 1.28 The Race Hub row: this week's challenge, its loaner (drawn) and one action, which opens the challenge sheet
+ *  (the loaner, medal times, Race). */
+export function specRow(app: App, now = Date.now()): HTMLElement {
+  const c = SP.featuredSpec(now);
+  const rec = SP.specRecord(app.game.state, c.id);
+  const nx = SP.nextMedal(c, rec.medal);
+  const model = carById(c.car).model;
+  const status = rec.tries ? (nx ? `Best ${rec.best !== null ? `${rec.best.toFixed(2)} s` : '—'} · ${nx.name} at ${nx.time.toFixed(2)} s` : 'Gold won') : `Loaner ${model}`;
+  const art = cachedThumb(`loaner:${c.car}`, () => loanerArt(c, 92, 36));
+  return h('button', { class: 'ux-row cyan rh-row rh-spec has-art', 'data-spec': c.id, 'aria-label': `Spec Challenge: ${c.name} in the loaner ${model}. ${status}. Open the challenge`, onclick: () => openSpec(app, c.id) },
+    h('span', { class: 'ux-ico' }, icon('test')),
+    h('span', { class: 'ux-txt' }, h('b', {}, 'Spec Challenge'), h('span', {}, `${c.name} · ${status}`)),
+    h('span', { class: 'rh-side' }, art, h('span', { class: 'rh-act' }, rec.tries ? 'Retry' : 'View', h('span', { class: 'ux-chev', 'aria-hidden': 'true' }))));
+}
+
+/** The loaner, drawn in its stock paint (art that is not ready leaves it blank). */
+function loanerArt(c: SpecChallenge, w: number, hgt: number): HTMLCanvasElement {
+  const cv = h('canvas', { class: 'ch-thumb sp-loaner-art', width: w * 2, height: hgt * 2, 'aria-hidden': 'true', style: `width:${w}px;height:${hgt}px` });
+  try {
+    const ctx = cv.getContext('2d');
+    const cls = carById(c.car);
+    if (ctx) { ctx.scale(2, 2); drawCar(ctx, c.car, 4, hgt * 0.9, w - 8, { paint: cls.paint, trim: cls.trim, shadow: false }); }
+  } catch { /* art not ready */ }
+  return cv;
+}
+
 /** A challenge in full: the loaner, the one thing it varies, medal times and what each pays, your best; then the
  *  archive (earlier challenges, still playable) and next week's. */
 export function openSpec(app: App, id: string, now = Date.now()) {
@@ -73,6 +101,10 @@ export function openSpec(app: App, id: string, now = Date.now()) {
       h('button', { class: 'btn sm close', onclick: close }, 'Close'),
       h('div', { class: 'ch-kicker' }, featured ? 'Spec Challenge · this week' : 'Spec Challenge · archive'),
       h('h2', {}, c.name),
+      // 1.28 the loaner up front, before the race: everyone races this car
+      h('div', { class: 'ch-yourcar sp-yourcar', 'aria-label': `Loaner: ${carById(c.car).model}` },
+        loanerArt(c, 108, 42),
+        h('div', {}, h('small', {}, 'Loaner · you race'), h('b', {}, carById(c.car).model), h('small', {}, loanerBits(c).slice(1).join(' · ')))),
       h('p', { class: 'd' }, c.blurb),
       h('div', { class: 'rr-facts' },
         fact('Loaner', `${loanerLine(c)} · ${mph(st.top)} mph top`),
