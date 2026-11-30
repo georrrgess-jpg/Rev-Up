@@ -6,6 +6,10 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Barlow, three weights, ~68 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.24 · Liquid glass tab bar
+
+- **Hold or drag along the bottom bar** and the tab highlight lifts into a clear glass lens (`src/ui/navLens.ts`): it follows your finger, stretches with its speed and rubber-bands at the ends, magnifies and lights the tab beneath it in that tab's colour, ticks as it crosses a tab, and springs onto the nearest tab when you let go. A plain tap still switches tabs straight away. Transform-only motion; reduced motion keeps the lens but drops the stretch and wobble.
+
 ## Update 1.23 · Supercar Six
 
 - **Six new supercars** (art in `src/render/supercarSix.ts`), all in the new **Neon Skyline** district, side cars after the Tempest, each Uprate-eligible to T15: **Spectre 88** (1980s wedge with pop-ups and strakes; twin-turbo V8 with lag then a surge), **Raijin RZ** (hybrid twin-turbo V6 coupe with lightning accents; the hardest launch of the T9 cars), **Corsair SV12** (scissor-door V12 wedge with hex intakes and Y lights; a 9,600 rpm shriek), **Zephyr E-One** (teardrop electric hypercar with a light bar; two speeds and instant torque), **Nocturne GT** (black-and-gold long-bonnet hyper-GT; quad-turbo W16 and the highest top speed in the game) and **Vortex RS** (track-only aero car with a swan-neck wing; the most grip of the late cars). Each has its own engine voice, a bespoke instrument cluster (80s LCD bar graph, glowing JDM dial, hex aircraft display, EV power meter, gold chronograph, race steering-wheel screen), a reveal moment, rims, signature mastery livery and a Mastery path; every kit, rim, spoiler and mastery reward fits all six.

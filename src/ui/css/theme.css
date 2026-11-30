@@ -324,3 +324,36 @@
   .btn:hover, .carcard:hover, .carcard:active { transform: none; }
   .race-glow, .view.garage .actions .btn.crates.pulse::before { opacity: .6 !important; }
 }
+
+/* ---------------------------------------------------------------- 1.24 liquid glass tab bar (src/ui/navLens.ts)
+   At rest the pill keeps its colour but gains a thin glass highlight. Held or dragged, it lifts into a clear glass
+   lens: frosted and colour-boosted through backdrop-filter, a bright specular rim, a curved top reflection and a soft
+   shadow, while the tab beneath it grows as if seen through the lens. */
+.nav .nav-pill .nav-gloss { position: absolute; inset: 2px 12% 2px; border-radius: 16px; pointer-events: none; opacity: .55;
+  background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 46%); transition: inset .2s ease, opacity .2s ease, border-radius .2s ease; }
+.nav .nav-pill::before { transition: inset .2s ease, border-radius .2s ease, background .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.nav.lensing .nav-pill { z-index: 0; }
+.nav.lensing .nav-pill::before {
+  inset: -2px 4% -2px; border-radius: 22px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255,255,255,.26), rgba(255,255,255,0) 60%),
+    radial-gradient(90% 80% at 50% 120%, color-mix(in srgb, var(--acc) 30%, transparent), transparent 70%),
+    rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.5);
+  -webkit-backdrop-filter: blur(5px) saturate(1.9) brightness(1.18); backdrop-filter: blur(5px) saturate(1.9) brightness(1.18);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(255,255,255,.25), inset 0 0 14px rgba(255,255,255,.12),
+    inset 0 -8px 14px color-mix(in srgb, var(--acc) 18%, transparent), 0 10px 26px rgba(0,0,0,.5), 0 0 22px color-mix(in srgb, var(--acc) 30%, transparent); }
+.nav.lensing .nav-pill .nav-gloss { inset: -1px 6% 55%; border-radius: 20px 20px 50% 50% / 20px 20px 100% 100%; opacity: .9;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.06)); }
+.nav.lensing .nav-pill::after { opacity: 0; }
+.nav .nav-pill::after { transition: opacity .2s ease; }
+/* the tab under the glass is magnified and lit; the others dim a touch */
+.nav.lensing button { color: #8e97b3; }
+.nav.lensing button .ni, .nav.lensing button .nl { transition: transform .18s var(--ease-spring), color .15s ease; }
+.nav.lensing button.lens-over { color: #fff; }
+.nav.lensing button.lens-over .ni { transform: translateY(-2px) scale(1.24); color: var(--acc); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--acc) 60%, transparent)); }
+.nav.lensing button.lens-over .nl { transform: scale(1.08); }
+.reduced .nav .nav-pill::before, .reduced .nav .nav-pill .nav-gloss, .reduced .nav.lensing button .ni, .reduced .nav.lensing button .nl { transition: none; }
+.nav.lensing button:not(.lens-over) .ni { transform: none; }
+.nav.lensing button.on:not(.lens-over) { color: #8e97b3; }
+.nav.lensing button.on:not(.lens-over) .ni { color: inherit; }

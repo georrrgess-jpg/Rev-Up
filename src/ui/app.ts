@@ -22,6 +22,7 @@ import { icon, type IconName } from './icons';
 import { onIdle } from './artCache';
 import { onSigEvents } from './signature'; // 1.21 Signature parts
 import { installTapFx, rollNumber, staggerIn } from './fx';
+import { installNavLens } from './navLens'; // 1.24 liquid glass tab bar
 // Skill-First UI: the shared design system (type, spacing, buttons, icons, app shell, overscroll), loaded after every
 // screen's own stylesheet so its tokens and states apply app-wide.
 import './css/skin.css';
@@ -116,8 +117,10 @@ export class App {
       h('button', { 'aria-label': label, onclick: () => this.go(r) }, icon(ico, 'ni'), h('span', { class: 'nl' }, label));
     this.navBtns = { garage: navBtn('garage', 'garage', 'Garage'), race: navBtn('race', 'race', 'Race'), showroom: navBtn('showroom', 'showroom', 'Showroom') };
     // 1.20: one glowing pill slides under the current tab (its accent follows the screen)
-    this.navPill = h('span', { class: 'nav-pill', 'aria-hidden': 'true' });
+    this.navPill = h('span', { class: 'nav-pill', 'aria-hidden': 'true' }, h('i', { class: 'nav-gloss' }));
     const nav = h('nav', { class: 'nav' }, this.navPill, this.navBtns.garage, this.navBtns.race, this.navBtns.showroom);
+    installNavLens({ nav, pill: this.navPill, buttons: [this.navBtns.garage, this.navBtns.race, this.navBtns.showroom], routes: ['garage', 'race', 'showroom'],
+      current: () => this.route, go: (r) => this.go(r), reduced: () => reducedMotion(this.game.state.settings.reducedMotion), tick: () => sfx.place() });
     // 1.20: the ambient night behind every screen: coloured light per screen (the garage wall in the Garage), and
     // three tiny motes drifting up
     const ambient = h('div', { class: 'ambient', 'aria-hidden': 'true' }, h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }), h('i', { class: 'amb-p' }));
