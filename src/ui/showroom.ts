@@ -59,6 +59,13 @@ const STAGES: Record<string, { wall: [string, string, string, string]; light: st
   scamp: { wall: ['#120706', '#43201a', '#22100c', '#0a0403'], light: '#fff0e650', floor: 'rgba(214,64,43,0.16)' },
   vandal: { wall: ['#0c0a06', '#30260f', '#181308', '#070503'], light: '#ffd69650', floor: 'rgba(232,178,58,0.16)' },
   stiletto: { wall: ['#06040f', '#24164d', '#120b28', '#040209'], light: '#ece6ff55', floor: 'rgba(122,60,240,0.2)' },
+  // 1.23 Supercar Six: their Showroom stages
+  spectre: { wall: ['#10030a', '#4a0f2a', '#240716', '#090205'], light: '#ffd6e650', floor: 'rgba(255,61,122,0.18)' },
+  raijin: { wall: ['#0c0304', '#3e0d12', '#1f0709', '#070203'], light: '#fff0f055', floor: 'rgba(224,32,46,0.2)' },
+  corsair: { wall: ['#050903', '#1f3a0c', '#0f1d06', '#030502'], light: '#ecffd650', floor: 'rgba(126,211,33,0.2)' },
+  zephyr: { wall: ['#04090c', '#164a5a', '#0b252e', '#020507'], light: '#ecfcff60', floor: 'rgba(22,200,224,0.2)' },
+  nocturne: { wall: ['#050404', '#241d12', '#120e09', '#030202'], light: '#fff0d250', floor: 'rgba(201,162,74,0.2)' },
+  vortex: { wall: ['#0d0602', '#4a1f08', '#251004', '#070301'], light: '#ffece050', floor: 'rgba(255,106,19,0.2)' },
 };
 /** Factory look; the new cars use their art palette until the tables give them their own. */
 /** 1.10: how each rival / series paint is earned (shown on its locked swatch; tap previews it on the car). */

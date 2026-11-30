@@ -37,7 +37,8 @@ const lum = (c: string) => { const [r, g, b] = rgbOf(c); return (0.2126 * r + 0.
 
 export type RimDesign = 'splitY' | 'turbine' | 'hexmesh' | 'aeroblade' | 'crossspoke' | 'starburst' | 'monoblock' | 'rallydish' | 'crown' | 'ribbon';
 export type LiveryDesign = 'tape' | 'sun' | 'pinline' | 'hockey' | 'wave' | 'shards' | 'surge' | 'chevrons' | 'roundel' | 'feather'
-  | 'blade' | 'teeth' | 'horizon' | 'crest' | 'circuit' | 'slash' | 'firefly' | 'smoke' | 'needle';
+  | 'blade' | 'teeth' | 'horizon' | 'crest' | 'circuit' | 'slash' | 'firefly' | 'smoke' | 'needle'
+  /** 1.23 Supercar Six */ | 'grid' | 'bolt' | 'hexes' | 'aurora' | 'gilt' | 'apex';
 export type FlameShape = 'pop' | 'lance' | 'fork' | 'twin' | 'ribbon' | 'plasma';
 
 export interface SigArt {
@@ -80,6 +81,13 @@ export const SIG_ART: Record<string, SigArt> = {
   scamp: A('rallydish', '#ffd23f', '#1b1b1b', 'roundel', ['#ffd23f', '#16171a'], 'pop', ['#fffbe0', '#ffd23f', '#ff7a1f'], '#ffffff'),
   vandal: A('monoblock', '#141414', '#ff4a1a', 'smoke', ['#9a9aa2', '#ff4a1a'], 'twin', ['#fff0d8', '#ff6a1a', '#8a1a0a'], '#ffb02a'),
   stiletto: A('ribbon', '#2a2540', '#7c5cff', 'needle', ['#7c5cff', '#16151c'], 'lance', ['#ffffff', '#a88cff', '#5a2cff'], '#e0d4ff'),
+  // 1.23 Supercar Six
+  spectre: A('starburst', '#d9dde0', '#c8201e', 'grid', ['#f2efe6', '#16171a'], 'pop', ['#fff4d8', '#ffb03a', '#4a7bff'], '#ff3a2a'),
+  raijin: A('splitY', '#e9ecef', '#e0262f', 'bolt', ['#e0262f', '#16171b'], 'fork', ['#ffffff', '#ff4a5a', '#4a6bff'], '#4a8bff'),
+  corsair: A('hexmesh', '#16181b', '#9be22a', 'hexes', ['#16181b', '#9be22a'], 'twin', ['#f8ffe8', '#b6ff3a', '#ff7a1a'], '#d6ff3a'),
+  zephyr: A('aeroblade', '#eef4f8', '#2fd8f0', 'aurora', ['#2fd8f0', '#9b7bff'], 'ribbon', ['#ffffff', '#8ff4ff', '#7b8bff'], '#9b7bff'),
+  nocturne: A('crown', '#121318', '#d4ad55', 'gilt', ['#d4ad55', '#3a2a10'], 'plasma', ['#fffaf0', '#ffd98a', '#c88a2a'], '#ffcf6e'),
+  vortex: A('turbine', '#2a2d33', '#ff6a12', 'apex', ['#ff6a12', '#16171b'], 'lance', ['#ffffff', '#ffb05a', '#ff4a12'], '#ffa040'),
 };
 
 export const sigArt = (car: string): SigArt | undefined => SIG_ART[car];
@@ -588,6 +596,59 @@ export function drawSigLivery(k: KitCtx, A: KitAnchors) {
       fillPoly([P(L + 0.05, lo + h * 0.55), P(0, lo + h * 0.78), P(0, lo + h * 0.42)], grad(0, L, c1, shade(c1, 0.3), 1, 1));
       fillPoly([P(L + 0.05, lo + h * 0.55), P(0, lo + h * 0.66), P(0, lo + h * 0.56)], c2);
       for (const o of [0.08, 0.12]) line([P(L, lo + h * 0.45 - o), P(0.05, lo + h * 0.4 - o)], c1, 0.016);
+      break;
+    }
+    case 'grid': {
+      // 1.23 Spectre: an 80s tri-stripe from the tail fading out toward the nose, over a fine grid on the rear quarter
+      for (const [o, w] of [[0, 0.07], [0.1, 0.045], [0.17, 0.025]] as const) fillPoly([P(0, lo + h * 0.3 + o), P(L, lo + h * 0.3 + o - 0.05), P(L, lo + h * 0.3 + o + w - 0.05), P(0, lo + h * 0.3 + o + w)], grad(0, L, c1, c1, 0.95, 0.05));
+      ctx.strokeStyle = mixc(c1, c1, 0, 0.35); ctx.lineWidth = 0.006; ctx.beginPath();
+      for (let i = 0; i <= 8; i++) { ctx.moveTo(0.05 + i * 0.07, lo + h * 0.62); ctx.lineTo(0.05 + i * 0.07, hi - 0.04); }
+      for (let j = 0; j <= 3; j++) { const y = lo + h * 0.62 + j * ((hi - 0.04 - lo - h * 0.62) / 3); ctx.moveTo(0.05, y); ctx.lineTo(0.61, y); }
+      ctx.stroke();
+      break;
+    }
+    case 'bolt': {
+      // 1.23 Raijin: one big lightning bolt from the front wheel back over the rear quarter, edged in the dark tone
+      const b: P[] = [P(fx - fr, lo + h * 0.75), P(fx - fr - L * 0.22, lo + h * 0.62), P(fx - fr - L * 0.2, lo + h * 0.82), P(rx + rr + 0.05, lo + h * 0.48),
+        P(rx + rr + 0.25, lo + h * 0.48), P(rx + rr - 0.05, lo + h * 0.12), P(fx - fr - L * 0.26, lo + h * 0.45), P(fx - fr - L * 0.28, lo + h * 0.28)];
+      fillPoly(b, c1);
+      ctx.strokeStyle = c2; ctx.lineWidth = 0.014; ctx.beginPath(); b.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.stroke();
+      break;
+    }
+    case 'hexes': {
+      // 1.23 Corsair: a honeycomb breaking up from the rear wheel toward the nose, the cells shrinking as they go
+      for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) {
+        const s = 0.09 * (1 - i * 0.075), x = rx + rr * 0.4 + i * 0.22 + (j % 2) * 0.11, y = lo + 0.08 + j * 0.15;
+        if (x > L - 0.2 || y > hi - 0.05) continue;
+        ctx.beginPath(); for (let n = 0; n < 6; n++) { const a = (n / 6) * Math.PI * 2; ctx.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s); } ctx.closePath();
+        ctx.fillStyle = mixc((i + j) % 3 ? c1 : c2, (i + j) % 3 ? c1 : c2, 0, 1 - i * 0.07); ctx.fill();
+      }
+      break;
+    }
+    case 'aurora': {
+      // 1.23 Zephyr: three soft aurora ribbons along the flank, cyan into violet
+      for (let i = 0; i < 3; i++) {
+        ctx.strokeStyle = grad(0, L, c2, c1, 0.55 - i * 0.12, 0.8 - i * 0.15); ctx.lineWidth = 0.1 - i * 0.025; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(L - 0.1, lo + h * (0.2 + i * 0.18)); ctx.bezierCurveTo(L * 0.65, lo + h * (0.55 + i * 0.1), L * 0.35, lo + h * (0.05 + i * 0.15), 0.05, lo + h * (0.5 + i * 0.15)); ctx.stroke();
+      }
+      break;
+    }
+    case 'gilt': {
+      // 1.23 Nocturne: a fine double gilt pinline down the flank, curling into a scroll at each end
+      for (const o of [0, 0.035]) line([P(L - 0.35, hi - 0.12 - o), P(0.35, hi - 0.08 - o)], c1, o ? 0.008 : 0.016);
+      for (const [x, s] of [[L - 0.35, 1], [0.35, -1]] as const) {
+        ctx.strokeStyle = c1; ctx.lineWidth = 0.014; ctx.beginPath();
+        ctx.moveTo(x, hi - 0.12); ctx.bezierCurveTo(x + s * 0.18, hi - 0.12, x + s * 0.2, hi - 0.3, x + s * 0.06, hi - 0.28);
+        ctx.bezierCurveTo(x - s * 0.02, hi - 0.26, x + s * 0.04, hi - 0.19, x + s * 0.1, hi - 0.21); ctx.stroke();
+      }
+      line([P(fx - fr - 0.1, lo + 0.06), P(rx + rr + 0.1, lo + 0.06)], c1, 0.01);
+      break;
+    }
+    case 'apex': {
+      // 1.23 Vortex: a race livery: a dark wedge sweeping back from the nose, a speed stripe, a big door number
+      fillPoly([P(L + 0.1, lo), P(L + 0.1, lo + h * 0.7), P(fx - fr - 0.6, lo + h * 0.25), P(fx - fr - 0.6, lo)], c2);
+      fillPoly([P(fx - fr - 0.55, lo + h * 0.3), P(L + 0.1, lo + h * 0.76), P(L + 0.1, lo + h * 0.84), P(fx - fr - 0.6, lo + h * 0.36)], c1);
+      num((rx + fx) / 2 - 0.25, lo + h * 0.62, Math.min(0.34, h * 0.7), '#f6f5f0', '#101216', c1);
       break;
     }
   }

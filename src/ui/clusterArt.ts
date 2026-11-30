@@ -114,7 +114,8 @@ export function layoutGeo(st: ClusterStyle, W: number, H: number, s: number): Ge
       pips: rightPod ? { x: gear.x - pipR * 2.2, y: gear.y + gs - pipR, r: pipR, dir: -1 } : { x: gear.x + gs + pipR * 2.2, y: gear.y + gs - pipR, r: pipR, dir: 1 },
       burn: { x: gear.x, y: gear.y + gs + R * 0.035, w: gs, h: Math.max(1.5 * s, R * 0.035) },
       pods,
-      extraBar: st.extra === 'power' ? { x: cx - R * 0.36, y: cy - R * 0.2, w: R * 0.72, h: Math.max(2 * s, R * 0.05) } : null,
+      extraBar: st.extra === 'power' ? { x: cx - R * 0.36, y: cy - R * 0.2, w: R * 0.72, h: Math.max(2 * s, R * 0.05) }
+        : st.extra === 'hybrid' ? { x: cx - R * 0.34, y: cy - R * 0.02, w: R * 0.68, h: Math.max(2.5 * s, R * 0.065) } : null, // 1.23: the Raijin's charge bar
       delta: room >= 34 * s ? { x: 2 * s, y: H - 4 * s, size: Math.min(12 * s, room * 0.32), align: 'left' } : null,
       tag: { x: cx, y: cy - R * 0.25, size: R * 0.1 },
     };
@@ -122,7 +123,7 @@ export function layoutGeo(st: ClusterStyle, W: number, H: number, s: number): Ge
   // bar and screen: a rounded display filling the box
   const pad = Math.max(2 * s, Math.min(W, H) * 0.02);
   const housing = { x: pad, y: pad, w: W - 2 * pad, h: H - 2 * pad };
-  const bezelW = Math.max(3 * s, Math.min(W, H) * 0.045);
+  const bezelW = Math.max(3 * s, Math.min(W, H) * (st.design === 'vortex' ? 0.085 : 0.045)); // 1.23: the Vortex's wheel hub
   const ix = housing.x + bezelW, iy = housing.y + bezelW, iw = housing.w - 2 * bezelW, ih = housing.h - 2 * bezelW;
   const cx = W / 2, cy = H / 2, R = Math.min(iw, ih) / 2;
   const m = Math.max(3 * s, iw * 0.04);
@@ -353,6 +354,22 @@ function drawDialStatic(ctx: Ctx, g: Geo, st: ClusterStyle, redline: number, opt
     ctx.restore();
   }
   innerShadow(ctx, st, cx, cy, R);
+  if (st.design === 'raijin') {
+    // the JDM glow: a red-lit ring round the face, brightest at its edge
+    const halo = ctx.createRadialGradient(cx, cy, R * 0.78, cx, cy, R);
+    halo.addColorStop(0, 'rgba(255,42,58,0)'); halo.addColorStop(0.75, 'rgba(255,42,58,0.22)'); halo.addColorStop(1, 'rgba(255,42,58,0.55)');
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ff2a3a'; ctx.globalAlpha = 0.8; ctx.lineWidth = Math.max(1, 1.1 * s); ctx.beginPath(); ctx.arc(cx, cy, R * 0.985, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+  } else if (st.design === 'nocturne') {
+    // a fine gold sunburst and a minute track inside the bezel
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = 'rgba(201,162,74,0.07)'; ctx.lineWidth = 0.6 * s;
+    ctx.beginPath(); for (let i = 0; i < 90; i++) { const a = (i / 90) * Math.PI * 2; ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); } ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(234,208,138,0.55)'; ctx.lineWidth = Math.max(0.6, 0.7 * s);
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.955, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2; ctx.moveTo(cx + Math.cos(a) * R * 0.955, cy + Math.sin(a) * R * 0.955); ctx.lineTo(cx + Math.cos(a) * R * (i % 5 ? 0.93 : 0.91), cy + Math.sin(a) * R * (i % 5 ? 0.93 : 0.91)); } ctx.stroke();
+  }
   // speed ring (thin outer track) base
   if (g.speedRing) { ctx.strokeStyle = st.light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.1)'; ctx.lineWidth = R * 0.035; ctx.beginPath(); ctx.arc(cx, cy, g.speedRing, tr.ang(0), tr.ang(MAX_F)); ctx.stroke(); }
   // tach track: unlit LED segments, or the needle's printed scale
@@ -379,7 +396,7 @@ function drawDialStatic(ctx: Ctx, g: Geo, st: ClusterStyle, redline: number, opt
   const roomy = R >= 56 * s; // the face lettering only where it can be read
   if (st.extra !== 'power' && roomy) ctx.fillText(lab, cx, cy - R * 0.25);
   if (st.badge && roomy) {
-    ctx.fillStyle = st.design === 'sovereign' ? '#f3cf7a' : st.light ? st.glow : st.glow;
+    ctx.fillStyle = st.design === 'sovereign' || st.design === 'nocturne' ? '#f3cf7a' : st.light ? st.glow : st.glow;
     ctx.globalAlpha = 0.85;
     ctx.font = `800 ${Math.max(5 * s, R * (st.badge.length > 7 ? 0.07 : 0.085))}px ${FONT}`;
     ctx.fillText(st.badge, cx, cy - R * (st.extra === 'power' ? 0.06 : 0.15));
@@ -405,6 +422,19 @@ function ticksAndNumerals(ctx: Ctx, g: Geo, st: ClusterStyle, redline: number, o
     const f = rpm / redline;
     if (f > MAX_F) break;
     const red = f >= 1;
+    if (st.design === 'nocturne' && major && !red) {
+      // an applied gold baton: a faceted bar with a dark edge and a lit side
+      const [x0, y0] = tr.pt(f, inner), [x1, y1] = tr.pt(f, inner - R * 0.13);
+      const w = Math.max(1.6 * s, R * 0.034), ang = Math.atan2(y1 - y0, x1 - x0);
+      ctx.save(); ctx.translate(x0, y0); ctx.rotate(ang);
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      const gg = ctx.createLinearGradient(0, -w / 2, 0, w / 2); gg.addColorStop(0, '#fff3c8'); gg.addColorStop(0.5, '#c9a24a'); gg.addColorStop(1, '#6a4a12');
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0.6 * s, -w / 2 + 0.8 * s, len, w);
+      ctx.fillStyle = gg; ctx.fillRect(0, -w / 2, len, w);
+      ctx.restore();
+      continue;
+    }
+    if (st.design === 'zephyr' && !major) continue;
     ctx.strokeStyle = red ? (st.design === 'stiletto' ? '#7a3cf0' : '#ff5a4a') : ink;
     ctx.globalAlpha = major ? 0.95 : 0.55;
     ctx.lineWidth = (major ? Math.max(1.2, R * 0.025) : Math.max(0.7, R * (st.design === 'stiletto' ? 0.009 : 0.013))) ;
@@ -416,9 +446,9 @@ function ticksAndNumerals(ctx: Ctx, g: Geo, st: ClusterStyle, redline: number, o
   ctx.globalAlpha = 1;
   // numerals
   const fs = Math.max(6 * s, R * (st.design === 'stiletto' ? 0.12 : 0.135));
-  ctx.font = `${st.design === 'stiletto' || st.design === 'tempest' ? 600 : 800} ${fs}px ${FONT}`;
+  ctx.font = `${['stiletto', 'tempest', 'zephyr', 'nocturne'].includes(st.design) ? 600 : 800} ${fs}px ${FONT}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const every = R > 46 * s ? 1 : 2;
+  const every = st.design === 'zephyr' ? (R > 46 * s ? 2 : 4) : R > 46 * s ? 1 : 2; // 1.23: the Zephyr's face is minimal
   // backlight: a soft halo in the glow colour behind each numeral (strokes, not a blur filter: cheap on a phone)
   const glow = opts.glow && !st.light;
   for (let rpm = 0, n = 0; rpm <= redline * MAX_F + 1; rpm += step, n++) {
@@ -484,6 +514,19 @@ function drawDisplayStatic(ctx: Ctx, g: Geo, st: ClusterStyle, redline: number, 
   // pixel grid / scanlines on the motorsport screens (subtle), a fine hex for the glass cockpit
   ctx.save(); roundRect(ctx, ix, iy, iw, ih, ir); ctx.clip();
   if (st.layout === 'screen' && st.bezel !== 'glass') { ctx.fillStyle = 'rgba(255,255,255,0.025)'; for (let y = iy; y < iy + ih; y += 2 * s) ctx.fillRect(ix, y, iw, Math.max(0.5, 0.5 * s)); }
+  if (st.design === 'corsair') {
+    // 1.23 the Corsair's aircraft display: a fine honeycomb under everything
+    const hr = Math.max(4 * s, ih * 0.075), dx = hr * Math.sqrt(3), dy = hr * 1.5;
+    ctx.strokeStyle = 'rgba(157,255,58,0.07)'; ctx.lineWidth = Math.max(0.5, 0.6 * s);
+    ctx.beginPath();
+    for (let row = 0, y = iy; y < iy + ih + hr; row++, y += dy) for (let x = ix + (row % 2 ? dx / 2 : 0); x < ix + iw + dx; x += dx) hexPath(ctx, x, y, hr, false);
+    ctx.stroke();
+  }
+  if (st.design === 'spectre') {
+    // 1.23 the Spectre's 1980s LCD: a faint grid behind the bar graph
+    ctx.strokeStyle = 'rgba(61,255,122,0.05)'; ctx.lineWidth = Math.max(0.5, 0.5 * s);
+    ctx.beginPath(); for (let x = ix; x < ix + iw; x += 4 * s) { ctx.moveTo(x, iy); ctx.lineTo(x, iy + ih); } for (let y = iy; y < iy + ih; y += 4 * s) { ctx.moveTo(ix, y); ctx.lineTo(ix + iw, y); } ctx.stroke();
+  }
   if (st.bezel === 'glass') { const gl = ctx.createRadialGradient(g.cx, iy + ih, 0, g.cx, iy + ih, iw * 0.7); gl.addColorStop(0, st.glow + '30'); gl.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gl; ctx.fillRect(ix, iy, iw, ih); }
   // inner shadow along the screen's top edge
   const ish = ctx.createLinearGradient(0, iy, 0, iy + ih * 0.25); ish.addColorStop(0, 'rgba(0,0,0,0.55)'); ish.addColorStop(1, 'rgba(0,0,0,0)');
@@ -495,7 +538,14 @@ function drawDisplayStatic(ctx: Ctx, g: Geo, st: ClusterStyle, redline: number, 
   const t = g.track;
   if (g.layout === 'bar') {
     const n = barCount(g);
-    for (let i = 0; i < n; i++) { const f0 = (i / n) * MAX_F, f1 = ((i + 0.72) / n) * MAX_F; ctx.fillStyle = f0 >= 1 ? 'rgba(229,72,58,0.4)' : 'rgba(255,255,255,0.08)'; t.seg(ctx, f0, f1); }
+    for (let i = 0; i < n; i++) {
+      const f0 = (i / n) * MAX_F, f1 = ((i + 0.72) / n) * MAX_F;
+      // the Spectre's unlit LCD segments keep their colour, faintly (green, amber, red)
+      ctx.fillStyle = st.design === 'spectre' ? (f0 >= 0.86 ? 'rgba(255,90,58,0.18)' : f0 >= 0.62 ? 'rgba(255,210,63,0.14)' : 'rgba(61,255,122,0.12)') : f0 >= 1 ? 'rgba(229,72,58,0.4)' : 'rgba(255,255,255,0.08)';
+      t.seg(ctx, f0, f1);
+    }
+  } else if (st.design === 'corsair') {
+    for (let i = 0; i < CORSAIR_CELLS; i++) { const f0 = (i / CORSAIR_CELLS) * MAX_F; ctx.fillStyle = f0 >= 1 ? 'rgba(229,72,58,0.45)' : 'rgba(255,255,255,0.08)'; t.seg(ctx, f0, f0 + (0.78 / CORSAIR_CELLS) * MAX_F); }
   } else {
     ctx.strokeStyle = 'rgba(255,255,255,0.09)'; t.stroke(ctx, 0, MAX_F, 0, t.tw);
     ctx.strokeStyle = 'rgba(229,72,58,0.55)'; t.stroke(ctx, 1, MAX_F, 0, t.tw);
@@ -518,10 +568,13 @@ function drawDisplayStatic(ctx: Ctx, g: Geo, st: ClusterStyle, redline: number, 
   // the empty lamp strip (screen layouts) and the badge
   if (g.layout === 'screen') {
     for (const [x, y, rr] of lampSpots(g, st.lamps)) {
-      ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.beginPath();
+      if (st.design === 'corsair') hexPath(ctx, x, y, rr * 1.08, false); else ctx.arc(x, y, rr, 0, Math.PI * 2);
+      ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 0.8 * s; ctx.stroke();
     }
   }
+  if (st.design === 'vortex') wheelControls(ctx, g, s);
   if (st.badge && !g.narrow) {
     ctx.fillStyle = st.glow; ctx.globalAlpha = 0.75;
     ctx.font = `800 ${Math.max(5 * s, ih * 0.075)}px ${FONT}`;
@@ -529,6 +582,46 @@ function drawDisplayStatic(ctx: Ctx, g: Geo, st: ClusterStyle, redline: number, 
     if (g.layout === 'screen') { ctx.textAlign = 'center'; ctx.fillText(st.badge, g.digits.x, g.gear.y + g.gear.h * 0.08 + Math.max(5 * s, ih * 0.075) * 0.4); }
     else { ctx.textAlign = 'right'; ctx.fillText(st.badge, g.gear.x - 4 * s, g.unit.y); }
     ctx.globalAlpha = 1;
+  }
+}
+
+/** 1.23: cells in the Corsair's rpm bar. */
+export const CORSAIR_CELLS = 24;
+
+/** A flat-topped hexagon path (`fresh`: start a new path). */
+export function hexPath(ctx: Ctx, x: number, y: number, r: number, fresh = true) {
+  if (fresh) ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+  ctx.closePath();
+}
+
+/** 1.23 the Vortex's steering wheel: coloured push buttons and a rotary knob on each side of the hub, paddles behind. */
+function wheelControls(ctx: Ctx, g: Geo, s: number) {
+  const hb = g.housing, bw = g.bezelW;
+  // paddles peeking out above the hub at both top corners
+  ctx.fillStyle = '#2a2c31';
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? hb.x + bw * 0.2 : hb.x + hb.w - bw * 0.2;
+    ctx.beginPath(); ctx.moveTo(x, hb.y + bw * 0.4); ctx.lineTo(x + side * -bw * 0.9, hb.y + bw * 0.4); ctx.lineTo(x + side * -bw * 0.6, hb.y + bw * 1.6); ctx.closePath(); ctx.fill();
+  }
+  const cols = ['#e5202e', '#ffc21a', '#1e7bff', '#22c55e'];
+  const r = Math.max(1.6 * s, bw * 0.24);
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? hb.x + bw / 2 : hb.x + hb.w - bw / 2;
+    for (let k = 0; k < 2; k++) {
+      const y = hb.y + hb.h * (0.3 + k * 0.22);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(x, y + 0.8 * s, r * 1.15, 0, Math.PI * 2); ctx.fill();
+      const gg = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+      gg.addColorStop(0, '#ffffff'); gg.addColorStop(0.35, cols[(side < 0 ? 0 : 2) + k]); gg.addColorStop(1, '#000000');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // a knurled rotary knob with a white index
+    const ky = hb.y + hb.h * 0.82, kr = r * 1.35;
+    ctx.fillStyle = '#3a3d44'; ctx.beginPath(); ctx.arc(x, ky, kr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = Math.max(0.5, 0.5 * s); ctx.beginPath();
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ctx.moveTo(x + Math.cos(a) * kr * 0.75, ky + Math.sin(a) * kr * 0.75); ctx.lineTo(x + Math.cos(a) * kr, ky + Math.sin(a) * kr); }
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(0.8, 0.9 * s); ctx.beginPath(); ctx.moveTo(x, ky); ctx.lineTo(x + side * kr * 0.5, ky - kr * 0.6); ctx.stroke();
   }
 }
 

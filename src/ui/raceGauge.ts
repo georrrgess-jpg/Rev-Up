@@ -15,7 +15,7 @@ import type { ShiftAttempt } from '../core/race';
 import { fitCanvas } from '../render/car';
 import { h } from './dom';
 import { ClusterStyle, GAIN_S, ShiftCue, ShiftMarker, boostStep, buildColour, clusterStyle, ersStep, needleStep, shiftLamps, shiftMarker, speedGain } from './clusterModel';
-import { FONT, Geo, MAX_F, arcTrack, barCount, drawGlass, drawStatic, lampSpots, layoutGeo, ledCount, roundRect } from './clusterArt';
+import { CORSAIR_CELLS, FONT, hexPath, Geo, MAX_F, arcTrack, barCount, drawGlass, drawStatic, lampSpots, layoutGeo, ledCount, roundRect } from './clusterArt';
 
 export { gaugeRange, clusterStyle, shiftMarker } from './clusterModel';
 export type { ShiftCue } from './clusterModel';
@@ -218,6 +218,7 @@ export class Gauge {
     this.paintNitro(g, fr);
     if (g.extraBar) this.paintExtraBar(g);
     if (st.extra === 'hicam') this.paintHicam(g);
+    if (st.design === 'spectre') this.paintTagLamp(g, 'TURBO', this.boost >= 0.62, '#ffb02e', '#2a1400'); // 1.23: lit in the boost
     if (fr.delta && g.delta) {
       ctx.font = `800 ${g.delta.size}px ${FONT}`; ctx.textAlign = g.delta.align; ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = fr.delta.ahead ? '#7dffa8' : '#ff9b8e';
@@ -320,10 +321,11 @@ export class Gauge {
     }
     // shadow cast on the face
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    needlePath(ctx, x + 1.2 * s, y + 2 * s, c, sn, px, py, tip, tail, wBase, wTip, st.design); ctx.fill();
+    const shape = st.design === 'nocturne' ? 'sovereign' : st.design; // 1.23: the Nocturne's gold dauphine hand
+    needlePath(ctx, x + 1.2 * s, y + 2 * s, c, sn, px, py, tip, tail, wBase, wTip, shape); ctx.fill();
     ctx.fillStyle = col;
-    needlePath(ctx, x, y, c, sn, px, py, tip, tail, wBase, wTip, st.design); ctx.fill();
-    if (st.design === 'sovereign') {
+    needlePath(ctx, x, y, c, sn, px, py, tip, tail, wBase, wTip, shape); ctx.fill();
+    if (st.design === 'sovereign' || st.design === 'nocturne') {
       // dauphine facet: the lit half of the blade
       ctx.fillStyle = 'rgba(255,248,220,0.55)';
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + c * tip, y + sn * tip); ctx.lineTo(x + c * tip * 0.55 + px * wBase * 1.1, y + sn * tip * 0.55 + py * wBase * 1.1); ctx.closePath(); ctx.fill();
@@ -332,7 +334,7 @@ export class Gauge {
     // hub cap
     const hr = R * (st.design === 'stiletto' ? 0.05 : 0.075);
     const hg = ctx.createRadialGradient(x - hr * 0.3, y - hr * 0.4, hr * 0.1, x, y, hr);
-    if (st.design === 'sovereign') { hg.addColorStop(0, '#fff3c8'); hg.addColorStop(0.6, '#c9a24a'); hg.addColorStop(1, '#5e3f0e'); }
+    if (st.design === 'sovereign' || st.design === 'nocturne') { hg.addColorStop(0, '#fff3c8'); hg.addColorStop(0.6, '#c9a24a'); hg.addColorStop(1, '#5e3f0e'); }
     else if (st.design === 'tapeback') { hg.addColorStop(0, '#5a5248'); hg.addColorStop(1, '#16130f'); }
     else { hg.addColorStop(0, '#ffffff'); hg.addColorStop(0.55, '#9aa1ab'); hg.addColorStop(1, '#2b3037'); }
     ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, y, hr, 0, Math.PI * 2); ctx.fill();
@@ -343,6 +345,10 @@ export class Gauge {
         jg.addColorStop(0, '#ffd6dc'); jg.addColorStop(0.35, '#e0213f'); jg.addColorStop(1, '#5a0414');
         ctx.fillStyle = jg; ctx.beginPath(); ctx.arc(jx, jy, jr, 0, Math.PI * 2); ctx.fill();
       }
+    } else if (st.design === 'nocturne') {
+      // a black onyx cap in the gold hub
+      ctx.fillStyle = '#0a0a0e'; ctx.beginPath(); ctx.arc(x, y, hr * 0.46, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,240,200,0.5)'; ctx.lineWidth = Math.max(0.5, 0.6 * s); ctx.beginPath(); ctx.arc(x, y, hr * 0.46, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
     } else { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, hr * 0.32, 0, Math.PI * 2); ctx.fill(); }
   }
 
@@ -363,7 +369,7 @@ export class Gauge {
     ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2 * s, p.r * 0.09); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(p.x - Math.cos(a) * p.r * 0.18, p.y - Math.sin(a) * p.r * 0.18); ctx.lineTo(p.x + Math.cos(a) * p.r * 0.82, p.y + Math.sin(a) * p.r * 0.82); ctx.stroke();
     ctx.lineCap = 'butt';
-    ctx.fillStyle = st.bezel === 'gold' ? '#c9a24a' : '#c9ced6'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = st.bezel === 'gold' || st.design === 'nocturne' ? '#c9a24a' : '#c9ced6'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.14, 0, Math.PI * 2); ctx.fill();
   }
 
   private paintToggles(g: Geo, fr: ClusterFrame) {
@@ -400,18 +406,23 @@ export class Gauge {
       if (!this.light && lit > 0) { ctx.fillStyle = st.glow; ctx.globalAlpha = 0.18; const [x0, y0] = t.pt(0, t.tw / 2 + 2 * s), [x1] = t.pt((lit / n) * MAX_F, 0); ctx.fillRect(x0, y0, x1 - x0, t.tw + 4 * s); ctx.globalAlpha = 1; }
       for (let i = 0; i < lit; i++) {
         const f0 = (i / n) * MAX_F, f1 = ((i + 0.72) / n) * MAX_F;
-        ctx.fillStyle = f0 >= 1 ? '#ff4a3a' : i === lit - 1 ? '#ffffff' : st.glow;
+        ctx.fillStyle = f0 >= 1 ? '#ff4a3a' : st.design === 'spectre' ? spectreSeg(f0, i === lit - 1) : i === lit - 1 ? '#ffffff' : st.glow;
         t.seg(ctx, f0, f1);
       }
     } else {
-      // the rpm bar fills to the engine speed, red past the redline
+      // the rpm bar fills to the engine speed, red past the redline (1.23: the Corsair lights it a cell at a time)
       const f = Math.min(MAX_F, this.needle);
-      ctx.strokeStyle = st.glow; t.stroke(ctx, 0, Math.min(1, f), 0, t.tw * 0.7);
-      if (f > 1) { ctx.strokeStyle = '#ff4a3a'; t.stroke(ctx, 1, f, 0, t.tw * 0.7); }
+      if (st.design === 'corsair') {
+        const n = CORSAIR_CELLS;
+        for (let i = 0; i < n && ((i + 0.5) / n) * MAX_F <= f; i++) { const f0 = (i / n) * MAX_F; ctx.fillStyle = f0 >= 1 ? '#ff4a3a' : st.glow; t.seg(ctx, f0, f0 + (0.78 / n) * MAX_F); }
+      } else {
+        ctx.strokeStyle = st.glow; t.stroke(ctx, 0, Math.min(1, f), 0, t.tw * 0.7);
+        if (f > 1) { ctx.strokeStyle = '#ff4a3a'; t.stroke(ctx, 1, f, 0, t.tw * 0.7); }
+      }
       const [x, y] = t.pt(f, 0);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1.2 * s, y - t.tw * 0.8, 2.4 * s, t.tw * 1.6);
       // the F1 screen also reads the revs in figures
-      if (st.design === 'vireo' && !g.narrow) {
+      if ((st.design === 'vireo' || st.design === 'vortex') && !g.narrow) {
         ctx.font = `700 ${Math.max(6 * s, g.tag.size)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
         ctx.fillStyle = st.ink; ctx.globalAlpha = 0.8;
         ctx.fillText(`${Math.round((this.needle * this.redline) / 100) * 100}`, g.tag.x, g.tag.y + g.tag.size * 0.4);
@@ -431,7 +442,7 @@ export class Gauge {
       const flash = this.flashT > 0;
       const bg = m.shape === 'bracket' ? (fr.launchArmed ? LAUNCH : flash ? '#d9ffe6' : GREEN) : m.shape === 'late' ? LATE : 'rgba(120,135,150,0.85)';
       // screen strips light every lamp in the cue's colour behind the word
-      if (g.layout === 'screen') for (const [x, y, r] of spots) { ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+      if (g.layout === 'screen') for (const [x, y, r] of spots) { ctx.fillStyle = bg; lampPath(ctx, x, y, r, st.design); ctx.fill(); }
       const ph = g.layout === 'screen' ? b.h * 1.02 : b.h;
       const pw = g.layout === 'dial' ? b.w : Math.min(b.w, Math.max(b.w * 0.6, ph * 5));
       const px = b.x + (b.w - pw) / 2, py = b.y + (b.h - ph) / 2;
@@ -450,8 +461,8 @@ export class Gauge {
       if (g.layout !== 'screen') { ctx.fillStyle = st.light && g.layout === 'dial' ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
       if (!on) continue;
       const col = lamps.tone === 'build' ? buildColour(i, spots.length) : lamps.tone === 'green' ? GREEN : lamps.tone === 'launch' ? LAUNCH : LATE;
-      if (!this.light) { ctx.fillStyle = col; ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(x, y, r * 1.7, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      if (!this.light) { ctx.fillStyle = col; ctx.globalAlpha = 0.3; lampPath(ctx, x, y, r * 1.7, st.design); ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.fillStyle = col; lampPath(ctx, x, y, r, st.design); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.32, 0, Math.PI * 2); ctx.fill();
     }
     // the countdown: the launch hold (or launch control armed) where the word will be
@@ -587,6 +598,18 @@ export class Gauge {
     }
   }
 
+  /** A small lettered lamp in the tag spot (the Spectre's TURBO lamp). */
+  private paintTagLamp(g: Geo, label: string, on: boolean, lit: string, ink: string) {
+    const ctx = this.ctx, s = g.s, t = g.tag;
+    ctx.font = `800 ${t.size}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    const w = ctx.measureText(label).width;
+    if (on && !this.light) { ctx.fillStyle = lit; ctx.globalAlpha = 0.3; roundRect(ctx, t.x - 4 * s, t.y - t.size * 1.15, w + 8 * s, t.size * 1.6, 3 * s); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = on ? lit : 'rgba(255,255,255,0.12)';
+    roundRect(ctx, t.x - 2 * s, t.y - t.size * 0.95, w + 4 * s, t.size * 1.2, 2 * s); ctx.fill();
+    ctx.fillStyle = on ? ink : 'rgba(255,255,255,0.35)';
+    ctx.fillText(label, t.x, t.y - t.size * 0.08);
+  }
+
   private paintHicam(g: Geo) {
     // the Kestrel's cam-switch lamp: lit above ~7,000 rpm-equivalent (72% of the redline)
     const ctx = this.ctx, s = g.s, t = g.tag;
@@ -598,6 +621,20 @@ export class Gauge {
     ctx.fillStyle = on ? '#2a2000' : 'rgba(255,255,255,0.35)';
     ctx.fillText('HI-CAM', t.x, t.y - t.size * 0.08);
   }
+}
+
+/** 1.23: a shift lamp's shape: round, or a hexagon on the Corsair's aircraft display. */
+function lampPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, design: string) {
+  ctx.beginPath();
+  if (design === 'corsair') { hexPath(ctx, x, y, r * 1.08); return; }
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+}
+
+/** The Spectre's LCD bar graph: green, then amber, then red toward the redline (the leading segment brighter). */
+function spectreSeg(f: number, lead: boolean): string {
+  if (f < 0.62) return lead ? '#c8ffd6' : '#3dff7a';
+  if (f < 0.86) return lead ? '#fff0b0' : '#ffd23f';
+  return lead ? '#ffd0c8' : '#ff5a3a';
 }
 
 /** Lamp spots inside a dial's strip box. */

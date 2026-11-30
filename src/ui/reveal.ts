@@ -37,6 +37,14 @@ const ROOMS: Record<string, { wall: [number, number, number]; spot: string; floo
   scamp: { wall: [150, 60, 40], spot: '255,240,226', floor: '#0d0605', rim: '#d6402b' },
   vandal: { wall: [110, 80, 30], spot: '255,214,150', floor: '#0a0805', rim: '#e8b23a' },
   stiletto: { wall: [70, 40, 150], spot: '236,230,255', floor: '#05030e', rim: '#7a3cf0' },
+  // 1.23 Supercar Six: a neon-lit 1980s showroom, a night garage in red, an acid-green hangar, an ice-white lab, a black
+  // vault with a gold rim, a floodlit pit garage
+  spectre: { wall: [150, 30, 60], spot: '255,226,236', floor: '#0e0306', rim: '#ff3d7a' },
+  raijin: { wall: [130, 20, 30], spot: '255,240,240', floor: '#0c0304', rim: '#e0202e' },
+  corsair: { wall: [70, 120, 20], spot: '236,255,214', floor: '#050903', rim: '#7ed321' },
+  zephyr: { wall: [40, 120, 150], spot: '236,252,255', floor: '#03090c', rim: '#16c8e0' },
+  nocturne: { wall: [60, 50, 30], spot: '255,240,210', floor: '#050403', rim: '#c9a24a' },
+  vortex: { wall: [150, 60, 15], spot: '255,236,220', floor: '#0d0602', rim: '#ff6a13' },
 };
 
 /**
@@ -190,7 +198,7 @@ export class RevealOverlay {
     if (this.replay || !prev) return `${c.name} · equips parts up to T${c.cap}`;
     // 1.16 a Race Weekend side car: what it is for, not a top-speed race with the car listed before it
     // (1.17: the three Car Mastery side cars too — the car listed before them in CARS is not the one they open beside)
-    if (c.earnedBy === 'weekend' || c.id === 'scamp' || c.id === 'vandal' || c.id === 'stiletto') return `Fits T${c.cap} parts · ${c.handling ?? c.blurb}`;
+    if (c.earnedBy === 'weekend' || c.side) return `Fits T${c.cap} parts · ${c.handling ?? c.blurb}`;
     const s = this.app.game.state;
     const fittedN = Object.keys(s.installed[this.car] ?? {}).length;
     const room = mph(fullTop(this.car)) - mph(fullTop(prev.id));

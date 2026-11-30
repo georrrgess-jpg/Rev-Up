@@ -1,6 +1,6 @@
 // Rev Up — what each rival's car looks like (cosmetic only). A rival's `car` stays its performance class: physics,
 // drivetrain, full top speed and launch control all read it. `look` (on Rival, cloned into the race Racer) picks the
-// body that is drawn, named and voiced instead: one of the twenty opponent-only designs (art in src/render/rivalArt.ts)
+// body that is drawn, named and voiced instead: one of the opponent-only designs (art in src/render/rivalArt.ts)
 // or, for one-make grids where the point is that everyone drives the same model, a roster car with its own build
 // (wheels, livery, finish) so the three cars on the grid still look different. Each look belongs to exactly one
 // performance class, the rival's own, so race balance does not change (tests/art.test.ts checks every pairing).
@@ -61,6 +61,19 @@ export const RIVAL_LOOKS: Record<string, RivalLook> = {
   'rv-varga': { id: 'rv-varga', model: 'Varga Twin-T', art: 'rv-varga', car: 'mako', L: 4.75, trim: '#ff5a1f', paint: '#3a3f47', voice: 'gt', fx: 'mako', blurb: 'Twin-turbo shooting brake: a supercar stance, a long roof, twin side pipes.' },
   'rv-wisp': { id: 'rv-wisp', model: 'Wisp Clubman', art: 'rv-wisp', car: 'ardent', L: 3.9, trim: '#c2202a', paint: '#f4f1e6', voice: 'tuner', fx: 'ardent', blurb: 'Vintage-style club racer: a round barchetta, an aero screen, wire wheels.' },
   'rv-kade': { id: 'rv-kade', model: 'Kade Q4', art: 'rv-kade', car: 'sovereign', L: 4.8, trim: '#ff3df2', paint: '#e6f6f8', voice: 'tempest', fx: 'kade', blurb: 'A four-motor launch car built in a harbour shed: wheelie bar, tall wing, magenta light.' },
+  // 1.23 Supercar Six: twelve more, for the new races' opponents
+  'nx-kei': { id: 'nx-kei', model: 'Pocket Kei', art: 'nx-kei', car: 'junker', L: 3.28, trim: '#e8dcc0', paint: '#5d9b8a', voice: 'kei', fx: 'junker', blurb: 'Square-box kei car: a canvas roll-top roof, fender mirrors, a spare wheel on the tailgate.' },
+  'nx-pickup': { id: 'nx-pickup', model: 'Haybale Ranger', art: 'nx-pickup', car: 'beater', L: 4.26, trim: '#ece6d6', paint: '#b5482e', voice: 'van', fx: 'beater', blurb: 'Little farm pickup with round eyes, a headache rack and two bales of hay in the bed.' },
+  'nx-wagon': { id: 'nx-wagon', model: 'Longroof Estate', art: 'nx-wagon', car: 'hothatch', L: 4.32, trim: '#e0302a', paint: '#3e5c76', voice: 'hothatch', fx: 'hothatch', blurb: 'Hot estate: a family wagon lowered and widened, roof rails, a roof spoiler, twin pipes.' },
+  'nx-sleeper': { id: 'nx-sleeper', model: 'Sleeper Van', art: 'nx-sleeper', car: 'muscle', L: 4.82, trim: '#d9483b', paint: '#8fb3c9', voice: 'vandal', fx: 'muscle', blurb: 'An innocent bakery van. The blower through the bonnet and the fat rear tyres are not.' },
+  'nx-stallion': { id: 'nx-stallion', model: 'Stallion GT', art: 'nx-stallion', car: 'muscle', L: 4.72, trim: '#f4f1e6', paint: '#1f4f8a', voice: 'muscle', fx: 'muscle', blurb: 'Fastback pony car: a long scooped bonnet, a ducktail and twin stripes nose to tail.' },
+  'nx-kaze': { id: 'nx-kaze', model: 'Kaze RX', art: 'nx-kaze', car: 'tuner', L: 4.28, trim: '#f2f2ee', paint: '#c8102e', voice: 'rotary', fx: 'tuner', blurb: 'Smooth rotary coupé: pop-up lamps, a wraparound glasshouse, a full-width tail band.' },
+  'nx-brake': { id: 'nx-brake', model: 'Brake Royale', art: 'nx-brake', car: 'tourer', L: 5.12, trim: '#c9a14a', paint: '#2f4a3a', voice: 'tourer', fx: 'tourer', blurb: 'Shooting-brake grand tourer: an endless bonnet, a long glass roof, chrome and a coachline.' },
+  'nx-gremlin': { id: 'nx-gremlin', model: 'Gravel Gremlin', art: 'nx-gremlin', car: 'rally', L: 3.86, trim: '#f5c518', paint: '#2a63b8', voice: 'scamp', fx: 'rally', blurb: 'Widebody rally hatch: box flares, white gravel wheels, a lamp pod and a big roof spoiler.' },
+  'nx-gt3': { id: 'nx-gt3', model: 'Wingman GT3', art: 'nx-gt3', car: 'gt', L: 4.98, trim: '#ff7a1a', paint: '#22262c', voice: 'gt', fx: 'gt', blurb: 'GT race car: a louvred bonnet, a swan-neck wing, side pipes, a splitter and a number.' },
+  'nx-lmp': { id: 'nx-lmp', model: 'Endura LMP', art: 'nx-lmp', car: 'proto', L: 4.88, trim: '#3df2ff', paint: '#e9ecef', voice: 'proto', fx: 'proto', blurb: 'Closed-cockpit endurance prototype: tall arches, a bubble canopy, a shark fin, a full-width wing.' },
+  'nx-monaco': { id: 'nx-monaco', model: 'Monaco ’62', art: 'nx-monaco', car: 'vireo', L: 4.22, trim: '#f2c230', paint: '#1f5f9e', voice: 'stiletto', fx: 'vireo', blurb: '1960s racing GT: a painted nose, covered lamps, bonnet straps, wire wheels and a roundel.' },
+  'nx-volt': { id: 'nx-volt', model: 'Volt Arrow', art: 'nx-volt', car: 'tempest', L: 4.66, trim: '#3df2ff', paint: '#f2f4f6', voice: 'tempest', fx: 'tempest', blurb: 'Electric hypercar: a teardrop canopy, a flow-through flank, a split rear wing, light bars.' },
 
   // ---- roster bodies with their own builds (one-make grids, and characters whose car is the point)
   'tb-nell': build('tb-nell', 'Tapeback 1.1 “Three-in-One”', 'junker', '#5e7d4a', '#2a2c30', { restore: 2, wheel: 'dish', livery: 'twotone' }, 'Built from three Tapebacks: straight panels, deep-dish wheels.'),

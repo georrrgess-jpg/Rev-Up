@@ -161,6 +161,37 @@ export const ENGINES: Record<string, EngineSpec> = {
   stiletto: { layout: 'V12 flat-plane, high-rev', cyl: 12, tilt: 0.45, odd: 0.3, sub: 0.02, subRatio: 0.5, lope: 0, lopeRatio: 0.25,
     cut: [1250, 5000], q: 1.0, formants: [[850, 4, 1.6], [3300, 3, 2]], drive: 1.9, rasp: 0.16, raspHz: 3600, crackle: 0.12, gain: 2.3,
     fire: 'even', banks: 2, pulse: 4.5, rough: 0.015, pipe: [2.9, 0.38], induct: 0.45 },
+  // ---- 1.23 Supercar Six
+  // Spectre 88: a flat-plane twin-turbo V8 (each bank an even four: a hard, flat bark, no burble), muffled a little by
+  // the turbos: a big rising whistle, a chattering flutter on every lift and pops off the throttle — a 1980s poster car
+  spectre: { layout: 'V8 flat-plane twin-turbo', cyl: 8, tilt: 0.72, odd: 0.38, sub: 0.05, subRatio: 0.5, lope: 0.03, lopeRatio: 0.25,
+    cut: [760, 3300], q: 1.4, formants: [[260, 5, 1.4], [980, 4, 1.6], [2600, 2, 2]], drive: 2.6, rasp: 0.24, raspHz: 2200, turbo: 1.05, turboHz: [2100, 4600], flutter: true, crackle: 0.55, gain: 1.95,
+    fire: 'flatplane', banks: 2, pulse: 7.5, rough: 0.05, pipe: [4.4, 0.42], induct: 0.3 },
+  // Raijin RZ: a hybrid twin-turbo V6 — a hard, even six with a turbo hiss over it and an electric whine from the front
+  // motors that climbs with the revs (the hybrid fill), little crackle
+  raijin: { layout: 'V6 twin-turbo hybrid, AWD', cyl: 6, tilt: 0.58, odd: 0.42, sub: 0.04, subRatio: 0.5, lope: 0.02, lopeRatio: 0.25,
+    cut: [1050, 4300], q: 1.2, formants: [[720, 4, 1.8], [2500, 3, 2.2]], drive: 2.3, rasp: 0.22, raspHz: 3000, turbo: 0.6, turboHz: [2800, 4700], whine: 0.62, whineRatio: 9.2, crackle: 0.22, gain: 2.2,
+    fire: 'even', banks: 2, pulse: 5.5, rough: 0.03, pipe: [3.4, 0.36], induct: 0.35 },
+  // Corsair SV12: a naturally aspirated V12 to 9,600 rpm — the shriek: very short, glassy pulses, hollow odd orders, a
+  // wide-open intake right behind your head and a crackle of drama on every lift; no turbo, no whine
+  corsair: { layout: 'V12 naturally aspirated, high-rev', cyl: 12, tilt: 0.4, odd: 0.45, sub: 0.02, subRatio: 0.5, lope: 0, lopeRatio: 0.25,
+    cut: [1300, 5200], q: 1.4, formants: [[950, 5, 2], [3400, 4, 2.4]], drive: 2.6, rasp: 0.3, raspHz: 3900, crackle: 0.5, gain: 2.2,
+    fire: 'even', banks: 2, pulse: 3.8, rough: 0.015, pipe: [2.7, 0.46], induct: 0.65 },
+  // Zephyr E-One: two motors and a two-speed box — a pure, high motor tone with a bright inverter whine and a whistle
+  // that rises with load; no pulses, no crackle, and its one shift is a soft step, not a crack
+  zephyr: { layout: 'Twin electric motors, two-speed', cyl: 6, tilt: 1.6, odd: 0, sub: 0, subRatio: 0.5, lope: 0, lopeRatio: 0.25,
+    cut: [1500, 5000], q: 0.6, formants: [[1800, 3, 1.4]], drive: 0.5, rasp: 0.04, raspHz: 5000, turbo: 0.25, turboHz: [4200, 4800], whine: 1.05, whineRatio: 8.4, gain: 1.85,
+    fire: 'electric', banks: 2, pulse: 4, rough: 0, pipe: [3, 0.1], induct: 0 },
+  // Nocturne GT: a quad-turbo W16 — a deep, dense, even hum (sixteen pulses a cycle blur into one note), darkened by
+  // four turbos that whoosh and sigh on every lift; very little crackle, all mass and pressure
+  nocturne: { layout: 'W16 quad-turbo', cyl: 16, tilt: 1.0, odd: 0.12, sub: 0.14, subRatio: 0.25, lope: 0, lopeRatio: 0.25,
+    cut: [520, 2700], q: 1.1, formants: [[170, 5, 1.2], [620, 4, 1.4], [1900, 2, 1.6]], drive: 2.0, rasp: 0.12, raspHz: 1400, turbo: 1.15, turboHz: [1500, 3900], crackle: 0.12, gain: 2.1,
+    fire: 'even', banks: 2, pulse: 9, rough: 0.02, pipe: [5.6, 0.42], induct: 0.25 },
+  // Vortex RS: a race V10 through open pipes — the track scream: razor pulses, hard odd orders, loud intake, straight-
+  // cut gear whine from the dog box and bangs on every downshift
+  vortex: { layout: 'V10 race, open pipes', cyl: 10, tilt: 0.42, odd: 0.6, sub: 0.1, subRatio: 0.2, lope: 0.03, lopeRatio: 0.1,
+    cut: [1250, 5200], q: 1.6, formants: [[820, 5, 2.2], [3100, 4, 2.6]], drive: 3.2, rasp: 0.38, raspHz: 3700, crackle: 0.75, gain: 2.0,
+    fire: 'even', banks: 2, pulse: 4.2, rough: 0.03, pipe: [2.8, 0.48], induct: 0.55, gearWhine: 0.6 },
 
   // ---- voices for the opponent-only cars (src/data/rivalCars.ts RIVAL_LOOKS → voice); pitch follows the rival's class
   // Pellet K-Van / Mote 660: a tiny buzzing kei triple

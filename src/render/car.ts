@@ -5,6 +5,7 @@ import { type KitAnchors, type KitCtx, computeAnchors, kitDecals, kitGlass, kitG
 import { type Kit, FLAME_COLOURS, KIT_SLOT_IDS, isSuperLook, kitColour } from '../data/kit';
 import type { Tier } from '../data/masteryTiers';
 import { MASTERY } from '../data/mastery';
+import { SIX_ART, SIX_RACE_RIMS, SIX_RIMS, SIX_RIM_TONE, type SixKit, type SixRim } from './supercarSix'; // 1.23 Supercar Six
 import { type SigArt, blitSigRim, drawSigFlame, drawSigRim, drawSigRimRace, isSig, sigArt, sigRimArt } from './masteryKit'; // 1.18 Mastery Tiers
 const RIVAL_ART = { ...RIVAL_ONLY, ...VARIANT_ART }; // 1.10 Redline: lookups below see both; RIVAL_ART_IDS stays rivals only
 
@@ -25,7 +26,8 @@ export type V = [number, number, number?, string?];
 interface WheelStyle { kind: 'steel' | 'cover' | 'sport' | 'dish' | 'center' | 'aero' | 'gravel' | 'race' | 'forged' | 'split' | 'blade' | 'mag' | 'fan' | 'disc' | 'mesh' | 'multi' | 'mono' | 'deep'
   /** 1.16 Night Shift: the Wisp's cream dimple discs and the Monsoon's deep lip dish */ | 'dimple' | 'lipdish'
   /** 1.17 Car Mastery: the Scamp's white pepperpots, the Vandal's gold five-slots, the Stiletto's twin-needle spokes */ | 'pot' | 'slot' | 'needle'
-  /** 1.18 Mastery Tiers: the car's exclusive forged rim (design and finish in `sig`) */ | 'sig'; rim: number; tire: string; side?: string; caliper?: string; rimCol?: string;
+  /** 1.18 Mastery Tiers: the car's exclusive forged rim (design and finish in `sig`) */ | 'sig'
+  /** 1.23 Supercar Six: each new car's own rim (src/render/supercarSix.ts) */ | SixRim; rim: number; tire: string; side?: string; caliper?: string; rimCol?: string;
   /** 1.15: a rim finish colour from the Customize screen (overrides the set's own metal); chrome adds a mirror sheen. */
   fin?: string; chrome?: boolean;
   /** 1.18: the signature forged rim's art (kind 'sig'). */
@@ -301,7 +303,7 @@ const DEFS: Record<string, CarDef> = {
 };
 
 /** Engine bay for the service bay (hood / engine cover): span along the car, layout, cam-cover colour. */
-interface EngineDef { x0: number; x1: number; mid?: boolean; kind: 'i3' | 'i4' | 'i6' | 'v6' | 'v8' | 'v10' | 'v12' | 'e4'; col: string; turbo?: number; hybrid?: boolean; lid?: 'paint' | 'glass' | 'louvre' }
+export interface EngineDef { x0: number; x1: number; mid?: boolean; kind: 'i3' | 'i4' | 'i6' | 'v6' | 'v8' | 'v10' | 'v12' | 'e4'; col: string; turbo?: number; hybrid?: boolean; lid?: 'paint' | 'glass' | 'louvre' }
 const ENGINES: Record<string, EngineDef> = {
   junker: { x0: 2.56, x1: 3.42, kind: 'i3', col: '#59605a' },
   beater: { x0: 3.12, x1: 3.95, kind: 'i4', col: '#3b4f72' },
@@ -329,6 +331,8 @@ const ENGINES: Record<string, EngineDef> = {
 for (const [id, a] of Object.entries(RIVAL_ART)) DEFS[id] = a.def;
 /** Opponent-only bodies: drawn like any car (drawCar with this id), never owned by the player. */
 export const RIVAL_ART_IDS: readonly string[] = Object.keys(RIVAL_ONLY);
+// 1.23 Supercar Six: the six new bodies (src/render/supercarSix.ts) join the tables as first-class player cars
+for (const [id, a] of Object.entries(SIX_ART)) { DEFS[id] = a.def; ENGINES[id] = a.engine; }
 ENGINES.kestrelr = { x0: 2.68, x1: 3.74, kind: 'i4', col: '#e0202e', turbo: 0 }; // 1.10 Redline: the Kestrel R's bay
 const engineFor = (id: string): EngineDef => ENGINES[id] ?? ENGINES.muscle;
 const defFor = (id: string): CarDef => DEFS[id] ?? DEFS.muscle;
@@ -347,11 +351,13 @@ export const FACTORY_LOOKS: Record<string, { paint: string; trim: string }> = {
   wisp: { paint: '#e8e4d8', trim: '#1f8a5b' },
   monsoon: { paint: '#2a3b5c', trim: '#f2b134' },
   scamp: { paint: '#f2f0e6', trim: '#d6402b' }, vandal: { paint: '#1d1d22', trim: '#e8b23a' }, stiletto: { paint: '#e7e9ee', trim: '#7a3cf0' }, // 1.17
+  ...Object.fromEntries(Object.entries(SIX_ART).map(([id, a]) => [id, a.look])), // 1.23
 };
 /** Ids that have their own drawing (the rest fall back to the muscle body). */
-export const ART_CARS = ['junker', 'beater', 'hothatch', 'muscle', 'tourer', 'tuner', 'super', 'rally', 'gt', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest', 'kestrelr' /* 1.10 Redline */, 'wisp', 'monsoon' /* 1.16 Night Shift */, 'scamp', 'vandal', 'stiletto' /* 1.17 Car Mastery */] as const;
+export const ART_CARS = ['junker', 'beater', 'hothatch', 'muscle', 'tourer', 'tuner', 'super', 'rally', 'gt', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest', 'kestrelr' /* 1.10 Redline */, 'wisp', 'monsoon' /* 1.16 Night Shift */, 'scamp', 'vandal', 'stiletto' /* 1.17 Car Mastery */,
+  'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex' /* 1.23 Supercar Six */] as const;
 /** The supercars shown on a turning platform under a spotlight in the Showroom. */
-export const PLATFORM_CARS: readonly string[] = ['vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest'];
+export const PLATFORM_CARS: readonly string[] = ['vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest', 'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'];
 /** Mid-engined cars (engine / motors behind the cabin): the service bay opens the rear cover on these. */
 export const MID_ENGINE_CARS: readonly string[] = Object.keys(ENGINES).filter((id) => ENGINES[id].mid);
 
@@ -368,6 +374,7 @@ const TAILS: Record<string, { x: number; y: number; len: number }> = {
   ardent: { x: 0.06, y: 0.62, len: 0.1 }, meridian: { x: 0.36, y: 0.655, len: 0.7 }, tempest: { x: 0.16, y: 0.74, len: 0.3 },
   wisp: { x: 0.07, y: 0.62, len: 0.07 }, monsoon: { x: 0.05, y: 0.72, len: 0.12 },
   scamp: { x: 0.04, y: 0.86, len: 0.1 }, vandal: { x: 0.04, y: 0.8, len: 0.16 }, stiletto: { x: 0.05, y: 0.58, len: 0.1 },
+  ...Object.fromEntries(Object.entries(SIX_ART).map(([id, a]) => [id, a.tail])), // 1.23
 };
 const tailOf = (id: string) => TAILS[id] ?? RIVAL_ART[id]?.tail ?? TAILS.muscle;
 /** Canvas position of the near-side tail lamp for a car drawn with drawCar(ctx, id, x, y, w, …), plus its length in px. */
@@ -377,7 +384,7 @@ export function tailLampPoint(id: CarId | string, x: number, y: number, w: numbe
 }
 
 /** Height of the headlamp centres on the front plane. */
-const lampY = (id: string) => ({ hothatch: 0.54, junker: 0.59, beater: 0.65, muscle: 0.7, tourer: 0.63, tuner: 0.62, super: 0.5, rally: 0.66, gt: 0.6, proto: 0.5, vireo: 0.44, mako: 0.53, sovereign: 0.42, ardent: 0.55, meridian: 0.53, tempest: 0.5, wisp: 0.49, monsoon: 0.64, scamp: 0.72, vandal: 0.58, stiletto: 0.42 } as Record<string, number>)[id] ?? RIVAL_ART[id]?.lampY ?? 0.65;
+const lampY = (id: string) => ({ hothatch: 0.54, junker: 0.59, beater: 0.65, muscle: 0.7, tourer: 0.63, tuner: 0.62, super: 0.5, rally: 0.66, gt: 0.6, proto: 0.5, vireo: 0.44, mako: 0.53, sovereign: 0.42, ardent: 0.55, meridian: 0.53, tempest: 0.5, wisp: 0.49, monsoon: 0.64, scamp: 0.72, vandal: 0.58, stiletto: 0.42 } as Record<string, number>)[id] ?? SIX_ART[id]?.lampY ?? RIVAL_ART[id]?.lampY ?? 0.65;
 
 // ---------------------------------------------------------------- colour helpers
 
@@ -712,6 +719,7 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
   ctx.translate(wx, cy);
   const k = d.wheel.kind;
   const fin = d.wheel.fin; // 1.15 rim finish (Customize)
+  const six = SIX_RIMS[k as SixRim] as (typeof SIX_RIMS)[SixRim] | undefined;
   const dark = k === 'race' || k === 'aero' || k === 'forged' || k === 'split' || k === 'disc' || k === 'lipdish';
   const braked = k !== 'steel' && k !== 'cover';
   if (!detail && blur >= 0.6 && k === 'sig' && d.wheel.sig) {
@@ -729,9 +737,9 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
     // fully blurred at race speed: spokes cannot be seen, so draw only the smeared disc (cheaper than the rim)
     ctx.fillStyle = '#07080a';
     ctx.beginPath(); ctx.arc(0, 0, R * 1.02, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = fin ? lit(fin, -0.3) : k === 'pot' ? 'rgb(206,206,200)' : k === 'slot' ? 'rgb(176,134,44)' : k === 'needle' ? 'rgb(120,126,136)' : k === 'dimple' ? 'rgb(196,190,172)' : k === 'steel' ? 'rgb(70,74,77)' : k === 'gravel' ? 'rgb(190,192,188)' : k === 'mag' ? 'rgb(122,92,58)' : k === 'fan' ? 'rgb(172,180,190)' : dark ? 'rgb(52,54,60)' : k === 'blade' ? 'rgb(150,154,158)' : 'rgb(96,101,106)';
+    ctx.fillStyle = fin ? lit(fin, -0.3) : six ? SIX_RIM_TONE[k as SixRim][0] : k === 'pot' ? 'rgb(206,206,200)' : k === 'slot' ? 'rgb(176,134,44)' : k === 'needle' ? 'rgb(120,126,136)' : k === 'dimple' ? 'rgb(196,190,172)' : k === 'steel' ? 'rgb(70,74,77)' : k === 'gravel' ? 'rgb(190,192,188)' : k === 'mag' ? 'rgb(122,92,58)' : k === 'fan' ? 'rgb(172,180,190)' : dark ? 'rgb(52,54,60)' : k === 'blade' ? 'rgb(150,154,158)' : 'rgb(96,101,106)';
     ctx.beginPath(); ctx.arc(0, 0, R * 0.92, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = fin ? lit(fin, 0.1) : k === 'pot' ? 'rgb(30,32,36)' : k === 'slot' ? 'rgb(20,21,24)' : k === 'needle' ? 'rgb(122,60,240)' : k === 'dimple' ? 'rgb(232,228,214)' : k === 'lipdish' ? 'rgb(60,64,70)' : k === 'steel' ? 'rgb(120,124,126)' : k === 'gravel' ? 'rgb(232,233,228)' : k === 'race' || k === 'aero' ? (d.wheel.caliper ?? '#888') : k === 'mag' ? 'rgb(176,136,84)' : k === 'disc' ? 'rgb(36,42,50)' : 'rgb(170,176,182)';
+    ctx.fillStyle = fin ? lit(fin, 0.1) : six ? SIX_RIM_TONE[k as SixRim][1] : k === 'pot' ? 'rgb(30,32,36)' : k === 'slot' ? 'rgb(20,21,24)' : k === 'needle' ? 'rgb(122,60,240)' : k === 'dimple' ? 'rgb(232,228,214)' : k === 'lipdish' ? 'rgb(60,64,70)' : k === 'steel' ? 'rgb(120,124,126)' : k === 'gravel' ? 'rgb(232,233,228)' : k === 'race' || k === 'aero' ? (d.wheel.caliper ?? '#888') : k === 'mag' ? 'rgb(176,136,84)' : k === 'disc' ? 'rgb(36,42,50)' : 'rgb(170,176,182)';
     ctx.beginPath(); ctx.arc(0, 0, R * 0.55, 0, Math.PI * 2); ctx.fill();
     if (k === 'disc') { ctx.strokeStyle = d.wheel.caliper ?? '#5ef2ff'; ctx.lineWidth = R * 0.05; ctx.beginPath(); ctx.arc(0, 0, R * 0.86, 0, Math.PI * 2); ctx.stroke(); }
     ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = R * 0.04;
@@ -754,7 +762,7 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
   ctx.beginPath(); ctx.arc(D.x * 0.05, D.y * 0.05, R * 0.94, 0, Math.PI * 2); ctx.fill();
   if (braked) {
     // brake disc (with a machined ring) and caliper sit behind the spokes and do not rotate
-    const big = k === 'race' || k === 'aero' || k === 'forged' || k === 'split' || k === 'blade' || k === 'mag' || k === 'fan' || k === 'disc' || k === 'mesh' || k === 'mono' || k === 'deep' || k === 'multi' || k === 'sig' || k === 'lipdish' || k === 'dimple' || k === 'pot' || k === 'slot' || k === 'needle';
+    const big = k === 'race' || k === 'aero' || k === 'forged' || k === 'split' || k === 'blade' || k === 'mag' || k === 'fan' || k === 'disc' || k === 'mesh' || k === 'mono' || k === 'deep' || k === 'multi' || k === 'sig' || k === 'lipdish' || k === 'dimple' || k === 'pot' || k === 'slot' || k === 'needle' || !!six;
     const disc = ctx.createRadialGradient(-R * 0.2, R * 0.2, R * 0.1, 0, 0, R * 0.8);
     if (big) { disc.addColorStop(0, '#5d6268'); disc.addColorStop(0.6, '#3d4146'); disc.addColorStop(1, '#2a2d31'); } // carbon-ceramic
     else { disc.addColorStop(0, '#9aa1a8'); disc.addColorStop(1, '#4d5258'); }
@@ -790,6 +798,7 @@ function wheel(ctx: CanvasRenderingContext2D, _id: string, d: CarDef, wx: number
     const T = ctx.getTransform();
     if (detail || !blitSigRim(ctx, R, d.wheel.sig, Math.hypot(T.a, T.b))) drawSigRim(ctx, R, d.wheel.sig, detail);
   }
+  else if (six) six(ctx, R, d.wheel, lit, detail); // 1.23 Supercar Six
   else if (k === 'steel') {
     const g = ctx.createRadialGradient(-R * 0.3, R * 0.3, R * 0.1, 0, 0, R);
     g.addColorStop(0, fin ? lit(fin, 0.15) : '#6d7275'); g.addColorStop(1, fin ? lit(fin, -0.35) : '#33383b');
@@ -1235,6 +1244,7 @@ const RACE_RIMS: Record<string, { n: number; w: number; holes?: boolean; twin?: 
   split: { n: 5, w: 0.12, twin: true }, blade: { n: 7, w: 0.14 }, mag: { n: 4, w: 0.26 }, fan: { n: 12, w: 0.08 }, disc: { n: 0, w: 0 },
   mesh: { n: 10, w: 0.08 }, multi: { n: 10, w: 0.09 }, mono: { n: 5, w: 0.2 }, deep: { n: 5, w: 0.18 }, dimple: { n: 4, w: 0.18, holes: true },
   lipdish: { n: 6, w: 0.1, holes: true }, pot: { n: 8, w: 0.16, holes: true }, slot: { n: 5, w: 0.2 }, needle: { n: 7, w: 0.08, twin: true },
+  ...SIX_RACE_RIMS, // 1.23
 };
 
 /** The blurred race wheel's pattern: a few bold spokes (or holes) turning slowly, so each design still reads at speed. */
@@ -1541,6 +1551,7 @@ function nearPanel(c: Ctx) {
     ctx.fillStyle = 'rgba(220,226,230,0.8)'; ctx.fillRect(d.rx + d.r + 0.08, y + 0.004, d.fx - d.rx - 2 * d.r - 0.16, 0.01);
   }
   RIVAL_ART[id]?.body?.(rivalKit(c));
+  if (SIX_ART[id]?.body) { ctx.save(); SIX_ART[id].body!(sixKit(c)); ctx.restore(); } // 1.23
   // shoulder crease highlight following the body
   ctx.strokeStyle = lit(paint, 0.45);
   ctx.globalAlpha = 0.55;
@@ -1688,6 +1699,7 @@ function legendMaterial(c: Ctx) {
 const GLOSS: Record<string, number> = {
   junker: 0.05, beater: 0.4, hothatch: 0.62, muscle: 0.7, tourer: 0.85, tuner: 0.55, super: 0.9, rally: 0.5, gt: 0.78, proto: 0.95,
   vireo: 1, mako: 0.9, sovereign: 1, ardent: 0.85, meridian: 1, tempest: 1, kestrelr: 0.72, wisp: 0.8, monsoon: 0.9, scamp: 0.55, vandal: 0.82, stiletto: 1,
+  ...Object.fromEntries(Object.entries(SIX_ART).map(([id, a]) => [id, a.gloss])), // 1.23
 };
 function glossOf(c: Ctx): number {
   if (c.mat === 'matte') return 0.12;
@@ -1854,7 +1866,8 @@ function liveryCol(c: Ctx): string {
   return lum(c.paint) > 0.5 ? '#15171b' : '#f4f2ec';
 }
 /** Each car's race number when a livery calls for one. */
-const NUMBERS: Record<string, string> = { junker: '11', beater: '4', hothatch: '16', muscle: '45', tourer: '7', tuner: '86', super: '1', rally: '5', gt: '27', proto: '01', vireo: '9', mako: '88', sovereign: '00', ardent: '3', meridian: '12', tempest: 'E4', wisp: '7', monsoon: '23', scamp: '14', vandal: '69', stiletto: '01' };
+const NUMBERS: Record<string, string> = { junker: '11', beater: '4', hothatch: '16', muscle: '45', tourer: '7', tuner: '86', super: '1', rally: '5', gt: '27', proto: '01', vireo: '9', mako: '88', sovereign: '00', ardent: '3', meridian: '12', tempest: 'E4', wisp: '7', monsoon: '23', scamp: '14', vandal: '69', stiletto: '01',
+  ...Object.fromEntries(Object.entries(SIX_ART).map(([id, a]) => [id, a.number])) }; // 1.23
 
 function roundel(c: Ctx, x: number, y: number, r: number, num: string, square = false) {
   const { ctx } = c;
@@ -1962,6 +1975,7 @@ function panelDetails(c: Ctx) {
   const lo = d.sill + 0.05;
   const ra = RIVAL_ART[id];
   if (ra) { ra.side?.(rivalKit(c)); return; }
+  if (SIX_ART[id]) { ctx.save(); SIX_ART[id].side(sixKit(c)); ctx.restore(); return; } // 1.23
   if (id === 'junker' && c.restore >= 2) {
     // restored body: straight panels in one colour, true door seams; brightwork adds a chrome waist strip
     seam(ctx, [[1.24, 0.98], [1.24, 0.5], [1.3, lo]], 0.014);
@@ -2507,7 +2521,7 @@ function sideGlass(c: Ctx) {
 function signatureStripe(c: Ctx) {
   // earned signature finishes add a contrasting accent line under the beltline (hot hatch uses its own stripe)
   const { ctx, d, id } = c;
-  if (RIVAL_ART[id]) return;
+  if (RIVAL_ART[id] || SIX_ART[id]) return;
   if (id === 'hothatch' || id === 'muscle' || id === 'tourer' || id === 'tuner' || id === 'super' || id === 'vireo' || id === 'mako' || id === 'sovereign' || id === 'ardent' || id === 'meridian' || id === 'tempest' || id === 'wisp' || id === 'monsoon') return;
   ctx.fillStyle = c.stripe!;
   ctx.beginPath(); ctx.moveTo(0.06, d.belt - 0.13); ctx.lineTo(d.L - 0.15, d.belt - 0.18); ctx.lineTo(d.L - 0.15, d.belt - 0.22); ctx.lineTo(0.06, d.belt - 0.17); ctx.closePath(); ctx.fill();
@@ -2629,6 +2643,11 @@ function rivalKit(c: Ctx, glow = 0): RivalKit {
     lens: (warm) => (lampOn ? (warm ? '#fff3c9' : '#f2fbff') : warm ? '#e8dcb8' : '#d9e6ea'),
     noWing: kitTakesWing(c.kit),
   };
+}
+
+/** 1.23: the drawing kit for the Supercar Six (src/render/supercarSix.ts): the rival kit plus accent, hood, light, outline. */
+function sixKit(c: Ctx, glow = 0): SixKit {
+  return { ...rivalKit(c, glow), id: c.id, acc: c.stripe ?? c.trim, open: (c.hood ?? 0) > 0, lt: c.lt ?? 0, out: c.g.out };
 }
 
 /** Details on the extruded planes and in front of the near wheels: stripes, scoop, spoiler, bumpers, fascia, flares. */
@@ -2975,6 +2994,7 @@ function frontLayer(c: Ctx, glow: number, brake: boolean) {
   }
   const ra = RIVAL_ART[id];
   if (ra?.top) ra.top(rivalKit(c, glow));
+  if (SIX_ART[id]) { ctx.save(); SIX_ART[id].top(sixKit(c, glow)); ctx.restore(); } // 1.23
   // ---- bumpers: a short extruded lip beyond each end, plus the wrap on the near side
   if (id === 'wisp') {
     // 1.16: green twin stripes nose to tail, the bubble canopy glazed over the top, louvres over the engine
@@ -3333,6 +3353,8 @@ function frontLayer(c: Ctx, glow: number, brake: boolean) {
       fillPts(ctx, quadFP(g, u0, u1, 0.45, 0.462), vio);
     }
     carbon(ctx, quadFP(g, -0.01, 1.01, 0.14, 0.17));
+  } else if (SIX_ART[id]) {
+    ctx.save(); SIX_ART[id].face(sixKit(c, glow)); ctx.restore(); // 1.23
   } else if (ra) {
     ra.face(rivalKit(c, glow));
   } else {
@@ -3505,6 +3527,7 @@ const TRAILS: Record<string, { ys: number[]; len: number; cols: [string, string,
   meridian: { ys: [0.3, 0.36], len: 1.9, cols: ['rgba(245,250,255,0.98)', 'rgba(120,175,255,0.9)', 'rgba(60,110,255,0.4)', 'rgba(40,80,255,0)'] },
   // Tempest: a long electric-cyan light trail (no flame: it has no exhaust)
   tempest: { ys: [0.48], len: 2.8, cols: ['rgba(255,255,255,0.98)', 'rgba(94,242,255,0.92)', 'rgba(120,90,255,0.45)', 'rgba(80,60,255,0)'] },
+  ...Object.fromEntries(Object.entries(SIX_ART).map(([id, a]) => [id, a.trail])), // 1.23
 };
 /** A Perfect boost: every trail shifts to the same gold-white, so it reads at a glance whatever the car. */
 const PERFECT_COLS: [string, string, string, string] = ['rgba(255,255,255,1)', 'rgba(255,244,170,0.98)', 'rgba(255,214,94,0.65)', 'rgba(255,190,70,0)'];

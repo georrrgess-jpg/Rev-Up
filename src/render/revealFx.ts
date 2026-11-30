@@ -1,4 +1,4 @@
-import { carAnchors, carBodyPath } from './car';
+import { carAnchors, carBodyPath, carLengthM } from './car';
 
 // Signature reveal moments for the Circuit supercars, drawn over the cached car in the reveal overlay.
 //   Tempest E4: the light blade powers on from the centre of the nose with an electric arc along the sill.
@@ -8,11 +8,16 @@ import { carAnchors, carBodyPath } from './car';
 //   GT-T (the amber lamps light and the fat exhaust coughs one blue-orange blow-off pop), Scamp R (the roof bar and the
 //   bonnet spots switch on one by one), Vandal SS (the fat rear tyre lights up a burnout: a gold glint along the stripe,
 //   then smoke rolling off the haunch), Stiletto LT (a violet needle of light runs nose to tail and climbs the fin).
+//   1.23 Supercar Six: Spectre 88 (the pop-up lamps flip up and light, a turbo pop on the turn), Raijin RZ (red lightning
+//   crackles down the bolt on the doors, a blue hybrid glow at both wheels), Corsair SV12 (the Y lamps ignite, a green
+//   pulse runs the sill), Zephyr E-One (the light bar grows out from the middle, cyan rings spin up), Nocturne GT (a gold
+//   line traces the shoulder nose to tail, the four exits glow), Vortex RS (wind lines stream over the body and the wing).
 // Reduced motion: no flicker, arcs, smoke or travel — each car gets a single soft, static version of its moment.
 
 export type RevealPhase = 'cover' | 'pull' | 'spot' | 'lights' | 'turn' | 'done';
 
-export const REVEAL_SIGNATURE_CARS: readonly string[] = ['tempest', 'meridian', 'ardent', 'wisp', 'monsoon', 'scamp', 'vandal', 'stiletto'];
+export const REVEAL_SIGNATURE_CARS: readonly string[] = ['tempest', 'meridian', 'ardent', 'wisp', 'monsoon', 'scamp', 'vandal', 'stiletto',
+  'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'];
 
 /** Deterministic noise so the arc flickers without allocating. */
 const n01 = (a: number) => { const x = Math.sin(a * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -33,7 +38,8 @@ export function drawRevealSignature(ctx: CanvasRenderingContext2D, id: string, x
   else if (id === 'monsoon') monsoon(ctx, a, u, phase, t, reduced);
   else if (id === 'scamp') scamp(ctx, a, u, phase, t, reduced);
   else if (id === 'vandal') vandal(ctx, a, u, phase, t, reduced);
-  else stiletto(ctx, a, u, phase, t, reduced);
+  else if (id === 'stiletto') stiletto(ctx, a, u, phase, t, reduced);
+  else six(ctx, id, a, u, phase, t, reduced);
   ctx.restore();
   return phase === 'lights' || phase === 'turn';
 }
@@ -245,4 +251,66 @@ function stiletto(ctx: CanvasRenderingContext2D, a: A, u: number, phase: RevealP
       glowLine(ctx, [{ x: fx0, y: fy0 }, { x: fx0 + u * 0.4 * f, y: fy0 + u * 0.06 * f }], '#b896ff', Math.max(1.5, u * 0.022), reduced ? 0.6 : 1);
     }
   }
+}
+
+/** 1.23 Supercar Six: each new car's moment, placed in car metres (x from the tail, y up). */
+function six(ctx: CanvasRenderingContext2D, id: string, a: A, u: number, phase: RevealPhase, t: number, reduced: boolean) {
+  if (phase === 'spot') return;
+  const ox = a.nose.x - carLengthM(id) * u, gy = a.rear.y + a.rear.r;
+  const M = (x: number, y: number, d = 0) => ({ x: ox + x * u + a.depth.x * d, y: gy - y * u + a.depth.y * d });
+  const p = reduced ? 1 : phase === 'lights' ? Math.min(1, t / 0.7) : 1;
+  const turn = !reduced && phase === 'turn' ? t : -1;
+  const al = reduced ? 0.6 : 1;
+  if (id === 'spectre') {
+    // the pop-ups flip up and light (one after the other), then a turbo pop at the tail on the turn
+    for (const [d, dl] of [[0.21, 0], [0.79, 0.12]] as const) {
+      const on = Math.max(0, Math.min(1, (p * 0.7 - dl) / 0.2));
+      if (on > 0) halo(ctx, M(4.06, 0.7, d).x, M(4.06, 0.7, d).y, u * 0.3, '255,246,214', 0.85 * on * al);
+    }
+    if (turn >= 0 && turn < 0.5) { const e = M(-0.05, 0.3, 0.3), k = 1 - turn / 0.5; halo(ctx, e.x, e.y, u * 0.4 * (0.6 + k), '255,150,60', 0.8 * k); halo(ctx, e.x, e.y, u * 0.18, '120,160,255', 0.7 * k); }
+  } else if (id === 'raijin') {
+    // red lightning crackles back along the bolt on the doors; the hybrid glows blue at both wheels
+    const pts: { x: number; y: number }[] = [];
+    const bolt: [number, number][] = [[3.24, 0.5], [2.84, 0.48], [2.7, 0.56], [2.3, 0.52], [2.16, 0.6], [1.86, 0.57]];
+    const n = Math.max(1, Math.round(p * (bolt.length - 1)));
+    for (let i = 0; i <= n; i++) { const j = reduced ? 0 : (n01(i + Math.floor(t * 30)) - 0.5) * 0.04; pts.push(M(bolt[i][0], bolt[i][1] + j)); }
+    glowLine(ctx, pts, '#ff3a44', Math.max(1.2, u * 0.02), al * (phase === 'done' ? 0.5 : 1));
+    if (turn >= 0 || reduced) for (const w of [a.rear, a.front]) halo(ctx, w.x, w.y, w.r * 1.3, '90,150,255', 0.45 * al * (reduced ? 1 : Math.min(1, turn / 0.3)));
+  } else if (id === 'corsair') {
+    // the Y lamps ignite at the nose, then a green pulse runs the sill from the tail to the nose
+    const c = M(4.56, 0.465), s = u * 0.13;
+    glowLine(ctx, [{ x: c.x - s * 0.7, y: c.y - s * 0.5 }, c, { x: c.x - s * 0.7, y: c.y + s * 0.5 }], '#f2fbff', Math.max(1.2, u * 0.016), p * al);
+    glowLine(ctx, [c, { x: c.x + s * 0.5, y: c.y }], '#f2fbff', Math.max(1.2, u * 0.016), p * al);
+    const g = reduced ? 0.6 : turn >= 0 ? Math.min(1, turn / 0.8) : -1;
+    if (g >= 0) { const h = M(0.3 + 4.2 * g, 0.33); halo(ctx, h.x, h.y, u * 0.35, '160,240,60', 0.7 * al); }
+  } else if (id === 'zephyr') {
+    // the light bar grows out from the centre of the nose, then cyan rings spin up in both wheels
+    const mx = (a.lamp.x + a.lampFar.x) / 2, my = (a.lamp.y + a.lampFar.y) / 2;
+    const hx = ((a.lampFar.x - a.lamp.x) / 2) * p * 1.2, hy = ((a.lampFar.y - a.lamp.y) / 2) * p * 1.2;
+    glowLine(ctx, [{ x: mx - hx, y: my - hy }, { x: mx + hx, y: my + hy }], '#7ff0ff', Math.max(1.5, u * 0.025), al);
+    halo(ctx, mx, my, u * 0.5 * p, '110,240,255', 0.5 * al);
+    if (turn >= 0 || reduced) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#5ef2ff'; ctx.globalAlpha = 0.7 * al; ctx.lineWidth = Math.max(1, u * 0.015);
+      for (const w of [a.rear, a.front]) { const s0 = reduced ? 0 : turn * 9; ctx.beginPath(); ctx.arc(w.x, w.y, w.r * 0.7, s0, s0 + 4.2); ctx.stroke(); }
+      ctx.restore();
+    }
+  } else if (id === 'nocturne') {
+    // a gold line traces the shoulder from the nose back to the tail; on the turn the four exits glow
+    const head = 5.0 - 4.95 * p;
+    glowLine(ctx, [M(5.0, 0.8), M(head, 0.8 + (5.0 - head) * 0.015)], '#ffd98a', Math.max(1.2, u * 0.016), al * (phase === 'done' ? 0.5 : 1));
+    if (turn >= 0 || reduced) for (const d of [0.08, 0.22, 0.78, 0.92]) { const e = M(-0.07, 0.27, d); halo(ctx, e.x, e.y, u * 0.12, '255,200,110', 0.7 * al); }
+  } else {
+    // wind lines stream back over the canopy and the wing, the rain light blinks
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const f = reduced ? 0.5 : ((t * 1.4 + i * 0.17) % 1), y0 = 0.86 + i * 0.06, x = 5.2 - f * 6;
+      ctx.strokeStyle = `rgba(230,240,255,${(reduced ? 0.25 : 0.45 * Math.sin(f * Math.PI)) * al})`; ctx.lineWidth = Math.max(1, u * 0.012);
+      const q0 = M(x, y0 + (x < 0.6 ? 0.45 : 0), 0.5), q1 = M(x - 0.8, y0 + (x < 1.4 ? 0.5 : 0), 0.5);
+      ctx.beginPath(); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q1.x, q1.y); ctx.stroke();
+    }
+    ctx.restore();
+    const blink = reduced || Math.floor(t * 4) % 2 === 0;
+    if (blink) { const r = M(-0.03, 0.42, 0.5); halo(ctx, r.x, r.y, u * 0.18, '255,50,30', 0.8 * al); }
+  }
+  ctx.globalCompositeOperation = 'source-over';
 }

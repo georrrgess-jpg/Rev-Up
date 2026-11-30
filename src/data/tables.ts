@@ -1,7 +1,8 @@
 // Rev Up — data tables. All tuning knobs live here so rules stay data-driven.
 // Values marked "tunable" are referenced by the playthrough test and README.
 import { BEYOND_EVENTS, BEYOND_RIVALS } from './beyond'; // 1.22 Beyond Ten: the endgame ladder (type-only imports back)
-import { CIRCUIT_EVENTS, CIRCUIT_RIVALS, CIRCUIT_TRACKS } from './circuit'; // 1.9 Circuit (Racing workstream; data/circuit.ts imports only types from here)
+import { CIRCUIT_EVENTS, CIRCUIT_RIVALS, CIRCUIT_TRACKS } from './circuit';
+import { MORE_EVENTS, MORE_PACE, MORE_RIVALS, MORE_TRACKS } from './moreRaces'; // 1.23 Supercar Six: more races (type-only imports back) // 1.9 Circuit (Racing workstream; data/circuit.ts imports only types from here)
 import { REDLINE_EVENTS, REDLINE_RIVALS } from './redline'; // 1.10 Redline Series fields (type-only imports back)
 import { RIVAL_SPECIALITY, SPECIALITY_BIAS, WEEKENDS, WEEKEND_EVENTS, WEEKEND_PACE, WEEKEND_RIVALS } from './weekend'; // 1.16 Race Weekends (type-only imports back)
 
@@ -360,7 +361,7 @@ export const DISTRICTS: Record<DistrictId, { name: string; enabled: boolean }> =
   meets: { name: 'Class meets', enabled: true },
   trials: { name: 'Time attack', enabled: true },
   riviera: { name: 'Azure Riviera', enabled: true },
-  neon: { name: 'Neon Skyline', enabled: false },
+  neon: { name: 'Neon Skyline', enabled: true }, // 1.23: the Supercar Six chapter (data/moreRaces.ts)
   desert: { name: 'Desert Proving Ground', enabled: true },
   summit: { name: 'The Summit', enabled: true },
   beyond: { name: 'Beyond Ten', enabled: true }, // 1.22: the Uprated-car endgame (data/beyond.ts)
@@ -528,13 +529,58 @@ export const CARS: CarClass[] = [
     paint: '#e7e9ee', trim: '#7a3cf0', blurb: 'A low, needle-nosed long-tail supercar with a narrow canopy and a tail that runs on forever. Built for precision at speed.',
     offlineRate: 17, rev: { base: 100, peak: 360 }, handling: 'Five tall, close gears: shifted clean, the fastest T9 car on a long road. Late shifts cost it dearly.',
   },
-  // 1.23 Supercar Six placeholders (CARSYS fills these in and enables them)
-  { id: 'spectre', name: 'Supercar', model: 'Spectre 88', district: 'riviera', cap: 9, base: { top: 56, accel: 7.0, grip: 1.3 }, unlock: { rep: 99999, family: 'engine', tier: 9 }, enabled: false, paint: '#d23a2a', trim: '#111', blurb: 'Placeholder.', offlineRate: 17, rev: { base: 100, peak: 360 } },
-  { id: 'raijin', name: 'Supercar', model: 'Raijin RZ', district: 'riviera', cap: 9, base: { top: 56, accel: 7.0, grip: 1.3 }, unlock: { rep: 99999, family: 'engine', tier: 9 }, enabled: false, paint: '#f2f2f2', trim: '#1a1a1a', blurb: 'Placeholder.', offlineRate: 17, rev: { base: 100, peak: 360 } },
-  { id: 'corsair', name: 'Supercar', model: 'Corsair SV12', district: 'riviera', cap: 10, base: { top: 60, accel: 7.6, grip: 1.36 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#2bb34a', trim: '#111', blurb: 'Placeholder.', offlineRate: 18, rev: { base: 100, peak: 360 } },
-  { id: 'zephyr', name: 'Hypercar', model: 'Zephyr E-One', district: 'riviera', cap: 10, base: { top: 60, accel: 7.6, grip: 1.36 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#e6f4ff', trim: '#00b8d4', blurb: 'Placeholder.', offlineRate: 18, rev: { base: 100, peak: 360 } },
-  { id: 'nocturne', name: 'Hypercar', model: 'Nocturne GT', district: 'riviera', cap: 10, base: { top: 60, accel: 7.6, grip: 1.36 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#121318', trim: '#c9a24a', blurb: 'Placeholder.', offlineRate: 18, rev: { base: 100, peak: 360 } },
-  { id: 'vortex', name: 'Track hypercar', model: 'Vortex RS', district: 'riviera', cap: 10, base: { top: 60, accel: 7.6, grip: 1.36 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#ff7a1a', trim: '#1b1b1b', blurb: 'Placeholder.', offlineRate: 18, rev: { base: 100, peak: 360 } },
+  // ---- 1.23 Supercar Six: six late supercars after the Tempest, each a side car off the main ladder (its `after` chains
+  // it to the one before, so the Tempest stays the last main-line car) won in its own event (data/moreRaces.ts
+  // sx-<id>) with Rep and a crafted keystone at its cap. Each is the best car in the game somewhere and loses most
+  // other courses (measured with the race sim, factory builds, clean shifts and Perfect boosts: tests/supercar-six.test.ts):
+  //   Spectre 88 (T9): turbo lag, then a huge surge: the quickest car of all down the Harbor Bridge and the Mesa trap
+  //     when shifted in the boost; a short shift drops the boost and costs it more than any other car.
+  //   Raijin RZ (T9): hybrid AWD: the hardest launch of the T9 cars and the best out of loose, slow corners (the Red
+  //     Canyon, the Port Sprint); runs out of top end on a long straight.
+  //   Corsair SV12 (T10): a screaming V12 on seven close gears: the fastest through fast sweepers (Glacier Pass, the
+  //     Summit Circuit, the Skyline Run); a peaky motor that bogs if you short-shift.
+  //   Zephyr E-One (T10): instant torque and a two-speed box: the quickest out of slow street corners (the Neon Mile,
+  //     the Cliffside Esses); fades at the very top.
+  //   Nocturne GT (T10): quad-turbo W16 and seven tall gears: the highest top speed in the game (the Causeway, the
+  //     Grand Riviera); heavy, the slowest of them in hairpins.
+  //   Vortex RS (T10): the most grip and downforce in the game on six short gears: unbeatable in hairpins and chicanes
+  //     (the Corniche, the Esplanade); the lowest top speed of the T10 cars.
+  {
+    id: 'spectre', name: 'Wedge supercar', model: 'Spectre 88', district: 'riviera', cap: 9,
+    base: { top: 60, accel: 8.0, grip: 1.22 }, unlock: { rep: 28000, family: 'engine', tier: 9, event: 'sx-spectre', after: 'tempest' }, side: true, enabled: true,
+    paint: '#d2232a', trim: '#141414', blurb: 'A 1980s mid-engine wedge: pop-up lamps, slatted side strakes, rear louvres and a wing on stilts. Loud, square and proud of it.',
+    offlineRate: 18, rev: { base: 60, peak: 260 }, handling: 'Twin-turbo V8 with real lag: nothing below the boost, then a huge surge. Shifted in the boost, the fastest car down a drag strip; a short shift drops it.',
+  },
+  {
+    id: 'raijin', name: 'Hybrid coupe', model: 'Raijin RZ', district: 'riviera', cap: 9,
+    base: { top: 52, accel: 9.2, grip: 1.5 }, unlock: { rep: 31000, family: 'turbo', tier: 9, event: 'sx-raijin', after: 'spectre' }, side: true, enabled: true,
+    paint: '#f3f4f6', trim: '#e0202e', blurb: 'A sharp, angular hybrid coupe from the far east of the map: ducktail, canards, white paint and a red lightning strike down each flank.',
+    offlineRate: 18, rev: { base: 85, peak: 330 }, handling: 'Hybrid all-wheel drive: the hardest launch of its tier and the best out of slow, loose corners. Runs out of top end on long straights.',
+  },
+  {
+    id: 'corsair', name: 'V12 supercar', model: 'Corsair SV12', district: 'riviera', cap: 10,
+    base: { top: 60, accel: 8.0, grip: 1.5 }, unlock: { rep: 35000, family: 'engine', tier: 10, event: 'sx-corsair', after: 'raijin' }, side: true, enabled: true,
+    paint: '#7ed321', trim: '#111214', blurb: 'A scissor-door V12 wedge with hexagonal intakes, Y-shaped lamps and a glass engine cover. Acid green over black, all drama.',
+    offlineRate: 19, rev: { base: 110, peak: 400 }, handling: 'A screaming V12 on seven close gears: the fastest car through fast sweepers. Peaky: short-shift it and it bogs.',
+  },
+  {
+    id: 'zephyr', name: 'Electric hypercar', model: 'Zephyr E-One', district: 'riviera', cap: 10,
+    base: { top: 54, accel: 10.0, grip: 1.55 }, unlock: { rep: 40000, family: 'turbo', tier: 10, event: 'sx-zephyr', after: 'corsair' }, side: true, enabled: true,
+    paint: '#eef6fb', trim: '#16c8e0', blurb: 'An electric hypercar under a teardrop canopy, with a light bar the full width of the car. Ice white and cyan, and almost silent.',
+    offlineRate: 19, rev: { base: 130, peak: 440 }, handling: 'Instant torque and a two-speed box: the quickest car out of slow street corners. One shift a race, and it fades at the very top.',
+  },
+  {
+    id: 'nocturne', name: 'Hyper-GT', model: 'Nocturne GT', district: 'riviera', cap: 10,
+    base: { top: 64, accel: 8.6, grip: 1.2 }, unlock: { rep: 46000, family: 'engine', tier: 10, event: 'sx-nocturne', after: 'zephyr' }, side: true, enabled: true,
+    paint: '#101115', trim: '#c9a24a', blurb: 'A stealth front-engined hyper-GT: a bonnet that goes on forever, a long fastback, black paint and fine gold lines.',
+    offlineRate: 20, rev: { base: 55, peak: 240 }, handling: 'Quad-turbo W16 on seven tall gears: the highest top speed in the game. Heavy: the slowest of the late cars in hairpins.',
+  },
+  {
+    id: 'vortex', name: 'Track hypercar', model: 'Vortex RS', district: 'riviera', cap: 10,
+    base: { top: 50, accel: 8.6, grip: 2.0 }, unlock: { rep: 54000, family: 'tires', tier: 10, event: 'sx-vortex', after: 'nocturne' }, side: true, enabled: true,
+    paint: '#ff6a13', trim: '#1a1b1e', blurb: 'A track-only aero hypercar: a giant swan-neck wing, a shark fin, open arches and bare carbon. Not road legal, not sorry.',
+    offlineRate: 20, rev: { base: 120, peak: 420 }, handling: 'The most grip and downforce in the game, on six short gears: unbeatable in hairpins and chicanes. The lowest top speed of its tier.',
+  },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];
 
@@ -845,6 +891,7 @@ export const TRACKS: Record<Track['id'], Track> = {
     ],
   },
   ...CIRCUIT_TRACKS, // 1.9 Circuit courses (src/data/circuit.ts)
+  ...MORE_TRACKS, // 1.23 Neon Skyline courses (src/data/moreRaces.ts)
 };
 
 export const trackLength = (t: Track) => t.segments.reduce((a, s) => a + s.length, 0);
@@ -930,6 +977,7 @@ export const RIVALS: Record<string, Rival> = {
   aurelia: { id: 'aurelia', name: 'Caroline Stern', car: 'sovereign', paint: '#0d0d12', line: 'Hosts the Grand Riviera from the only other Sovereign. Has never seen anyone’s tail lights.', stats: { top: 90.0, accel: 17.0, grip: 2.85 }, boss: true },
   ...CIRCUIT_RIVALS, // 1.9 Circuit rivals (src/data/circuit.ts)
   ...BEYOND_RIVALS, // 1.22 Beyond Ten fields (src/data/beyond.ts)
+  ...MORE_RIVALS, // 1.23 more races' fields (src/data/moreRaces.ts)
 };
 
 export interface RaceEvent {
@@ -1284,6 +1332,7 @@ export const EVENTS: RaceEvent[] = [
     requires: { car: 'stiletto' },
     blurb: 'Stiletto LT only: a kilometre over the lagoon in tall gears. Every shift lands past 150 mph; hit each one on the green and it runs away.',
   },
+  ...MORE_EVENTS, // 1.23 more races (src/data/moreRaces.ts; before the Circuit so a Beyond / Circuit boss stays the finale)
   ...CIRCUIT_EVENTS, // 1.9 Circuit events (src/data/circuit.ts)
   ...BEYOND_EVENTS, // 1.22 Beyond Ten events (src/data/beyond.ts)
 ];
@@ -1345,6 +1394,7 @@ export const RIVAL_PACE: Record<string, number> = {
   // 1.17 one-make races (tests/new-cars-mastery.test.ts): the car shifted on time wins, missed shifts lose, three Tune-ups rescue a missed-shift driver
   'hatch-trial': 1.005, 'stoplight-drag': 0.92, 'boulevard-run': 1.043, // 1.17 unlock races: tuned like the opening races of their stretch
   'cliffside-flick': 1.094, 'smoke-show': 1.123, 'long-tail-run': 0.99,
+  ...MORE_PACE, // 1.23 more races (tests/more-races.test.ts)
 };
 const scaleStats = (st: Rival['stats'], k: number) => ({ top: +(st.top * k).toFixed(3), accel: +(st.accel * k).toFixed(3), grip: +(st.grip * k).toFixed(4) });
 for (const e of EVENTS) {

@@ -31,7 +31,8 @@ export const KIT_SLOTS: readonly { id: KitSlot; name: string; blurb: string }[] 
 export const EARNED_ONLY_SLOTS: readonly KitSlot[] = ['badge'];
 
 /** Cars with the supercar look: carbon sills, LED light blades, a deeper clearcoat and the spotlit platform. */
-export const SUPER_LOOK_CARS: readonly CarId[] = ['super', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest'];
+export const SUPER_LOOK_CARS: readonly CarId[] = ['super', 'proto', 'vireo', 'mako', 'sovereign', 'ardent', 'meridian', 'tempest',
+  'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex' /* 1.23 Supercar Six */];
 export const isSuperLook = (car: CarId | string) => (SUPER_LOOK_CARS as readonly string[]).includes(car);
 
 export interface KitItem {
@@ -173,7 +174,7 @@ export const KIT_SLOT_IDS: readonly KitSlot[] = KIT_SLOTS.map((s) => s.id);
 export function kitFitBlock(item: KitItem, car: CarId): string | null {
   if (item.car && item.car !== car) return 'Signature piece: its own car only'; // 1.17 Car Mastery
   if (item.only === 'super' && !isSuperLook(car)) return 'Supercars only';
-  if (item.slot === 'exhaust' && car === 'tempest') return 'Electric: no exhaust';
+  if (item.slot === 'exhaust' && (car === 'tempest' || car === 'zephyr')) return 'Electric: no exhaust';
   return null;
 }
 

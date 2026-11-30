@@ -14,13 +14,16 @@ import type { CarMastery, EventRecord, GameState, LastResult, LeanOutcome, Part 
 import { mph } from './units';
 import { CAR_PRICE, buyOpen, nextBuyable } from './buyCar'; // 1.17 away-claim cap
 import * as WK from './weekend'; // 1.16 Race Weekends
+import { BLUEPRINT_FINISHES } from '../data/tables';
+import { MORE_FINISHES, MORE_IDS } from '../data/moreRaces'; // 1.23 more races: side events and the new bosses' paints
+for (const f of MORE_FINISHES) if (!BLUEPRINT_FINISHES.some((b) => b.name === f.name)) BLUEPRINT_FINISHES.push(f);
 
 export const PRINTER_BANK_CAP = 10; // printer pauses with this many unopened printer crates
 
 // ---------------- Difficulty ----------------
 
 /** Districts where rivals shift clean (the reference acceleration): from the Coastal Crown onward. */
-const CLEAN_RIVALS: DistrictId[] = ['coastal', 'downtown', 'desert', 'summit', 'riviera'];
+const CLEAN_RIVALS: DistrictId[] = ['coastal', 'downtown', 'desert', 'summit', 'riviera', 'neon'];
 import { partLabel } from './partLabel'; // 1.21 one name per part (signature parts named)
 /** How well an event's rivals shift: 'ordinary' (a beat late) early on, 'clean' from the Coastal Crown onward.
  *  The race setup passes this as `RaceSetup.rivalShift`; a knockout heat uses its parent's. */
@@ -924,19 +927,22 @@ export function recommendedEvent(s: GameState): RaceEvent {
   // 1.10: an optional first win you have finished last in three times or more (no podium yet) is not pushed again
   // while it gates nothing you are chasing: the pick moves on to races that pay Rep, and it stays in the menu
   const gates = new Set(chaseableCars(s).map((c) => c.unlock?.event).filter(Boolean) as string[]);
+  // 1.23 the more-races side events add choice beside the route, never a detour on it: the pick takes one only when it
+  // is the unlock race of a car you are chasing (or opens one); otherwise they wait in the Events list
+  const side = (e: RaceEvent) => MORE_IDS.has(e.id) && !gates.has(e.id) && !EVENTS.some((x) => x.requires.afterWin === e.id && gates.has(x.id));
   const outclassed = (e: RaceEvent) => {
     const r = s.events[e.id];
     return !!r && !r.wins && r.starts >= 3 && r.bestPlace >= 4 && !e.series && !e.knockout
       && !gates.has(e.id) && !EVENTS.some((x) => x.requires.afterWin === e.id && gates.has(x.id));
   };
   // First uncleared event, else boss if unbeaten, else the best-paying open one.
-  const boss = open.find((e) => e.boss && !s.bosses.includes(e.boss.rival) && !struggling(e));
-  const uncleared = open.find((e) => !e.boss && !(s.events[e.id]?.wins) && !struggling(e) && !outclassed(e));
+  const boss = open.find((e) => e.boss && !s.bosses.includes(e.boss.rival) && !struggling(e) && !side(e));
+  const uncleared = open.find((e) => !e.boss && !(s.events[e.id]?.wins) && !struggling(e) && !outclassed(e) && !side(e));
   if (uncleared && (!boss || EVENTS.indexOf(uncleared) < EVENTS.indexOf(boss))) return uncleared;
   if (boss) return boss;
   // After the main route, bring an earlier car back for a class meet it hasn't won yet.
   if (s.owned.includes('muscle')) {
-    const meet = EVENTS.find((e) => e.carOnly && e.carOnly !== s.activeCar && s.owned.includes(e.carOnly) && !(s.events[e.id]?.wins)
+    const meet = EVENTS.find((e) => e.carOnly && !side(e) && e.carOnly !== s.activeCar && s.owned.includes(e.carOnly) && !(s.events[e.id]?.wins)
       && eventUnlocked({ ...s, activeCar: e.carOnly }, e).ok && !struggling(e)); // a meet you keep losing is spaced out too
     if (meet) return meet;
   }
@@ -956,9 +962,9 @@ export function recommendedEvent(s: GameState): RaceEvent {
   const hunt = starHunt.filter((e) => !((s.events[e.id]?.starts ?? 0) >= 3 && placeAt(e) >= 4)).sort((a, b) => placeAt(a) - placeAt(b));
   if (hunt.length) return hunt[0];
   // Repeat races: the best Rep per race, counting the Fresh route bonus, so the pick rotates between routes.
-  const pool = open.filter((e) => !e.boss && !struggling(e) && (s.activeCar === 'muscle' || e.id !== 'foundry-final'));
+  const pool = open.filter((e) => !e.boss && !struggling(e) && !side(e) && (s.activeCar === 'muscle' || e.id !== 'foundry-final'));
   const value = (e: RaceEvent) => e.payout.rep[0] * (isFreshRoute(s, e) ? 1 + FRESH_ROUTE_BONUS : 1) + EVENTS.indexOf(e) * 0.01;
-  return pool.sort((a, b) => value(b) - value(a))[0] ?? open[0];
+  return pool.sort((a, b) => value(b) - value(a))[0] ?? open.find((e) => !side(e)) ?? open[0];
 }
 
 // ---------------- Offline ----------------
@@ -976,7 +982,7 @@ export function stagePurse(s: GameState): { cash: number; event: RaceEvent } {
   let best: RaceEvent = EVENTS[0];
   for (const e of EVENTS) {
     // 1.22 Beyond Ten: the Beyond purses fund the Uprate sink by racing; away earnings and jobs stay at the T10 rate
-    if (!ordinaryEvent(e) || e.requires.cap) continue;
+    if (!ordinaryEvent(e) || e.requires.cap || MORE_IDS.has(e.id)) continue; // (1.23: and the side events)
     const u = eventUnlocked(s, e);
     if ((u.ok || u.switchCar) && e.payout.cash[0] > best.payout.cash[0]) best = e;
   }

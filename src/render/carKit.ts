@@ -492,7 +492,7 @@ function hood(k: KitCtx, A: KitAnchors) {
 
 function exhaust(k: KitCtx, A: KitAnchors) {
   const ex = k.kit.exhaust;
-  if (!ex || k.id === 'tempest') return;
+  if (!ex || k.id === 'tempest' || k.id === 'zephyr') return; // electric: no exhaust
   const { ctx } = k;
   const y = A.tail.y + 0.05;
   const tip = (u: number, r: number, burnt: boolean, square = false) => {
