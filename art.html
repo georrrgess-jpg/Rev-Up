@@ -11,7 +11,7 @@
 </style>
 </head>
 <body>
-<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=mastery">Mastery</a><a href="?sheet=ceremony">Ceremony</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T10</a><a href="?sheet=partsgrid">Parts grid (tiles)</a><a href="?sheet=sigs">Signature parts</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?sheet=roster">Roster</a><a href="?sheet=closeup&car=junker">Close-up</a><a href="?sheet=clusters">Clusters</a><a href="?lit">Lit</a></nav>
+<nav><a href="?">Cars</a><a href="?sheet=liveries">Liveries</a><a href="?sheet=styles">Wheels and paint</a><a href="?sheet=scenes">Scenes</a><a href="?sheet=service">Service bay</a><a href="?sheet=race">Race sizes</a><a href="?sheet=kit">Body kits</a><a href="?sheet=mastery">Mastery</a><a href="?sheet=ceremony">Ceremony</a><a href="?sheet=rims">Rims</a><a href="?sheet=concours">Concours</a><a href="?sheet=parts">Parts T1–T15</a><a href="?sheet=partsgrid">Parts grid (tiles)</a><a href="?sheet=sigs">Signature parts</a><a href="?sheet=beyond">Beyond T9–T15</a><a href="?sheet=bay">Bay</a><a href="?sheet=hero">Hero</a><a href="?sheet=reveal">Reveal FX</a><a href="?sheet=rivals">Rivals</a><a href="?sheet=grids">Rival grids</a><a href="?sheet=roster">Roster</a><a href="?sheet=closeup&car=junker">Close-up</a><a href="?sheet=clusters">Clusters</a><a href="?lit">Lit</a></nav>
 <canvas id="c"></canvas>
 <script type="module">
   // Dev-only art sheet: every car at hero / card / race / thumbnail sizes, plus liveries, wheel sets, materials and race scenery.
@@ -349,16 +349,16 @@
     });
   } else if (sheet === 'parts') {
     // every family × tier × quality, at close-up size (art with its own badge) and at the smallest board size (36 px)
-    const fams = ['engine', 'tires', 'turbo', 'transmission', 'aero'], tiers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-    const band = (t) => (t <= 3 ? 'Street' : t <= 6 ? 'Sport' : t <= 8 ? 'Race' : 'Prototype');
+    const fams = ['engine', 'tires', 'turbo', 'transmission', 'aero'], tiers = Array.from({ length: 15 }, (_, i) => i + 1);
+    const band = (t) => (t <= 3 ? 'Street' : t <= 6 ? 'Sport' : t <= 8 ? 'Race' : t <= 10 ? 'Prototype' : 'Beyond');
     const cell = (f, t, q, px) => `<div title="${f} T${t} ${q}" style="width:${px}px;height:${px}px;background:#222a33;border-radius:${px / 8}px;padding:${px / 16}px;box-sizing:border-box">${partSvg(f, t, q, { badge: true })}</div>`;
-    let html = `<div style="display:grid;grid-template-columns:90px repeat(10,84px);gap:8px;padding:12px;background:#151a20;align-items:center">`;
+    let html = `<div style="display:grid;grid-template-columns:90px repeat(15,84px);gap:8px;padding:12px;background:#151a20;align-items:center">`;
     html += '<b></b>' + tiers.map((t) => `<b style="text-align:center">T${t} · ${band(t)}</b>`).join('');
     for (const f of fams) for (const q of ['std', 'polished', 'mint']) {
       if (q !== 'std' && (f === 'transmission' || f === 'aero')) continue;
       html += `<span>${f}${q === 'std' ? '' : ` · ${q}`}</span>` + tiers.map((t) => cell(f, t, q, 84)).join('');
     }
-    html += '</div><div style="display:grid;grid-template-columns:90px repeat(10,36px);gap:6px;padding:12px;background:#151a20">';
+    html += '</div><div style="display:grid;grid-template-columns:90px repeat(15,36px);gap:6px;padding:12px;background:#151a20">';
     for (const f of fams) html += `<span>${f} 36px</span>` + tiers.map((t) => cell(f, t, 'std', 36)).join('');
     document.body.insertAdjacentHTML('beforeend', html + '</div>');
   } else if (sheet === 'partsgrid') {
@@ -371,14 +371,14 @@
     if (q.has('reduced')) document.body.classList.add('reduced');
     const fams = ['engine', 'tires', 'turbo', 'transmission', 'aero'], qs = ['std', 'polished', 'mint'];
     const sizes = q.get('size') ? [Number(q.get('size'))] : [32, 40, 61, 88];
-    const cues = (t, qq) => (t === 7 && qq === 'std' ? 'over-cap' : t === 4 && qq !== 'mint' ? 'up' : t === 9 ? 'over-cap up' : '');
+    const cues = (t, qq) => (t === 7 && qq === 'std' ? 'over-cap' : (t === 4 || t === 12) && qq !== 'mint' ? 'up' : t === 9 || t === 14 ? 'over-cap up' : '');
     let html = '<div style="padding:12px;background:#151a20;color:#dfe6ec;font:12px system-ui">';
     html += '<h3 style="margin:4px 0 8px">Art ladder (std, 120 px)</h3>';
-    for (const f of fams) html += `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="width:90px">${f}</span>` + Array.from({ length: 10 }, (_, i) => `<img src="${partArtUrl(f, i + 1, 'std')}" width="120" height="120" title="${f} T${i + 1}" style="background:#222a33;border-radius:12px">`).join('') + '</div>';
+    for (const f of fams) html += `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="width:90px">${f}</span>` + Array.from({ length: 15 }, (_, i) => `<img src="${partArtUrl(f, i + 1, 'std')}" width="${q.get('art') ?? 120}" height="${q.get('art') ?? 120}" title="${f} T${i + 1}" style="background:#222a33;border-radius:12px">`).join('') + '</div>';
     for (const px of sizes) {
-      html += `<h3 style="margin:14px 0 8px">Tiles at ${px} px${px < 50 ? ' (cells-sm)' : ''} · cues: T4 ↑, T7 CAP, T9 CAP + ↑</h3><div class="${px < 50 ? 'cells-sm' : ''}"><div class="${px < 36 ? 'tray' : ''}" style="display:grid;grid-template-columns:110px repeat(10,${px}px);gap:${Math.max(4, px / 8)}px;align-items:center">`;
+      html += `<h3 style="margin:14px 0 8px">Tiles at ${px} px${px < 50 ? ' (cells-sm)' : ''} · cues: T4 ↑, T7 CAP, T9 CAP + ↑, T12 ↑, T14 CAP + ↑</h3><div class="${px < 50 ? 'cells-sm' : ''}"><div class="${px < 36 ? 'tray' : ''}" style="display:grid;grid-template-columns:110px repeat(15,${px}px);gap:${Math.max(4, px / 8)}px;align-items:center">`;
       for (const f of fams) for (const qq of qs) {
-        html += `<span>${f} · ${qq}</span>` + Array.from({ length: 10 }, (_, i) => `<div class="cell" style="position:relative;width:${px}px;height:${px}px;--cell:${px}px">${partTileHtml(f, i + 1, qq, cues(i + 1, qq))}</div>`).join('');
+        html += `<span>${f} · ${qq}</span>` + Array.from({ length: 15 }, (_, i) => `<div class="cell" style="position:relative;width:${px}px;height:${px}px;--cell:${px}px">${partTileHtml(f, i + 1, qq, cues(i + 1, qq))}</div>`).join('');
       }
       html += '</div></div>';
     }
@@ -411,8 +411,41 @@
       html += '</div>';
     }
     if (!q.get('size')) {
-      html += '<h3 style="margin:18px 0 8px">Bare art, T1–T10 (std, 96 px)</h3>';
-      for (const id of ids) html += `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="width:130px">${SIGS[id].name}</span>` + Array.from({ length: 10 }, (_, i) => `<img src="${partArtUrl(SIGS[id].f, i + 1, 'std', id)}" width="96" height="96" title="${id} T${i + 1}" style="background:#222a33;border-radius:10px">`).join('') + '</div>';
+      html += '<h3 style="margin:18px 0 8px">Bare art, T1–T15 (std, 96 px)</h3>';
+      for (const id of ids) html += `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="width:130px">${SIGS[id].name}</span>` + Array.from({ length: 15 }, (_, i) => `<img src="${partArtUrl(SIGS[id].f, i + 1, 'std', id)}" width="96" height="96" title="${id} T${i + 1}" style="background:#222a33;border-radius:10px">`).join('') + '</div>';
+    }
+    document.body.insertAdjacentHTML('beforeend', html + '</div>');
+  } else if (sheet === 'beyond') {
+    // 1.22 Beyond Ten: T9–T15 side by side on the real tile CSS, per family × quality at 88 and 40 px (cells-sm), the
+    // bare art at 120 px, and the signature parts at T11–T15. ?reduced: the reduced-motion look; ?only=<family>.
+    await import('/src/ui/style.css'); await import('/src/ui/css/garage.css'); await import('/src/ui/css/parts.css');
+    c.style.display = 'none';
+    for (const el of [document.documentElement, document.body]) Object.assign(el.style, { height: 'auto', overflow: 'auto', position: 'static', touchAction: 'auto', userSelect: 'auto' });
+    if (q.has('reduced')) document.body.classList.add('reduced');
+    const fams = ['engine', 'tires', 'turbo', 'transmission', 'aero'].filter((f) => !q.get('only') || f === q.get('only')), qs = ['std', 'polished', 'mint'];
+    const tiers = [9, 10, 11, 12, 13, 14, 15], names = { 9: 'Plasma', 10: 'Prism', 11: 'Obsidian', 12: 'Fusion', 13: 'Quartz', 14: 'Antimatter', 15: 'Singularity' };
+    const tile = (px, f, t, qq, x, cue = '') => `<div class="cell" style="position:relative;width:${px}px;height:${px}px;--cell:${px}px">${partTileHtml(f, t, qq, cue, '', x)}</div>`;
+    const sec = q.get('sec');
+    let html = '<div style="padding:12px;background:#151a20;color:#dfe6ec;font:12px system-ui">';
+    if (!sec || sec === 'tiles') for (const px of [88, 40]) {
+      const gap = Math.max(4, px / 8);
+      html += `<h3 style="margin:10px 0 8px">T9–T15 tiles at ${px} px${px < 50 ? ' (cells-sm)' : ''}</h3><div class="${px < 50 ? 'cells-sm' : ''}"><div style="display:grid;grid-template-columns:110px repeat(7,${px}px);gap:${gap}px;align-items:center">`;
+      html += '<span></span>' + tiers.map((t) => `<b style="text-align:center;font-size:${px < 50 ? 9 : 12}px">T${t}${px < 50 ? '' : ` ${names[t]}`}</b>`).join('');
+      for (const f of fams) for (const qq of qs) html += `<span>${f} · ${qq}</span>` + tiers.map((t) => tile(px, f, t, qq, undefined, px < 50 && t === 13 && qq === 'std' ? 'over-cap up' : '')).join('');
+      html += '</div></div>';
+    }
+    if (!sec || sec === 'art') {
+      html += '<h3 style="margin:16px 0 8px">Bare art T9–T15 (std, 120 px)</h3>';
+      for (const f of fams) html += `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="width:110px">${f}</span>` + tiers.map((t) => `<img src="${partArtUrl(f, t, 'std')}" width="120" height="120" title="${f} T${t}" style="background:#222a33;border-radius:12px">`).join('') + '</div>';
+    }
+    if (!sec || sec === 'sigs') for (const px of [88, 40]) {
+      const gap = Math.max(4, px / 10);
+      html += `<h3 style="margin:16px 0 8px">Signature parts T10–T15 at ${px} px · std ×6, then T15 polished · mint</h3><div class="${px < 50 ? 'cells-sm' : ''}">`;
+      for (const id of SIG_IDS) {
+        html += `<div style="display:flex;gap:${gap}px;align-items:center;margin-bottom:${gap}px"><span style="width:130px">${SIGS[id].name}</span>`;
+        html += [10, 11, 12, 13, 14, 15].map((t) => tile(px, SIGS[id].f, t, 'std', id)).join('') + `<span style="width:${gap * 2}px"></span>` + tile(px, SIGS[id].f, 15, 'polished', id) + tile(px, SIGS[id].f, 15, 'mint', id) + '</div>';
+      }
+      html += '</div>';
     }
     document.body.insertAdjacentHTML('beforeend', html + '</div>');
   } else if (sheet === 'bay') {

@@ -15,6 +15,11 @@ import { SIGS, isSigId, type SigId } from '../data/signature';
 // Each family keeps one silhouette at every tier (a block with hardware on top, a wheel at a slight angle, a snail
 // scroll with an outlet), so the family reads first at a 40 px cell and the tier second.
 //
+// 1.22 Beyond Ten adds T11–T15 (obsidian → fusion plasma → quartz → antimatter → singularity), each with its own
+// material, hue, hardware, light effect and a mark at the top in place of the T10 crown (see "Beyond Ten" below). The
+// tile classes for them are `tb-5 tx t<tier>` with a tier layer `.bfx` under the art (src/ui/css/parts.css).
+// T1–T10 output is unchanged byte for byte.
+//
 // Quality is never only a tint: Standard is matte; Polished adds a mirror sweep across the part itself (masked to its
 // silhouette) and a white glint; Mint a warm gold sweep and gold sparkles. The tile adds the frame and the glyph
 // (diamond = Polished, star = Mint; src/ui/css/parts.css).
@@ -23,24 +28,30 @@ import { SIGS, isSigId, type SigId } from '../data/signature';
 // in an <img>, so a board cell is one image node, the browser keeps one raster per size and device pixel ratio, and
 // gradient ids never clash between tiles.
 
-/** Tier identity colour (index = tier): iron, copper, blue steel, gold, chrome, teal titanium, violet, crimson, plasma, prism. */
-export const METAL = ['#000', '#8d8478', '#c0763e', '#7fa7c9', '#e5b94c', '#eef1f4', '#4fd1ad', '#c58cff', '#ff6b7d', '#8af6ff', '#ffffff'];
-export const METAL_DARK = ['#000', '#4c463f', '#6a3d1d', '#33536e', '#8a6418', '#6f7c8c', '#1d6b56', '#5a2f8f', '#7a1626', '#155e74', '#8a8f99'];
+/**
+ * Tier identity colour (index = tier): iron, copper, blue steel, gold, chrome, teal titanium, violet, crimson, plasma,
+ * prism; 1.22 Beyond Ten: molten orange (obsidian), electric blue (plasma), rose (quartz), ultraviolet (antimatter),
+ * white gold (singularity).
+ */
+export const METAL = ['#000', '#8d8478', '#c0763e', '#7fa7c9', '#e5b94c', '#eef1f4', '#4fd1ad', '#c58cff', '#ff6b7d', '#8af6ff', '#ffffff', '#ff7a2a', '#4d9dff', '#ff7ad1', '#a46bff', '#ffe7a3'];
+export const METAL_DARK = ['#000', '#4c463f', '#6a3d1d', '#33536e', '#8a6418', '#6f7c8c', '#1d6b56', '#5a2f8f', '#7a1626', '#155e74', '#8a8f99', '#3b1406', '#0b2a6b', '#7a1f5c', '#1a0b33', '#7a5a12'];
 /** Short material name per tier, for labels and accessibility. */
-export const MATERIAL = ['', 'Iron', 'Copper', 'Blue steel', 'Gold', 'Chrome', 'Titanium', 'Violet alloy', 'Carbon', 'Plasma', 'Prism'];
-/** Tier bands: the build class a tier belongs to (index = band 1–4). */
-export const TIER_BAND = ['', 'Street', 'Sport', 'Race', 'Prototype'];
+export const MATERIAL = ['', 'Iron', 'Copper', 'Blue steel', 'Gold', 'Chrome', 'Titanium', 'Violet alloy', 'Carbon', 'Plasma', 'Prism', 'Obsidian', 'Fusion', 'Quartz', 'Antimatter', 'Singularity'];
+/** Tier bands: the build class a tier belongs to (index = band 1–5). */
+export const TIER_BAND = ['', 'Street', 'Sport', 'Race', 'Prototype', 'Beyond'];
+/** The highest tier the art draws (1.22 Beyond Ten). */
+export const ART_MAX_TIER = 15;
 
-const tierIdx = (t: number) => Math.max(1, Math.min(10, Math.round(t)));
+const tierIdx = (t: number) => Math.max(1, Math.min(ART_MAX_TIER, Math.round(t)));
 export const metalFor = (t: number) => METAL[tierIdx(t)];
 export const metalDarkFor = (t: number) => METAL_DARK[tierIdx(t)];
-/** Band 1–4 for a tier: 1 Street (T1–3), 2 Sport (T4–6), 3 Race (T7–8), 4 Prototype (T9–10). */
-export const bandOf = (t: number) => { const k = tierIdx(t); return k <= 3 ? 1 : k <= 6 ? 2 : k <= 8 ? 3 : 4; };
+/** Band 1–5 for a tier: 1 Street (T1–3), 2 Sport (T4–6), 3 Race (T7–8), 4 Prototype (T9–10), 5 Beyond (T11–15). */
+export const bandOf = (t: number) => { const k = tierIdx(t); return k <= 3 ? 1 : k <= 6 ? 2 : k <= 8 ? 3 : k <= 10 ? 4 : 5; };
 
 /** How large the part is drawn per tier (presence grows with the tier). */
-const SCALE = [0, 0.84, 0.86, 0.88, 0.9, 0.92, 0.94, 0.96, 0.98, 1, 1];
+const SCALE = [0, 0.84, 0.86, 0.88, 0.9, 0.92, 0.94, 0.96, 0.98, 1, 1, 1.01, 1.02, 1.03, 1.04, 1.05];
 /** Strength of the light behind the part per tier (none on the street tiers, a halo at the top). */
-const GLOW = [0, 0, 0, 0.14, 0.2, 0.26, 0.34, 0.42, 0.52, 0.64, 0.78];
+const GLOW = [0, 0, 0, 0.14, 0.2, 0.26, 0.34, 0.42, 0.52, 0.64, 0.78, 0.82, 0.86, 0.9, 0.94, 0.98];
 
 const OL = '#0d1014'; // outline, as the icon set's stroke
 const CYAN = '#8af6ff';
@@ -56,7 +67,9 @@ const f1 = (n: number) => (Math.round(n * 10) / 10).toString();
 
 // ---------------------------------------------------------------- materials
 
-type Mat = 'rust' | 'iron' | 'steel' | 'blk' | 'paint' | 'alu' | 'pal' | 'chrome' | 'carbon' | 'sheen' | 'ti' | 'gold' | 'prism' | 'rubber' | 'oldrubber' | 'glow' | 'shadow';
+type Mat = 'rust' | 'iron' | 'steel' | 'blk' | 'paint' | 'alu' | 'pal' | 'chrome' | 'carbon' | 'sheen' | 'ti' | 'gold' | 'prism' | 'rubber' | 'oldrubber' | 'glow' | 'shadow'
+  // 1.22 Beyond Ten
+  | 'obsid' | 'magma' | 'navy' | 'plasma' | 'quartz' | 'ice' | 'void' | 'uv' | 'astral' | 'core';
 type Stop = [number, string, number?];
 const stops = (s: Stop[]) => s.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a !== undefined ? ` stop-opacity="${a}"` : ''}/>`).join('');
 const lin = (id: string, s: Stop[], x2 = 0.35, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops(s)}</linearGradient>`;
@@ -86,7 +99,7 @@ function colorize(a: string, tint: string, maxL = 1): string {
  * grey and T5 white chrome; T10 is prism and gold.
  */
 const TINTED = new Set<Mat>(['iron', 'steel', 'blk', 'alu', 'pal', 'chrome', 'ti']);
-const TINT = [0, 0, 0.82, 0.85, 0.82, 0, 0.85, 0.88, 0.88, 0.82, 0];
+const TINT = [0, 0, 0.82, 0.85, 0.82, 0, 0.85, 0.88, 0.88, 0.82, 0, 0.8, 0.85, 0.8, 0.8, 0.7];
 /** The hue the art is shaded in: the tier colour, with T3's blue deepened and T9's cyan cooled so they never meet T6's teal or each other. */
 const artHue = (t: number) => (t === 3 ? '#5e8fe0' : t === 9 ? '#7ae6ff' : METAL[t]);
 const tintOf = (t: number) => TINT[t];
@@ -116,9 +129,9 @@ function baseDef(m: Mat, id: string, t: number): string {
     case 'alu': return lin(id, [[0, '#f1f4f6'], [0.5, '#b9c1c9'], [1, '#7c8590']]);
     case 'pal': return lin(id, [[0, '#ffffff'], [0.34, '#d7dfe6'], [0.6, '#8d99a5'], [0.8, '#e2e8ee'], [1, '#a5b0bb']]);
     case 'chrome': return lin(id, [[0, '#ffffff'], [0.28, '#d9e3eb'], [0.47, '#6a7885'], [0.53, '#252e37'], [0.68, '#a2b3c3'], [1, '#f3f7fa']], 0, 1);
-    case 'carbon': { // a coloured weave under clearcoat (T2–T9 take the tier's colour, T10 a violet-black)
-      const base = t >= 10 ? '#1a1524' : tintOf(t) ? mix('#15181c', d, 0.55) : '#15181c';
-      const weave = t >= 10 ? '#4a3a66' : tintOf(t) ? mix('#353b45', c, 0.7) : '#353b45';
+    case 'carbon': { // a coloured weave under clearcoat (T2–T9 and T11+ take the tier's colour, T10 a violet-black)
+      const base = t === 10 ? '#1a1524' : tintOf(t) ? mix('#15181c', d, 0.55) : '#15181c';
+      const weave = t === 10 ? '#4a3a66' : tintOf(t) ? mix('#353b45', c, 0.7) : '#353b45';
       return `<pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="${base}"/><path d="M0 4L4 0M-1 1L1 -1M3 5L5 3" stroke="${weave}" stroke-width="1.3"/></pattern>`;
     }
     case 'sheen': return lin(id, [[0, '#ffffff', 0.42], [0.45, '#ffffff', 0], [1, '#ffffff', 0.1]], 0, 1);
@@ -127,14 +140,27 @@ function baseDef(m: Mat, id: string, t: number): string {
     case 'prism': return lin(id, [[0, '#ff6fc0'], [0.28, '#ffd85a'], [0.52, '#7dffb8'], [0.76, '#6fd0ff'], [1, '#b58cff']], 1, 1);
     case 'rubber': return lin(id, [[0, '#3c3834'], [1, '#121110']]);
     case 'oldrubber': return lin(id, [[0, '#5b534b'], [1, '#26221f']]);
-    case 'glow': return rad(id, [[0, t >= 10 ? '#fff3c4' : c, 1], [0.55, t >= 10 ? '#ffb8e8' : c, 0.35], [1, c, 0]]);
+    case 'glow': return t > 10 ? rad(id, [[0, mix(c, '#ffffff', 0.55), 1], [0.5, c, 0.42], [1, c, 0]])
+      : rad(id, [[0, t >= 10 ? '#fff3c4' : c, 1], [0.55, t >= 10 ? '#ffb8e8' : c, 0.35], [1, c, 0]]);
     case 'shadow': return rad(id, [[0, '#000000', 0.6], [1, '#000000', 0]]);
+    // 1.22 Beyond Ten materials
+    case 'obsid': return lin(id, [[0, '#5b5866'], [0.16, '#24222b'], [0.42, '#0a090d'], [0.7, '#17141c'], [0.84, '#3a3542'], [1, '#08070a']], 0.5, 1); // black volcanic glass
+    case 'magma': return lin(id, [[0, '#fff1b8'], [0.3, '#ffb43a'], [0.62, '#ff5a12'], [1, '#9e1a04']], 0, 1); // molten, white-hot at the top
+    case 'navy': return lin(id, [[0, '#7fa6e8'], [0.25, '#2c4f9e'], [0.6, '#10224f'], [1, '#060d22']]); // deep anodised fusion alloy
+    case 'plasma': return lin(id, [[0, '#ffffff'], [0.3, '#bfeaff'], [0.6, '#4fb4ff'], [1, '#1d4fe0']], 0, 1); // lit plasma
+    case 'quartz': return lin(id, [[0, '#fff0fa'], [0.22, '#ffb1e4'], [0.46, '#e0569f'], [0.58, '#ffc8ec'], [0.8, '#b8397f'], [1, '#ffd9f1']], 1, 1); // rose quartz, facets catching light
+    case 'ice': return lin(id, [[0, '#ffffff'], [0.3, '#ffe6f6'], [0.55, '#c9e9ff'], [0.78, '#fff2c9'], [1, '#e7d4ff']], 1, 0.6); // clear crystal with dispersion
+    case 'void': return lin(id, [[0, '#7a62b4'], [0.18, '#2e1f4c'], [0.5, '#0b0614'], [1, '#22123c']]); // antimatter black, violet sheen
+    case 'uv': return lin(id, [[0, '#f3e6ff'], [0.35, '#c79bff'], [0.7, '#8a3dff'], [1, '#4a10b0']], 0, 1); // ultraviolet energy
+    case 'astral': return lin(id, [[0, '#ffffff'], [0.3, '#fff6dc'], [0.55, '#f4d58a'], [0.75, '#fffaf0'], [1, '#c99a3a']]); // white-gold pearl
+    case 'core': return rad(id, [[0, '#ffffff', 1], [0.35, '#fffbe8', 1], [0.7, '#ffe7a3', 0.85], [1, '#ffb347', 0]]); // a star's white core
   }
 }
 /** Flat stand-ins for id-free icons (family pickers): no gradients, no patterns. */
 const FLAT: Record<Mat, string> = {
   rust: '#7b4227', iron: '#585e65', steel: '#434b55', blk: '#232a31', paint: '', alu: '#b9c1c9', pal: '#c9d2da', chrome: '#c4d0da',
   carbon: '#202329', sheen: 'none', ti: '#9a7ec0', gold: '#f2c14e', prism: '#b58cff', rubber: '#24211e', oldrubber: '#3d3833', glow: 'none', shadow: 'none',
+  obsid: '#16141b', magma: '#ff7a2a', navy: '#1a3577', plasma: '#7fd0ff', quartz: '#f08ac8', ice: '#eef4ff', void: '#0d0814', uv: '#a46bff', astral: '#f7e2a8', core: '#ffffff',
 };
 
 /** The drawing context: tier, tier colours, and a material lookup that adds each gradient once. */
@@ -187,6 +213,7 @@ const crown = (k: Ink, x = 32, y = 0) =>
 /** Light behind the part: a disc in the tier's colour; T10 adds prism rays. */
 function backlight(k: Ink): string {
   if (k.flat || !GLOW[k.t]) return '';
+  if (k.t > 10) return `<circle cx="32" cy="34" r="31" fill="${k.u('glow')}" opacity="${GLOW[k.t]}"/>` + beyondFx(k);
   let s = `<circle cx="32" cy="34" r="31" fill="${k.u('glow')}" opacity="${GLOW[k.t]}"/>`;
   if (k.t >= 10) {
     let p = '';
@@ -240,6 +267,7 @@ const frontDrive = (cx: number, cy: number, pul: string, alt: string) =>
   L(`M${cx} ${cy - 4.6}L${cx + 9} ${cy - 9.5}M${cx + 3} ${cy + 3.8}L${cx + 11.5} ${cy - 5}`, '#15181c', 1.6) + C(cx, cy, 4.8, pul, 1.6) + C(cx, cy, 1.6, '#15181c', 0) + C(cx + 10, cy - 8, 3, alt, 1.4);
 
 function engine(k: Ink): string {
+  if (k.t > 10) return engineX(k);
   const { t, u } = { t: k.t, u: (m: Mat) => k.u(m) };
   const o: string[] = [];
   switch (t) {
@@ -371,6 +399,7 @@ function lettering(cx: number, cy: number, r: number, color: string, w: number) 
 }
 
 function tires(k: Ink): string {
+  if (k.t > 10) return tiresX(k);
   const t = k.t, u = (m: Mat) => k.u(m);
   const o: string[] = [];
   const w = [0, 3, 3, 4, 5, 6, 6, 7, 7, 8, 8][t];
@@ -506,6 +535,7 @@ const shield = (cx: number, cy: number, r: number, color: string, w = 3.4, dash 
 const balls = (cx: number, cy: number, r: number) => { let s = ''; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; s += `<circle cx="${f1(cx + Math.cos(a) * r)}" cy="${f1(cy + Math.sin(a) * r)}" r=".7" fill="#fff"/>`; } return s; };
 
 function turbo(k: Ink): string {
+  if (k.t > 10) return turboX(k);
   const t = k.t, u = (m: Mat) => k.u(m);
   const o: string[] = [];
   const dark = '#1d2126';
@@ -571,7 +601,7 @@ function turbo(k: Ink): string {
 // ---------------------------------------------------------------- expansion families (not in drops yet)
 
 /** Body material per tier for the simpler expansion families. */
-const LADDER: Mat[] = ['iron', 'iron', 'paint', 'paint', 'alu', 'pal', 'chrome', 'pal', 'ti', 'chrome', 'prism'];
+const LADDER: Mat[] = ['iron', 'iron', 'paint', 'paint', 'alu', 'pal', 'chrome', 'pal', 'ti', 'chrome', 'prism', 'obsid', 'navy', 'quartz', 'void', 'astral'];
 
 function gear(cx: number, cy: number, r: number, teeth: number, fill: string, hub: string) {
   let p = '';
@@ -592,8 +622,9 @@ function transmission(k: Ink): string {
   o.push(gear(cx, cy, r, 8 + t, body, k.u(t >= 7 ? 'carbon' : 'steel')));
   if (t === 1) o.push(rustSpots([[cx - 7, cy - 5, 1.8], [cx + 6, cy + 6, 1.4]]));
   if (t >= 5) o.push(ring(cx, cy, r * 0.62, k.c, 1.4));
-  o.push(t >= 9 ? glowDot(cx, cy, 3, t >= 10 ? k.u('prism') : CYAN) : C(cx, cy, 3, k.hi, 0));
-  if (t >= 10) o.push(crown(k, 50, 0));
+  if (t > 10) o.push(glowDot(cx, cy, 3, k.c), ornament(k, 50, 0));
+  else o.push(t >= 9 ? glowDot(cx, cy, 3, t >= 10 ? k.u('prism') : CYAN) : C(cx, cy, 3, k.hi, 0));
+  if (t === 10) o.push(crown(k, 50, 0));
   return o.join('');
 }
 
@@ -609,9 +640,351 @@ function aero(k: Ink): string {
     o.push(P(`M5 26Q32 ${14 - t} 59 26L59 32Q32 24 5 32Z`, body, 2));
     if (t >= 7) o.push(P(`M9 18Q32 ${8 - t * 0.5} 55 18L55 21Q32 15 9 21Z`, k.u('carbon'), 1.6));
     if (t >= 6) { const h = t >= 7 ? 26 : 18; o.push(R(1, 36 - h, 5, h, 1.5, k.u('paint'), 1.6), R(58, 36 - h, 5, h, 1.5, k.u('paint'), 1.6)); }
-    if (t >= 9) o.push(L('M7 29.5Q32 22 57 29.5', t >= 10 ? k.u('prism') : CYAN, 2));
-    if (t >= 10) o.push(crown(k, 32, 0));
+    if (t >= 9) o.push(L('M7 29.5Q32 22 57 29.5', t > 10 ? k.c : t >= 10 ? k.u('prism') : CYAN, 2));
+    if (t === 10) o.push(crown(k, 32, 0));
+    else if (t > 10) o.push(ornament(k, 32, 0));
   }
+  return o.join('');
+}
+
+// ---------------------------------------------------------------- 1.22 Beyond Ten (T11–T15)
+//
+// A new era above the prism parts: every tier has its own material, hue and hardware, and its own mark at the top in
+// place of the T10 crown.
+// - T11 Obsidian: black volcanic glass cracked with molten orange veins, magma-hot pipes, embers in the light.
+// - T12 Fusion: deep-blue anodised alloy round a caged plasma core, lightning arcs, a ring of arcs in the light.
+// - T13 Quartz: rose quartz and clear crystal, cut facets and a big gem, refracted beams in the light.
+// - T14 Antimatter: violet-black void with ultraviolet edges, a contained black orb, a dark-matter halo round the tile.
+// - T15 Singularity: white-gold pearl and gold round a white star core with orbiting rings, a starfield behind.
+// Builds evolve past the hybrid V12 (W16 → fusion V16 → crystal V16 → antimatter reactor → singularity core), the
+// wheels go to energy rims and finally float inside the tyre, the turbos become plasma compressors and a black hole.
+
+/** A small seeded random source: the art is identical on every run and build. */
+const rnd = (seed: number) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; };
+/** A molten vein: a hot orange crack with a white-hot core and a soft glow round it. */
+const vein = (d: string, w = 1) => L(d, '#ff4a00', w * 2.8, 0.35) + L(d, '#ff8a1f', w * 1.2) + L(d, '#ffe6a0', w * 0.45);
+/** A lightning arc from (x0, y0) to (x1, y1): n jagged steps of up to `amp` off the line. */
+function boltD(x0: number, y0: number, x1: number, y1: number, n: number, amp: number, r: () => number) {
+  const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+  let d = `M${f1(x0)} ${f1(y0)}`;
+  for (let i = 1; i < n; i++) { const k = i / n, o = (r() - 0.5) * 2 * amp; d += `L${f1(x0 + dx * k + nx * o)} ${f1(y0 + dy * k + ny * o)}`; }
+  return d + `L${f1(x1)} ${f1(y1)}`;
+}
+/** An electric arc: a blue glow, a light body and a white core. */
+const zap = (d: string, w = 1, c = '#4d9dff') => L(d, c, w * 3, 0.3) + L(d, '#bfeaff', w * 1.1) + L(d, '#ffffff', w * 0.45);
+/** A tilted ring (an orbit), drawn as an ellipse outline. */
+const orbit = (cx: number, cy: number, rx: number, ry: number, deg: number, color: string, w: number, op = 1) =>
+  `<ellipse cx="${f1(cx)}" cy="${f1(cy)}" rx="${f1(rx)}" ry="${f1(ry)}" transform="rotate(${deg} ${f1(cx)} ${f1(cy)})" fill="none" stroke="${color}" stroke-width="${w}"${op < 1 ? ` opacity="${op}"` : ''}/>`;
+/** Scattered dots (embers, particles, stars) inside a box, from a seed. */
+function dots(seed: number, n: number, x0: number, y0: number, w: number, h: number, colors: string[], r0: number, r1: number, keep?: (x: number, y: number) => boolean) {
+  const r = rnd(seed);
+  let s = '';
+  for (let i = 0; s.length < n * 80 && i < n * 4; i++) {
+    const x = x0 + r() * w, y = y0 + r() * h, rr = r0 + r() * (r1 - r0);
+    if (keep && !keep(x, y)) continue;
+    s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(rr)}" fill="${colors[i % colors.length]}"/>`;
+    if (s.split('<').length > n) break;
+  }
+  return s;
+}
+/** The black orb of the antimatter tier: a void with an ultraviolet event-horizon rim. */
+const voidOrb = (k: Ink) => k.raw('vo', rad(k.uid + 'vo', [[0, '#000000'], [0.7, '#05020a'], [0.88, '#5a2ab0'], [1, '#e2c8ff']]));
+/** A plasma glow (white → blue → clear). */
+const plasmaGlow = (k: Ink) => k.raw('pg', rad(k.uid + 'pg', [[0, '#ffffff', 1], [0.35, '#bfeaff', 0.95], [0.7, '#4d9dff', 0.55], [1, '#1d4fe0', 0]]));
+/** Deep space (the singularity tier's dark discs). */
+const SPACE = '#0b0a1a';
+
+/** Each Beyond tier's mark over the part, in place of the T10 crown. */
+function ornament(k: Ink, x = 32, y = 0): string {
+  const u = (m: Mat) => k.u(m);
+  switch (k.t) {
+    case 11: // three obsidian shards with molten cores on a magma band
+      return P(`M${x - 9} ${y + 9.5}L${x - 6.8} ${y + 2.6}L${x - 3.6} ${y + 9.5}Z`, u('obsid'), 1.3) + P(`M${x + 9} ${y + 9.5}L${x + 6.8} ${y + 2.6}L${x + 3.6} ${y + 9.5}Z`, u('obsid'), 1.3)
+        + P(`M${x - 4} ${y + 9.5}L${x} ${y - 0.5}L${x + 4} ${y + 9.5}Z`, u('obsid'), 1.4)
+        + vein(`M${x - 6.6} ${y + 5}L${x - 6.2} ${y + 8.6}M${x} ${y + 2.6}L${x - 0.6} ${y + 5.4}L${x + 0.4} ${y + 8.6}M${x + 6.6} ${y + 5}L${x + 6.2} ${y + 8.6}`, 0.8)
+        + R(x - 10, y + 8.6, 20, 2.6, 1.3, u('magma'), 1.2);
+    case 12: // a plasma orb floating in a halo ring
+      return C(x, y + 4.6, 6, plasmaGlow(k), 0) + `<ellipse cx="${x}" cy="${y + 6.4}" rx="9.4" ry="2.6" fill="none" stroke="${OL}" stroke-width="3.4"/>`
+        + `<ellipse cx="${x}" cy="${y + 6.4}" rx="9.4" ry="2.6" fill="none" stroke="${u('plasma')}" stroke-width="1.7"/>` + C(x, y + 4.2, 3.2, u('plasma'), 1.2) + C(x - 0.9, y + 3.3, 1, '#fff', 0);
+    case 13: // a tiara of three crystal prisms
+      return P(`M${x - 7.6} ${y + 10}L${x - 9.4} ${y + 5}L${x - 7} ${y + 2.4}L${x - 4.8} ${y + 5}L${x - 5.8} ${y + 10}Z`, u('ice'), 1.2)
+        + P(`M${x + 7.6} ${y + 10}L${x + 9.4} ${y + 5}L${x + 7} ${y + 2.4}L${x + 4.8} ${y + 5}L${x + 5.8} ${y + 10}Z`, u('ice'), 1.2)
+        + P(`M${x - 2.2} ${y + 10.5}L${x - 3.8} ${y + 3.4}L${x} ${y - 0.6}L${x + 3.8} ${y + 3.4}L${x + 2.2} ${y + 10.5}Z`, u('quartz'), 1.3)
+        + L(`M${x} ${y - 0.2}V${y + 10}M${x - 3.6} ${y + 3.5}H${x + 3.6}`, '#fff', 0.6, 0.7) + glint(x + 3.6, y + 1.6, 2.6, '#ffffff');
+    case 14: // a void orb ringed in ultraviolet
+      return C(x, y + 5, 7, '#a46bff', 0).replace('/>', ' opacity=".28"/>') + C(x, y + 5, 4.4, voidOrb(k), 1.2)
+        + `<ellipse cx="${x}" cy="${y + 5.4}" rx="9.6" ry="2.2" transform="rotate(-12 ${x} ${y + 5.4})" fill="none" stroke="${OL}" stroke-width="3"/>`
+        + orbit(x, y + 5.4, 9.6, 2.2, -12, u('uv'), 1.5) + C(x, y + 5, 1.4, '#000', 0);
+    default: // T15: a radiant eight-point star in a gold ring
+      return C(x, y + 5.4, 7, u('core'), 0) + ring(x, y + 5.4, 5.2, OL, 2.6) + ring(x, y + 5.4, 5.2, u('gold'), 1.4)
+        + `<g transform="rotate(45 ${x} ${y + 5.4})">${glint(x, y + 5.4, 6.4, '#ffe7a3')}</g>` + glint(x, y + 5.4, 8.6, '#ffffff') + C(x, y + 5.4, 1.6, '#fff', 0);
+  }
+}
+
+/** The Beyond tiers' light: the glow plus the tier's own effect (shared with signature parts). */
+function beyondFx(k: Ink): string {
+  const t = k.t, c = 32, cy = 34;
+  switch (t) {
+    case 11: { // embers rising round the part and short molten rays
+      let p = '';
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.3; p += `M${pt(c, cy, 23, a)}L${pt(c, cy, 29.5, a)}`; }
+      return `<path d="${p}" stroke="#ff8a1f" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>`
+        + dots(1101, 14, 2, 4, 60, 58, ['#ffb43a', '#ff7a2a', '#ffe6a0'], 0.45, 1.15, (x, y) => Math.hypot(x - c, y - cy) > 21);
+    }
+    case 12: { // rays and a ring of lightning arcs
+      const r = rnd(1201);
+      let p = '', z = '';
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + 0.2; p += `M${pt(c, cy, i % 2 ? 23 : 21, a)}L${pt(c, cy, 30.5, a)}`; }
+      for (let i = 0; i < 4; i++) {
+        const a0 = (i / 4) * Math.PI * 2 + 0.5, n = 7;
+        z += `M${pt(c, cy, 27, a0)}`;
+        for (let j = 1; j <= n; j++) z += `L${pt(c, cy, 27 + (r() - 0.5) * 3.6, a0 + (j / n) * 0.95)}`;
+      }
+      return `<path d="${p}" stroke="#4d9dff" stroke-width="1.8" stroke-linecap="round" opacity=".5"/>` + zap(z, 0.8);
+    }
+    case 13: { // refracted beams in four colours and a hexagonal halo
+      const cols = ['#ff9ad5', '#ffe07a', '#9dffd0', '#9fd8ff'];
+      let s = '';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.26, w = i % 2 ? 0.05 : 0.08;
+        s += `<path d="M${pt(c, cy, 14, a)}L${pt(c, cy, 33, a - w)}L${pt(c, cy, 33, a + w)}Z" fill="${cols[i % 4]}" opacity=".5"/>`;
+      }
+      let h = ''; for (let i = 0; i < 6; i++) h += `${i ? 'L' : 'M'}${pt(c, cy, 29.5, (i / 6) * Math.PI * 2 + Math.PI / 6)}`;
+      return s + `<path d="${h}Z" fill="none" stroke="#ffb1e4" stroke-width="1" opacity=".7"/>` + glint(9, 12, 3.2, '#ffffff', 0.9) + glint(56, 54, 2.6, '#ffd9f1', 0.9);
+    }
+    case 14: { // a dark-matter halo: a ring of darkness with an ultraviolet horizon, particles falling in
+      const dm = k.raw('dm', rad(k.uid + 'dm', [[0, '#000000', 0], [0.6, '#000000', 0], [0.8, '#030106', 0.8], [0.92, '#7a3dff', 0.85], [1, '#a46bff', 0]]));
+      let p = '';
+      const r = rnd(1401);
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2 + r() * 0.3, r0 = 25 + r() * 4; p += `M${pt(c, cy, r0 + 3.2, a + 0.12)}L${pt(c, cy, r0, a)}`; }
+      return `<circle cx="32" cy="34" r="32" fill="${dm}"/>` + ring(c, cy, 28.6, '#c79bff', 0.7, ' opacity=".8"')
+        + `<path d="${p}" stroke="#d9b8ff" stroke-width=".9" stroke-linecap="round" opacity=".75"/>`;
+    }
+    default: { // T15: a starfield, two orbits and golden rays
+      let p = '';
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; p += `M${pt(c, cy, 22, a)}L${pt(c, cy, 31, a)}`; }
+      return dots(1501, 26, 1, 1, 62, 62, ['#ffffff', '#ffe7a3', '#cfe0ff'], 0.3, 0.95)
+        + `<path d="${p}" stroke="#ffe7a3" stroke-width="1.4" stroke-linecap="round" opacity=".4"/>`
+        + orbit(c, cy, 30, 9.5, -22, '#ffe7a3', 0.8, 0.65) + orbit(c, cy, 30, 9.5, 22, '#fff6dc', 0.6, 0.5)
+        + glint(7, 10, 3.4, '#ffffff') + glint(57, 9, 2.4, '#ffe7a3') + glint(55, 56, 3, '#ffffff', 0.9);
+    }
+  }
+}
+
+function engineX(k: Ink): string {
+  const u = (m: Mat) => k.u(m), o: string[] = [];
+  const runners = (fill: string, core: string, y0 = 17) => { for (const x of [25.4, 28.7, 32, 35.3, 38.6]) o.push(tube(`M${x} ${y0}V25`, 2.2, fill, core, 0.7)); };
+  switch (k.t) {
+    case 11: { // Obsidian W16: a black-glass block cracked with molten veins, magma headers, a lava-lit intake
+      o.push(headers(6, -1, 38, u('magma'), 2.4), headers(58, 1, 38, u('magma'), 2.4));
+      o.push(vblock(k, 5, 59, u('obsid')));
+      o.push(vein('M8 46.5L13.5 42.8L19 45.4L25 41.2L30.5 44.8L36.5 40.8L42.5 44.4L48.5 41.6L56 45.6M19 45.4L20.6 49.4M36.5 40.8L35.6 36.4M48.5 41.6L50.4 48.6'));
+      o.push(vCovers(5, 59, u('obsid'), '#ff7a2a'));
+      runners('#1d1a22', '#ff9a4a');
+      o.push(R(7, 6.5, 50, 13, 6.5, u('obsid'), 2.2), R(7, 6.5, 50, 13, 6.5, u('sheen'), 0));
+      o.push(R(10, 8.4, 44, 9.2, 4.6, '#ff7a2a', 0).replace('/>', ' opacity=".35"/>'), R(12.5, 10, 39, 6, 3, u('magma'), 1.3));
+      o.push(L('M15 12h34', '#fff6d0', 1, 0.8), vein('M9.5 16.5L13 14.5M54.5 9L51 11.5', 0.7));
+      o.push(frontDrive(32, 42, u('magma'), u('obsid')), glowDot(32, 42, 1.4, '#ffe6a0'));
+      break;
+    }
+    case 12: { // Fusion V16: deep-blue alloy round a glass capsule with a caged plasma core and lightning between electrodes
+      o.push(headers(6, -1, 38, u('navy'), 2.4), headers(58, 1, 38, u('navy'), 2.4));
+      o.push(vblock(k, 5, 59, u('navy')), L('M9 46.5h46', '#7fd0ff', 3.4, 0.3), L('M9 46.5h46', '#bfeaff', 1.4));
+      o.push(vCovers(5, 59, u('navy'), '#7fd0ff'));
+      runners('#1a3577', '#bfeaff');
+      o.push(R(9, 6, 46, 14, 7, '#06122e', 2.2));
+      o.push(`<ellipse cx="32" cy="13" rx="19" ry="5.6" fill="${plasmaGlow(k)}"/>`);
+      const r = rnd(1202);
+      o.push(zap(boltD(13, 13, 51, 13, 9, 3, r), 0.9), zap(boltD(14, 12, 50, 14, 7, 2.2, r), 0.6));
+      for (const x of [20, 32, 44]) o.push(L(`M${x} 6.6v12.8`, '#0d1014', 1.6), L(`M${x - 0.6} 6.6v12.8`, '#9ab4d8', 0.6, 0.8)); // the cage bars
+      o.push(R(4.5, 7.5, 6.5, 11, 2.6, u('chrome'), 1.6), R(53, 7.5, 6.5, 11, 2.6, u('chrome'), 1.6), C(32, 13, 2.6, '#ffffff', 0));
+      o.push(R(11, 7.4, 42, 2.4, 1.2, '#ffffff', 0).replace('/>', ' opacity=".35"/>'));
+      o.push(frontDrive(32, 42, u('plasma'), u('navy')), glowDot(32, 42, 1.4, '#bfeaff'));
+      break;
+    }
+    case 13: { // Quartz V16: a rose-quartz block cut in facets, clear crystal cam covers and a brilliant-cut gem in the valley
+      o.push(headers(6, -1, 38, u('quartz'), 2.4), headers(58, 1, 38, u('quartz'), 2.4));
+      o.push(vblock(k, 5, 59, u('quartz')));
+      o.push(L('M4.5 38L17 50M17 31.5L29 50M30 31.5L42 50M44 31.5L56 46M9 31.5L4.5 36', '#ffffff', 0.8, 0.6), L('M21 50L33 31.5M36 50L47 31.5', '#8a1f5c', 0.7, 0.45));
+      o.push(vCovers(5, 59, u('ice'), '#e0569f'));
+      // the gem: crown facets over a deep pavilion
+      o.push(P('M12 14L19 7H45L52 14L32 30Z', u('quartz'), 2.2));
+      o.push(P('M19 7H45L39.5 14H24.5Z', u('ice'), 0.8), P('M12 14L19 7L24.5 14Z', '#ffd9f1', 0.8), P('M52 14L45 7L39.5 14Z', '#c0408a', 0.8));
+      o.push(L('M12 14H52M24.5 14L32 30L39.5 14M18 14L32 30L46 14', '#ffffff', 0.7, 0.75), L('M20 8.4h12', '#ffffff', 1.2, 0.9));
+      o.push(L('M45 9L62 3M47 12L63 11', '#ffe07a', 0.8, 0.75), L('M19 9L2 3M17 12L1 11', '#9fd8ff', 0.8, 0.75));
+      o.push(frontDrive(32, 42, u('ice'), u('quartz')), glint(47, 26, 3, '#ffffff'), glint(16, 40, 2.4, '#ffffff', 0.9));
+      break;
+    }
+    case 14: { // Antimatter reactor: a void-black block with ultraviolet edges, a black orb in a containment ring
+      o.push(headers(6, -1, 38, u('void'), 2.4), headers(58, 1, 38, u('void'), 2.4));
+      o.push(vblock(k, 5, 59, u('void')), L('M9 33.8h46', '#c79bff', 1.2, 0.85), L('M8 46.5h48', '#a46bff', 3.4, 0.3), L('M8 46.5h48', u('uv'), 1.6));
+      o.push(L('M5.6 37L10.4 31.6H53.6L58.4 37', '#d9b8ff', 1, 0.9));
+      o.push(vCovers(5, 59, u('void'), '#a46bff'));
+      o.push(R(10, 13, 4.6, 12, 1.6, u('void'), 1.4), R(49.4, 13, 4.6, 12, 1.6, u('void'), 1.4), L('M12.3 14.5v9M51.7 14.5v9', u('uv'), 1.2));
+      o.push(`<ellipse cx="32" cy="15" rx="21" ry="5.6" transform="rotate(-5 32 15)" fill="none" stroke="${OL}" stroke-width="4.6"/>`, orbit(32, 15, 21, 5.6, -5, u('uv'), 2.6));
+      o.push(C(32, 13, 11, '#a46bff', 0).replace('/>', ' opacity=".25"/>'), C(32, 13, 8.6, voidOrb(k), 1.6));
+      // the front half of the ring passes over the orb (an ellipse's stroke starts at its right end and runs under first)
+      const front = (stroke: string, sw: number) => `<ellipse cx="32" cy="15" rx="21" ry="5.6" transform="rotate(-5 32 15)" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="48.4 60"/>`;
+      o.push(front(OL, 4.6), front(u('uv'), 2.6));
+      o.push(dots(1402, 7, 20, 4, 24, 20, ['#e2c8ff', '#c79bff'], 0.35, 0.8, (x, y) => Math.hypot(x - 32, y - 13) > 9.5));
+      o.push(frontDrive(32, 42, u('uv'), u('void')), glowDot(32, 42, 1.3, '#e2c8ff'));
+      break;
+    }
+    default: { // T15 Singularity core: white-gold pearl and gold, a white star core with an accretion disc and two orbits
+      o.push(headers(6, -1, 38, u('gold'), 2.4), headers(58, 1, 38, u('gold'), 2.4));
+      o.push(vblock(k, 5, 59, u('astral')), L('M9 46.5h46', GOLD, 1.8), L('M9 33.8h46', '#ffffff', 1.3, 0.8));
+      o.push(vCovers(5, 59, u('gold'), '#8a5a0c'));
+      const ad = k.raw('ad', lin(k.uid + 'ad', [[0, '#c99a3a', 0.2], [0.3, '#ffd75e'], [0.5, '#ffffff'], [0.7, '#ffd75e'], [1, '#c99a3a', 0.2]], 1, 0));
+      o.push(C(32, 15, 13, u('core'), 0).replace('/>', ' opacity=".7"/>'));
+      o.push(`<ellipse cx="32" cy="15.5" rx="24" ry="4.2" fill="${OL}" opacity=".55"/>`, `<ellipse cx="32" cy="15.5" rx="23" ry="3.4" fill="${ad}"/>`);
+      o.push(C(32, 14.6, 6.4, u('core'), 0), C(32, 14.6, 3.6, '#ffffff', 0));
+      o.push(orbit(32, 15, 15, 4.4, -30, '#fff6dc', 1, 0.9), orbit(32, 15, 15, 4.4, 30, GOLD, 1, 0.9));
+      o.push(glint(32, 14.6, 10, '#ffffff'), C(46, 9, 1.3, '#ffffff', 0.6), C(18.6, 21, 1.1, GOLD, 0.6));
+      o.push(frontDrive(32, 42, u('gold'), u('astral')), glowDot(32, 42, 1.4, '#ffffff'));
+    }
+  }
+  o.push(ornament(k, 32, 0));
+  return o.join('');
+}
+
+function tiresX(k: Ink): string {
+  const t = k.t, u = (m: Mat) => k.u(m), o: string[] = [];
+  const w = 9, RR = 26, cy = 33, cx = 31 - w / 2, rim = 18.6 + (t - 11) * 0.4, lev = t >= 14;
+  const c = k.c, lit = ['#ffb43a', '#7fd0ff', '#ffb1e4', '#c79bff', '#ffe7a3'][t - 11];
+  // the tyre: back face, tread band, front face (obsidian rubber at T11; a dark energy tyre on the floating tiers)
+  o.push(C(cx + w, cy, RR, '#121010', 2.2));
+  o.push(`<rect x="${f1(cx)}" y="${cy - RR}" width="${w}" height="${2 * RR}" fill="#121010"/>` + L(`M${f1(cx)} ${cy - RR}h${w}M${f1(cx)} ${cy + RR}h${w}`, OL, 2.2));
+  o.push(L(arcD(cx + w * 0.55, cy, RR - 0.4, -1.3, 1.3), lit, 3.6, 0.3), L(arcD(cx + w * 0.55, cy, RR - 0.4, -1.3, 1.3), lit, 1.3)); // a lit tread line
+  o.push(C(cx, cy, RR, t === 11 ? u('obsid') : lev ? u('void') : u('rubber'), 2.2));
+  o.push(L(arcD(cx, cy, RR - 3, -2.75, -1.75), t === 11 ? '#8a8494' : '#8d8780', 2.6, 0.8));
+  o.push(ring(cx, cy, RR - 1.7, OL, 4), ring(cx, cy, RR - 1.7, t === 15 ? u('gold') : lev ? u('uv') : c, 2.2));
+  o.push(lettering(cx, cy, (RR + rim) / 2 + 0.8, lit, 2.4));
+  if (t === 11) o.push(vein(arcD(cx, cy, RR - 4.2, 2.2, 2.75), 0.6), vein(arcD(cx, cy, RR - 4.4, -0.4, 0.15), 0.6));
+  // the floating tiers: a gap of nothing between tyre and rim, particles in it, and a light under the wheel
+  if (lev) {
+    o.push(ring(cx, cy, rim + 2.2, '#000000', 3.6), ring(cx, cy, rim + 2.2, lit, 0.6, ' stroke-dasharray="1 2.4" opacity=".9"'));
+    o.push(`<ellipse cx="${f1(cx + 4)}" cy="61" rx="17" ry="2" fill="${lit}" opacity=".55"/>`);
+  }
+  // calliper on the first three tiers (a hot one, a blue one, a crystal one)
+  if (!lev) o.push(C(cx, cy, rim - 1, t === 11 ? '#2a1208' : t === 12 ? '#0a1838' : '#f6e6f2', 1), pipe(`M${pt(cx, cy, rim - 3, -1)}A${f1(rim - 3)} ${f1(rim - 3)} 0 0 1 ${pt(cx, cy, rim - 3, -0.12)}`, 4.4, t === 11 ? u('magma') : t === 12 ? u('plasma') : u('quartz')));
+  const lip = (fill: string, w2 = 2.6) => ring(cx, cy, rim - 0.8, OL, w2 + 1.6) + ring(cx, cy, rim - 0.8, fill, w2);
+  switch (t) {
+    case 11: { // an obsidian disc with molten-edged twin spokes and a white-hot centre-lock
+      let s = '';
+      for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i / 5) * Math.PI * 2; s += `M${pt(cx, cy, 4, a)}L${pt(cx, cy, rim - 2, a - 0.13)}M${pt(cx, cy, 4, a)}L${pt(cx, cy, rim - 2, a + 0.13)}`; }
+      o.push(ring(cx, cy, rim - 4.4, '#ff7a2a', 1.2, ' stroke-dasharray="1.4 2" opacity=".85"'));
+      o.push(pipe(s, 2.2, u('obsid')), L(s, '#ff8a1f', 0.6, 0.9));
+      o.push(lip(u('obsid')), ring(cx, cy, rim + 0.5, '#ff7a2a', 0.9));
+      o.push(C(cx, cy, 5.2, u('obsid'), 1.6), glowDot(cx, cy, 2.4, u('magma')));
+      break;
+    }
+    case 12: { // a fusion rim: no spokes, a plasma hub throwing lightning to an energy ring
+      o.push(C(cx, cy, rim - 0.5, '#06122e', 1.2), ring(cx, cy, rim - 5, '#4d9dff', 1, ' stroke-dasharray="2 2" opacity=".8"'));
+      o.push(C(cx, cy, 9, plasmaGlow(k), 0));
+      const r = rnd(1203);
+      let z = '';
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.4; z += boltD(cx + Math.cos(a) * 4.6, cy + Math.sin(a) * 4.6, cx + Math.cos(a + 0.3) * (rim - 2), cy + Math.sin(a + 0.3) * (rim - 2), 4, 1.6, r); }
+      o.push(zap(z, 0.7));
+      o.push(lip(u('navy'), 2.8), ring(cx, cy, rim - 0.8, '#bfeaff', 0.8));
+      o.push(C(cx, cy, 5, u('navy'), 1.6), C(cx, cy, 3, u('plasma'), 0.8), C(cx - 0.8, cy - 0.8, 1, '#fff', 0));
+      break;
+    }
+    case 13: { // a clear crystal disc with six cut quartz spokes and a gem centre
+      o.push(C(cx, cy, rim - 0.5, u('ice'), 1.2).replace('/>', ' opacity=".9"/>'));
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 2 + (i / 6) * Math.PI * 2;
+        o.push(P(`M${pt(cx, cy, 4.4, a)}L${pt(cx, cy, 10, a - 0.2)}L${pt(cx, cy, rim - 2, a)}L${pt(cx, cy, 10, a + 0.2)}Z`, u('quartz'), 1.2), L(`M${pt(cx, cy, 5, a)}L${pt(cx, cy, rim - 2.6, a)}`, '#ffffff', 0.6, 0.8));
+      }
+      o.push(lip(u('quartz')), L(arcD(cx, cy, rim - 0.8, -2.6, -1.9), '#ffffff', 1.2, 0.9));
+      let hx = ''; for (let i = 0; i < 6; i++) hx += `${i ? 'L' : 'M'}${pt(cx, cy, 4.8, (i / 6) * Math.PI * 2)}`;
+      o.push(P(hx + 'Z', u('quartz'), 1.4), P(`M${pt(cx, cy, 4.8, Math.PI)}L${pt(cx, cy, 4.8, Math.PI * 4 / 3)}L${pt(cx, cy, 4.8, Math.PI * 5 / 3)}L${pt(cx, cy, 4.8, 0)}Z`, '#ffe6f6', 0), glint(cx + 5, cy - 6, 2.8, '#ffffff'));
+      break;
+    }
+    case 14: { // the floating antimatter rim: a void disc with ultraviolet vanes round a black orb
+      o.push(C(cx, cy, rim, u('void'), 2));
+      let v = '';
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; v += `M${pt(cx, cy, 5.5, a)}Q${pt(cx, cy, 11, a + 0.4)} ${pt(cx, cy, rim - 2.2, a + 0.95)}`; }
+      o.push(L(v, '#a46bff', 2.6, 0.35), L(v, '#d9b8ff', 1));
+      o.push(lip(u('uv'), 2.2));
+      o.push(C(cx, cy, 7.6, '#a46bff', 0).replace('/>', ' opacity=".3"/>'), C(cx, cy, 5.4, voidOrb(k), 1.4), orbit(cx, cy, 8, 2.2, -20, '#d9b8ff', 1));
+      break;
+    }
+    default: { // T15: a deep-space disc with a gold sunburst, a star at the hub and two orbits round it
+      o.push(C(cx, cy, rim, SPACE, 2), dots(1502, 9, cx - rim, cy - rim, rim * 2, rim * 2, ['#ffffff', '#ffe7a3'], 0.3, 0.7, (x, y) => Math.hypot(x - cx, y - cy) < rim - 3));
+      let s = '';
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; s += `M${pt(cx, cy, 6, a)}L${pt(cx, cy, rim - 2.4, a)}`; }
+      o.push(L(s, GOLD, 1.1, 0.85));
+      o.push(lip(u('astral'), 2.8), ring(cx, cy, rim + 0.6, GOLD, 0.9));
+      o.push(orbit(cx, cy, rim + 2.5, 5.4, -32, '#fff6dc', 1, 0.9), orbit(cx, cy, rim + 2.5, 5.4, 32, GOLD, 1, 0.9));
+      o.push(C(cx, cy, 7.5, u('core'), 0), glint(cx, cy, 8, '#ffffff'), C(cx, cy, 2.4, '#ffffff', 0));
+    }
+  }
+  o.push(ornament(k, 32, 0));
+  return o.join('');
+}
+
+function turboX(k: Ink): string {
+  const t = k.t, u = (m: Mat) => k.u(m), o: string[] = [];
+  switch (t) {
+    case 11: { // twin obsidian turbos with molten seams, magma turbine housings and white-hot inlets
+      const s: Scroll = { house: u('obsid'), cover: u('obsid'), inlet: u('magma'), blades: 8, blade: '#3b1406', turbine: u('magma'), ring: '#ff7a2a' };
+      o.push(scroll(21, 46, 13.5, s), shield(21, 46, 13.5, u('magma'), 3.4), scroll(40, 26, 13.5, s), shield(40, 26, 13.5, u('magma'), 3.4));
+      o.push(vein('M30 37L33.5 34L32 31M12 41L9.4 44M47 17.5L51 15.8', 0.8));
+      o.push(R(1, 26, 11, 22, 4.5, u('obsid'), 1.8), vein('M6.5 29v16', 1.1));
+      break;
+    }
+    case 12: { // a big plasma compressor: a deep-blue scroll, a ring of field coils and a plasma vortex in the inlet
+      const cx = 28, cy = 36, r = 19;
+      o.push(scroll(cx, cy, r, { house: u('navy'), cover: u('navy'), inlet: '#06122e', blades: 0, blade: '', turbine: u('navy'), ring: u('plasma') }));
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; o.push(`<g transform="rotate(${f1((a * 180) / Math.PI)} ${cx} ${cy})">${R(cx + r * 0.5, cy - 1.5, 3.4, 3, 0.8, u('plasma'), 0.8)}</g>`); }
+      const ri = r * 0.4;
+      o.push(C(cx, cy, ri, plasmaGlow(k), 0));
+      let sw = '';
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; sw += `M${pt(cx, cy, 1, a)}Q${pt(cx, cy, ri * 0.8, a + 0.9)} ${pt(cx, cy, ri, a + 2)}`; }
+      o.push(L(sw, '#ffffff', 0.9, 0.85));
+      const rr = rnd(1204);
+      o.push(zap(boltD(cx + r + 5, cy - r + 2, 60, 6, 5, 1.8, rr), 0.7), zap(boltD(cx - r + 1, cy + 4, 3, 58, 5, 1.8, rr), 0.7));
+      o.push(C(cx, cy, 2.2, '#ffffff', 0));
+      break;
+    }
+    case 13: { // a crystal compressor: a rose-quartz scroll cut in facets, a clear cover and a cut gem in the inlet
+      const cx = 28, cy = 36, r = 18.5;
+      o.push(scroll(cx, cy, r, { house: u('quartz'), cover: u('ice'), inlet: '#2a0b1f', blades: 0, blade: '', turbine: u('quartz'), ring: u('quartz') }));
+      let f = '';
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * Math.PI * 2; f += `M${pt(cx, cy, r * 0.62, a)}L${pt(cx, cy, r * (0.72 + 0.28 * (i / 10)), a)}`; }
+      o.push(L(f, '#ffffff', 0.7, 0.7));
+      const ri = r * 0.4;
+      let g = ''; for (let i = 0; i < 8; i++) g += `${i ? 'L' : 'M'}${pt(cx, cy, ri, (i / 8) * Math.PI * 2 + Math.PI / 8)}`;
+      o.push(P(g + 'Z', u('quartz'), 1.3));
+      let gi = ''; for (let i = 0; i < 8; i++) gi += `${i ? 'L' : 'M'}${pt(cx, cy, ri * 0.5, (i / 8) * Math.PI * 2 + Math.PI / 8)}`;
+      let sp = ''; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; sp += `M${pt(cx, cy, ri * 0.5, a)}L${pt(cx, cy, ri, a)}`; }
+      o.push(P(gi + 'Z', u('ice'), 0.6), L(sp, '#ffffff', 0.6, 0.8));
+      o.push(L('M44 26L63 18M45 31L63 30', '#ffe07a', 0.8, 0.8), L('M45 28.5L63 24', '#9dffd0', 0.8, 0.8), glint(cx - 3, cy - 3, 3, '#ffffff'));
+      break;
+    }
+    case 14: { // a black-hole compressor: a void scroll with an ultraviolet rim, an accretion swirl falling into the inlet
+      const cx = 28, cy = 36, r = 19;
+      o.push(scroll(cx, cy, r, { house: u('void'), cover: u('void'), inlet: '#000000', blades: 0, blade: '', turbine: u('void'), ring: u('uv') }));
+      o.push(P(volute(cx, cy, r), 'none', 0).replace('fill="none"', `fill="none" stroke="#c79bff" stroke-width="1.3" opacity=".95"`));
+      const ri = r * 0.4;
+      let sw = '';
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; sw += `M${pt(cx, cy, r * 0.58, a)}Q${pt(cx, cy, r * 0.5, a + 0.8)} ${pt(cx, cy, ri * 0.55, a + 1.7)}`; }
+      o.push(L(sw, '#a46bff', 2.4, 0.35), L(sw, '#e2c8ff', 0.8));
+      o.push(ring(cx, cy, r * 0.6, '#a46bff', 1.2), C(cx, cy, ri, voidOrb(k), 1.4), C(cx, cy, ri * 0.55, '#000000', 0));
+      o.push(dots(1403, 8, cx - r, cy - r, r * 2, r * 2, ['#e2c8ff', '#a46bff'], 0.35, 0.8, (x, y) => { const d = Math.hypot(x - cx, y - cy); return d > ri + 1 && d < r * 0.6; }));
+      break;
+    }
+    default: { // T15: a celestial compressor: a white-gold scroll, a star core in a deep-space inlet, two orbits round it all
+      const cx = 28, cy = 36, r = 18.5;
+      o.push(orbit(cx, cy, 27, 7.6, -24, OL, 2.6, 0.6), orbit(cx, cy, 27, 7.6, -24, GOLD, 1.2));
+      o.push(scroll(cx, cy, r, { house: u('astral'), cover: u('gold'), inlet: SPACE, blades: 0, blade: '', turbine: u('gold'), ring: u('astral') }));
+      const ri = r * 0.4;
+      o.push(dots(1503, 6, cx - ri, cy - ri, ri * 2, ri * 2, ['#ffffff', '#ffe7a3'], 0.3, 0.6, (x, y) => Math.hypot(x - cx, y - cy) < ri - 1));
+      o.push(C(cx, cy, ri * 0.75, u('core'), 0), glint(cx, cy, ri * 1.2, '#ffffff'), C(cx, cy, 1.8, '#ffffff', 0));
+      o.push(orbit(cx, cy, 25, 6.4, 18, '#fff6dc', 1, 0.95), C(cx + 23.5, cy + 6.6, 1.6, '#ffffff', 0.8), C(cx - 24, cy + 9.6, 1.3, GOLD, 0.8));
+    }
+  }
+  o.push(ornament(k, 32, 0));
   return o.join('');
 }
 
@@ -630,10 +1003,13 @@ const DRAW: Record<Family, (ink: Ink) => string> = { engine, tires, turbo, trans
 /** Lettering face for maker names (a heavy grotesque wherever the system has one). */
 const FONT = 'Arial Black,Arial,Helvetica,sans-serif';
 /** Signature fittings by tier: brushed alloy → polished alloy → chrome → gold. */
-const sigTrimMat = (t: number): Mat => (t <= 3 ? 'alu' : t <= 6 ? 'pal' : t <= 8 ? 'chrome' : 'gold');
-const sigTrimFlat = (t: number) => (t <= 3 ? '#b9c1c9' : t <= 6 ? '#dde4ea' : t <= 8 ? '#f4f7fa' : GOLD);
+const sigTrimMat = (t: number): Mat => (t > 10 ? BEYOND_TRIM[t - 11] : t <= 3 ? 'alu' : t <= 6 ? 'pal' : t <= 8 ? 'chrome' : 'gold');
+const sigTrimFlat = (t: number) => (t > 10 ? BEYOND_TRIM_FLAT[t - 11] : t <= 3 ? '#b9c1c9' : t <= 6 ? '#dde4ea' : t <= 8 ? '#f4f7fa' : GOLD);
 /** Strength of the maker's light behind a signature part per tier (always lit: a signature is never plain). */
-const SIG_GLOW = [0, 0.22, 0.27, 0.32, 0.4, 0.47, 0.54, 0.63, 0.71, 0.8, 0.88];
+const SIG_GLOW = [0, 0.22, 0.27, 0.32, 0.4, 0.47, 0.54, 0.63, 0.71, 0.8, 0.88, 0.9, 0.92, 0.94, 0.96, 0.98];
+/** 1.22: the Beyond tiers' fittings on signature parts (molten, plasma, crystal, ultraviolet, white gold). */
+const BEYOND_TRIM: Mat[] = ['magma', 'plasma', 'ice', 'uv', 'astral'];
+const BEYOND_TRIM_FLAT = ['#ff9a4a', '#9fd8ff', '#ffe6f6', '#c79bff', '#fff1c4'];
 
 /** Drawing context for one signature part: the maker's colours as enamel gradients and the tier's fittings. */
 interface SP {
@@ -1090,9 +1466,12 @@ function sigBacklight(k: Ink, s: SP): string {
   if (t >= 7) {
     const n = t >= 9 ? 16 : 12;
     let p = '';
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.2; p += `M${pt(32, 34, i % 2 ? 23 : 21, a)}L${pt(32, 34, 28 + (t - 7) + (i % 2 ? 0 : 2), a)}`; }
-    o += `<path d="${p}" stroke="${t >= 10 ? k.u('prism') : s.glow}" stroke-width="${t >= 9 ? 2 : 1.6}" stroke-linecap="round" opacity="${f1(0.3 + (t - 7) * 0.1)}"/>`;
+    const tr = Math.min(t, 10);
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + 0.2; p += `M${pt(32, 34, i % 2 ? 23 : 21, a)}L${pt(32, 34, 28 + (tr - 7) + (i % 2 ? 0 : 2), a)}`; }
+    o += `<path d="${p}" stroke="${t === 10 ? k.u('prism') : s.glow}" stroke-width="${t >= 9 ? 2 : 1.6}" stroke-linecap="round" opacity="${f1(0.3 + (tr - 7) * 0.1)}"/>`;
   }
+  // 1.22 Beyond tiers: the tier's own light joins the maker's (embers, arcs, beams, the dark halo, the starfield)
+  if (t > 10) o += beyondFx(k);
   return o;
 }
 /** The aura (a soft halo in the maker's glow round the silhouette) and the rim light on its lower-right edge. */
@@ -1160,7 +1539,7 @@ function buildSvg(f: Family, t: number, q: Quality, uid: string, badge: boolean,
   const sp = sx ? sigCtx(ink, sx) : undefined;
   const s = SCALE[k];
   const artId = `${uid}art`;
-  const art = sx && sp ? SIG_DRAW[sx](ink, sp) + (k >= 10 ? crown(ink, 32, -1) : '') : DRAW[f](ink);
+  const art = sx && sp ? SIG_DRAW[sx](ink, sp) + (k === 10 ? crown(ink, 32, -1) : k > 10 ? ornament(ink, 32, -1) : '') : DRAW[f](ink);
   const shadow = flat ? '' : `<ellipse cx="32" cy="59" rx="${f1(24 * s)}" ry="3.6" fill="${ink.u('shadow')}"/>`;
   let body = `<g${flat ? '' : ` id="${artId}"`} transform="translate(32 34) scale(${s}) translate(-32 -34)">${art}</g>`;
   if (sp) body = `<g filter="${sigFilter(ink, sp)}">${body}</g>`; // the maker's aura and rim light round the silhouette
@@ -1292,5 +1671,7 @@ export function partTileHtml(f: Family, t: number, q: Quality, extra = '', label
   const k = tierIdx(t), sx = sigOf(x), sd = sx ? SIGS[sx] : undefined;
   const aria = label || `${sd ? `${sd.name}, T${k}` : `T${k} ${FAMILIES[f].name}`}${q !== 'std' ? `, ${qualityName(q)}` : ''}`;
   const sigCls = sx ? ` sig sig-${sx}` : '', sigVars = sd ? `;--sg1:${sd.colors[0]};--sg2:${sd.colors[1]};--sg3:${sd.colors[2]}` : '';
-  return `<div class="part q-${q} fam-${f} tb-${bandOf(k)}${k >= 10 ? ' t10' : ''}${sigCls}${extra ? ` ${extra}` : ''}" style="--metal:${METAL[k]};--fam:${FAMILIES[f].color}${sigVars}" aria-label="${aria}"><img class="part-art" src="${partTileArtUrl(f, k, q, sx)}" data-art="${partArtKey(f, k, q, sx)}" alt="" draggable="false"><span class="tier" aria-hidden="true">${k}</span>${sx ? sigBits(sx) : ''}${ribbon(q)}<span class="fam" aria-hidden="true"></span></div>`;
+  // 1.22 Beyond tiers: `tx t<k>` and a tier layer (.bfx) under the art
+  const tierCls = k === 10 ? ' t10' : k > 10 ? ` tx t${k}` : '';
+  return `<div class="part q-${q} fam-${f} tb-${bandOf(k)}${tierCls}${sigCls}${extra ? ` ${extra}` : ''}" style="--metal:${METAL[k]};--fam:${FAMILIES[f].color}${sigVars}" aria-label="${aria}">${k > 10 ? '<span class="bfx" aria-hidden="true"></span>' : ''}<img class="part-art" src="${partTileArtUrl(f, k, q, sx)}" data-art="${partArtKey(f, k, q, sx)}" alt="" draggable="false"><span class="tier" aria-hidden="true">${k}</span>${sx ? sigBits(sx) : ''}${ribbon(q)}<span class="fam" aria-hidden="true"></span></div>`;
 }

@@ -376,3 +376,87 @@ describe('signature part art', () => {
     }
   });
 });
+
+// ---- 1.22 Beyond Ten: T11–T15 part art (a new era above the prism parts)
+describe('beyond-ten part art', () => {
+  const FAMS: Family[] = ['engine', 'tires', 'turbo', 'transmission', 'aero'];
+  const QS: Quality[] = ['std', 'polished', 'mint'];
+  const BEYOND = [11, 12, 13, 14, 15];
+  const svgOf = (u: string) => decodeURIComponent(u.slice('data:image/svg+xml,'.length)).replace(/'/g, '"');
+  const valid = (u: string, tag: string) => {
+    const svg = svgOf(u);
+    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'), tag).toBe(true);
+    expect(svg, tag).not.toMatch(/NaN|undefined|Infinity/);
+    expect(u.length, tag).toBeLessThan(16000); // the same limit as T1–T10
+    expect(u, tag).not.toMatch(/["#<>]/);
+    for (const m of svg.matchAll(/(?:url\(#|href="#)([^)"]+)/g)) expect(svg, `${tag} ${m[1]}`).toContain(`id="${m[1]}"`);
+    expect((svg.match(/</g) ?? []).length, tag).toBe((svg.match(/>/g) ?? []).length);
+    return svg;
+  };
+
+  it('renders every family × T11–T15 × quality (and every signature part) as a valid SVG within the size limit', () => {
+    for (const f of FAMS) for (const t of BEYOND) for (const q of QS) {
+      valid(partArtUrl(f, t, q), `${f} T${t} ${q}`);
+      expect(() => partSvg(f, t, q, { badge: true }), `${f} T${t} ${q}`).not.toThrow();
+      expect(partSvg(f, t, q, { badge: true })).toContain(`>${t}</text>`);
+    }
+    for (const id of SIG_IDS) for (const t of BEYOND) for (const q of QS) valid(partArtUrl(SIGS[id].f, t, q, id), `${id} T${t} ${q}`);
+  });
+
+  it('no longer clamps at T10: keys, tiles and bands go to T15 (and clamp there)', () => {
+    for (const t of BEYOND) {
+      expect(partArtKey('engine', t, 'std')).toBe(`engine:${t}:std`);
+      expect(bandOf(t)).toBe(5);
+    }
+    expect(partArtKey('engine', 99, 'std')).toBe('engine:15:std');
+    expect(bandOf(10)).toBe(4);
+    const a = partTileHtml('turbo', 13, 'mint', 'up');
+    expect(a).toContain('class="part q-mint fam-turbo tb-5 tx t13 up"');
+    expect(a).toContain('<span class="bfx" aria-hidden="true"></span>');
+    expect(a).toContain('<span class="tier" aria-hidden="true">13</span>');
+    expect(a).toContain('aria-label="T13 Turbo, Mint"');
+    expect(partTileHtml('turbo', 10, 'mint')).not.toMatch(/bfx|\btx\b/);
+    expect(partTileHtml('engine', 15, 'std', '', '', 'bastion8')).toContain('tb-5 tx t15 sig sig-bastion8');
+  });
+
+  it('draws a different picture for every family, tier and quality, and every signature at every Beyond tier', () => {
+    const seen = new Set<string>();
+    for (const f of FAMS) for (let t = 9; t <= 15; t++) for (const q of QS) seen.add(partArtUrl(f, t, q));
+    expect(seen.size).toBe(FAMS.length * 7 * QS.length);
+    for (const id of SIG_IDS) {
+      const s = new Set(BEYOND.map((t) => partArtUrl(SIGS[id].f, t, 'std', id)));
+      expect(s.size, id).toBe(BEYOND.length);
+      for (const t of BEYOND) expect(partArtUrl(SIGS[id].f, t, 'std', id)).not.toBe(partArtUrl(SIGS[id].f, t, 'std'));
+    }
+  });
+
+  it('keeps climbing past T10: never smaller, always brighter, each tier in its own material', () => {
+    const scale = (svg: string) => Number(/scale\(([\d.]+)\) translate/.exec(svg)![1]);
+    const glow = (svg: string) => Number(/r="31" fill="url\(#a(?:glow|sg)\)" opacity="([\d.]+)"/.exec(svg)![1]);
+    for (const f of FAMS) for (let t = 11; t <= 15; t++) {
+      const a = svgOf(partArtUrl(f, t - 1, 'std')), b = svgOf(partArtUrl(f, t, 'std'));
+      expect(scale(b), `${f} T${t} size`).toBeGreaterThan(scale(a));
+      expect(glow(b), `${f} T${t} light`).toBeGreaterThan(glow(a));
+    }
+    for (const id of SIG_IDS) for (let t = 11; t <= 15; t++) {
+      const f = SIGS[id].f, a = svgOf(partArtUrl(f, t - 1, 'std', id)), b = svgOf(partArtUrl(f, t, 'std', id));
+      expect(scale(b), `${id} T${t}`).toBeGreaterThan(scale(a));
+      expect(glow(b), `${id} T${t}`).toBeGreaterThan(glow(a));
+    }
+    const mat: Record<number, string> = { 11: 'aobsid', 12: 'anavy', 13: 'aquartz', 14: 'avoid', 15: 'aastral' };
+    for (const f of ['engine', 'turbo'] as Family[]) for (const t of BEYOND) expect(svgOf(partArtUrl(f, t, 'std')), `${f} T${t}`).toContain(mat[t]);
+    for (const f of FAMS) for (const t of BEYOND) {
+      const svg = svgOf(partArtUrl(f, t, 'std'));
+      expect(svg, `${f} T${t}`).not.toContain('#ffd75e" stroke="#0d1014" stroke-width="1.5"'); // no T10 crown: each tier has its own mark
+      expect(svg, `${f} T${t}`).not.toContain('aprism');
+    }
+  });
+
+  it('leaves every T1–T10 picture and tile byte-identical (fingerprint of 1.21 output)', () => {
+    const fnv = (s: string, h: number) => { for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; return h; };
+    let h = 0x811c9dc5;
+    for (const f of FAMS) for (let t = 1; t <= 10; t++) for (const q of QS) h = fnv(partArtUrl(f, t, q) + partTileHtml(f, t, q, 'up'), h);
+    for (const id of SIG_IDS) for (let t = 1; t <= 10; t++) for (const q of QS) h = fnv(partArtUrl(SIGS[id].f, t, q, id) + partTileHtml(SIGS[id].f, t, q, '', ' ', id), h);
+    expect(h.toString(16)).toBe('69b85f57');
+  });
+});

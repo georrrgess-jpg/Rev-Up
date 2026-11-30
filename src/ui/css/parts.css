@@ -121,3 +121,64 @@
 .part.sig .part-art { filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
 .reduced .part .sigfx::before { animation: none; transform: rotate(.12turn); }
 @media (prefers-reduced-motion: reduce) { .part .sigfx::before { animation: none; transform: rotate(.12turn); } }
+
+/* ---------------------------------------------------------------- 1.22 Beyond Ten: T11–T15 (.part.tx.t11 … .t15, band tb-5)
+   A new era above the prism tiles. Each Beyond tier gets its own tile world on a layer under the art (.bfx, painted
+   once) with one slow light effect on it (a pseudo-element, transform / opacity only: on the compositor, off with
+   reduced motion), a tier chip with a bevelled tip, and a coloured edge light. Quality and signature frames stay on
+   top (.qfx, .qtag, .sigfx, .sigtag sit after the art): Polished keeps its chrome border and diamond, Mint its gold
+   border, glow, star and sweep, a signature its holographic ring and emblem tab; on those the tier world shows
+   through a little dimmer so the quality and the maker still lead.
+   - T11 Obsidian: black glass, molten light welling up from below (a slow pulse).
+   - T12 Fusion: deep blue with a plasma core, an electric sweep circling behind the part.
+   - T13 Quartz: rose crystal facets, a refracted rainbow band crossing now and then.
+   - T14 Antimatter: a dark-matter well with an ultraviolet horizon, turning slowly.
+   - T15 Singularity: deep space with stars, white-gold light round the core, golden rays wheeling. */
+.part.t11 { --bx1: #ff7a2a; --bx2: #ffd08a; }
+.part.t12 { --bx1: #4d9dff; --bx2: #bfeaff; }
+.part.t13 { --bx1: #ff7ad1; --bx2: #ffe6f6; }
+.part.t14 { --bx1: #a46bff; --bx2: #e2c8ff; }
+.part.t15 { --bx1: #ffd75e; --bx2: #fff6dc; }
+.part.tx.q-std { border-color: color-mix(in srgb, var(--bx1) 78%, #000); }
+.part.tx .part-art { position: relative; } /* above the tier layer */
+.part .bfx { position: absolute; inset: 0; border-radius: 7.5px; overflow: hidden; pointer-events: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bx2) 45%, transparent), inset 0 0 calc(var(--cell, 60px) * .16) color-mix(in srgb, var(--bx1) 55%, transparent); }
+.part.tx.q-polished .bfx, .part.tx.q-mint .bfx { inset: 2px; border-radius: 6px; }
+.part.tx.q-polished .bfx { opacity: .9; }
+.part.tx.q-mint .bfx { opacity: .8; }
+.part.tx.sig .bfx { opacity: .62; }
+.part.t11 .bfx { background: radial-gradient(80% 42% at 50% 100%, rgba(255,106,20,.42), transparent 70%), linear-gradient(160deg, #34303c 0%, #0c0b10 48%, #17131b 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,208,138,.35), inset 0 calc(var(--cell, 60px) * -.06) calc(var(--cell, 60px) * .12) rgba(255,106,20,.5); }
+.part.t12 .bfx { background: radial-gradient(62% 58% at 50% 50%, rgba(127,208,255,.42), rgba(29,79,224,.18) 55%, transparent 75%), linear-gradient(170deg, #0f2459 0%, #061233 55%, #030817 100%); }
+.part.t13 .bfx { background: radial-gradient(60% 55% at 50% 48%, rgba(255,177,228,.4), transparent 72%),
+  conic-gradient(from 20deg at 50% 46%, #4a1a3c, #6b2a57 12%, #321029 24%, #7a3466 37%, #3d1433 50%, #5e2450 63%, #2c0d24 76%, #6b2a57 88%, #4a1a3c); }
+.part.t14 .bfx { background: radial-gradient(closest-side at 50% 52%, #000 0%, #05020a 62%, #3c1a78 84%, #a46bff 93%, #12081f 100%), #08040f; }
+.part.t15 .bfx { background:
+  radial-gradient(1px 1px at 14% 22%, #fff 99%, transparent), radial-gradient(1px 1px at 82% 16%, #ffe7a3 99%, transparent),
+  radial-gradient(1.4px 1.4px at 72% 78%, #fff 99%, transparent), radial-gradient(1px 1px at 26% 84%, #cfe0ff 99%, transparent),
+  radial-gradient(1px 1px at 90% 52%, #fff 99%, transparent), radial-gradient(1px 1px at 8% 60%, #ffe7a3 99%, transparent),
+  radial-gradient(55% 50% at 50% 48%, rgba(255,231,163,.45), rgba(255,215,94,.12) 60%, transparent 78%), linear-gradient(170deg, #1c1834 0%, #0b0a1a 60%, #050410 100%); }
+/* the light effect: one layer per tile */
+.part .bfx::before { content: ''; position: absolute; pointer-events: none; }
+.part.t11 .bfx::before { inset: 55% -10% -20%; background: radial-gradient(60% 60% at 50% 85%, rgba(255,150,40,.5), rgba(255,80,10,.2) 50%, transparent 75%); animation: bxPulse 2.8s ease-in-out infinite alternate; }
+.part.t12 .bfx::before, .part.t14 .bfx::before, .part.t15 .bfx::before { left: -50%; top: -50%; width: 200%; height: 200%; }
+.part.t12 .bfx::before { background: conic-gradient(from 0deg, transparent 0 70%, rgba(77,157,255,.35) 84%, rgba(191,234,255,.75) 89%, transparent 92%); animation: bxSpin 4.5s linear infinite; }
+.part.t13 .bfx::before { top: -20%; bottom: -20%; left: 0; width: 70%; transform: translateX(-140%) skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255,154,213,.38) 25%, rgba(255,224,122,.4) 42%, rgba(157,255,208,.38) 58%, rgba(159,216,255,.38) 75%, transparent);
+  animation: bxRefract 5.2s ease-in-out 0.6s infinite; }
+.part.t14 .bfx::before { background: conic-gradient(from 0deg, transparent 0 8%, rgba(164,107,255,.32) 18%, transparent 30% 50%, rgba(164,107,255,.32) 68%, transparent 80%); animation: bxSpin 9s linear infinite reverse; }
+.part.t15 .bfx::before { background: repeating-conic-gradient(from 0deg, rgba(255,231,163,.22) 0 3deg, transparent 3deg 30deg); animation: bxSpin 14s linear infinite; }
+@keyframes bxPulse { from { opacity: .45; } to { opacity: 1; } }
+@keyframes bxSpin { to { transform: rotate(1turn); } }
+@keyframes bxRefract { 0%, 50% { transform: translateX(-140%) skewX(-20deg); } 100% { transform: translateX(240%) skewX(-20deg); } }
+/* the tier chip: a bright bevelled chip in the tier's colour, the tip cut on both corners (no band below has it) */
+.part.tb-5 .tier { padding-right: 6px; border-radius: 8px 0 0 0; clip-path: polygon(0 0, 100% 0, 100% 35%, calc(100% - 5px) 100%, 0 100%); letter-spacing: -.03em;
+  color: #120a04; background: linear-gradient(180deg, var(--bx2) 0%, var(--bx1) 46%, color-mix(in srgb, var(--bx1) 70%, #000) 100%); box-shadow: inset 0 -2px 0 rgba(0,0,0,.35); }
+.part.t14 .tier { color: #f3e6ff; background: linear-gradient(180deg, #2a1648, #05020a 70%); box-shadow: inset 0 0 0 1.5px #a46bff, inset 0 -2.5px 0 #a46bff; }
+.part.t15 .tier { color: #2a1c02; background: linear-gradient(120deg, #ffffff 0%, #fff1c4 35%, #ffd75e 70%, #fff6dc 100%); }
+.cells-sm .part.tb-5 .tier { padding-right: 4.5px; }
+.cells-sm .tray .part.tx .tier, .part.mini.tx .tier { font-size: 9.5px; letter-spacing: -.06em; padding-right: 4px; min-width: 0; }
+.mfly-tile.tx { border-color: var(--bx1); }
+.reduced .part .bfx::before { animation: none; }
+.reduced .part.t13 .bfx::before { transform: translateX(60%) skewX(-20deg); opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .part .bfx::before { animation: none; } .part.t13 .bfx::before { transform: translateX(60%) skewX(-20deg); opacity: .5; } }
