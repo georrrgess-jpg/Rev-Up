@@ -378,7 +378,7 @@ describe('progress summary and the next milestone', () => {
     expect(m.needs.find((n) => n.kind === 'keystone')).toMatchObject({ tier: 10, orderTier: 9, done: false });
     expect(m.unlocks[0]).toMatch(/T10/);
     const all = stage('tempest');
-    all.owned.push('wisp', 'monsoon', 'scamp', 'vandal', 'stiletto', 'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'); // 1.16: the Race Weekend side cars are milestones too until they are won (1.17: the Car Mastery side cars too; 1.23: the Supercar Six)
+    all.owned.push('wisp', 'monsoon', 'scamp', 'vandal', 'stiletto', 'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex', 'zenith', 'obsidian', 'aurora', 'tachyon', 'helion'); // 1.16: the Race Weekend side cars are milestones too until they are won (1.17: the Car Mastery side cars too; 1.23: the Supercar Six; 1.29: the Apex cars)
     all.bosses = all.bosses.filter((b) => b !== 'vesna');
     const f = M.nextMilestone(all)!;
     expect(f).toMatchObject({ kind: 'finale', title: 'Launch Control' });

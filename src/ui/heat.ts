@@ -30,7 +30,7 @@ export function heatIntro(s: GameState, eventId: string, heat: { pace: number; c
   if (!heat || heat.pace <= 1.0001) return null;
   const level = H.levelOf(heat.pace);
   let why = '';
-  try { const e = eventById(eventId); const hv = H.heatFor(s, e); why = hv.margin > 0 && hv.build > 1.0001 ? ` · your build would win by ${hv.margin.toFixed(1)} s` : hv.streak > 1.0001 ? ` · ${H.streakOf(s)} wins in a row` : ''; } catch { /* the label alone */ }
+  try { const e = eventById(eventId); const hv = H.heatFor(s, e); why = hv.margin > 0 && hv.build > 1.0001 ? ` · your build would win by ${hv.margin.toFixed(1)}\u00a0s` : hv.streak > 1.0001 ? ` · ${H.streakOf(s)} wins in a row` : ''; } catch { /* the label alone */ }
   return { text: `Heat ${level}: rivals ${H.HEAT_LABELS[level].toLowerCase()} +${Math.round((heat.pace - 1) * 100)}%${why}`, level };
 }
 

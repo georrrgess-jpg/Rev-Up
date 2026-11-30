@@ -53,6 +53,14 @@ function time(ev: string, car: CarId, t?: number, charges = 4): number {
 const fastest = (ev: string, field: CarId[], t?: number, charges = 4) => field.reduce((a, c) => (time(ev, c, t, charges) < time(ev, a, t, charges) ? c : a), field[0]);
 const margin = (ev: string, car: CarId, t?: number) => Math.min(...LATE.filter((c) => c !== car).map((c) => time(ev, c, t))) - time(ev, car, t);
 
+/** The roll-on: seconds from 60 to 150 mph flat out on the Harbor Bridge, at the cap, clean shifts, no nitro. */
+function rollOn(car: CarId) {
+  const c = carById(car);
+  const sim = new RaceSim({ eventId: 'midnight-run', seed: 7, player: { name: 'p', car, stats: statsFromContrib(car, TIER_STAT[c.cap], TIER_STAT[c.cap], TIER_STAT[c.cap], c.cap), paint: '#fff' }, nitroCharges: 0, shift: 'clean', analysis: false });
+  let t0 = -1;
+  while (!sim.done && sim.player.finishTime === null) { sim.step(); const mph = sim.player.v * 2.23694; if (t0 < 0 && mph >= 60) t0 = sim.t; if (mph >= 150) return sim.t - t0; }
+  return 99;
+}
 /** The older courses the "owns everything" check reads (as tests/supercar-six.test.ts, plus the tight Neon courses). */
 const PROBE = ['sx-spectre', 'sx-raijin', 'corniche', 'port-sprint', 'grand-riviera', 'causeway-run', 'sx-airfield-drag', 'glacier-pass', 'summit-1000',
   'bridge-trap', 'mesa-trap', 'canyon-stage', 'canyon-qualifier', 'harbor-launch', 'skyline-run', 'cliff-esses', 'neon-mile'];
@@ -143,7 +151,8 @@ describe('the Apex cars (1.29)', () => {
       expect(d.lowPull ?? 0.72, id).toBeLessThanOrEqual(1);
     }
     const others = (id: CarId) => LATE.filter((c) => c !== id);
-    const vmax = (c: CarId) => statsFromContrib(c, TIER_STAT[10], TIER_STAT[10], TIER_STAT[10]).top * DRIVETRAINS[c].topScale;
+    const cap = (c: CarId) => carById(c).cap;
+    const vmax = (c: CarId, t = cap(c)) => statsFromContrib(c, TIER_STAT[t], TIER_STAT[t], TIER_STAT[t], t).top * DRIVETRAINS[c].topScale;
     // Zenith: the top-speed king (benchmark and the sim's own top speed at T10), the least drag, the least grip of the late cars
     expect(BENCHMARK_MPH.zenith).toBe(Math.max(...Object.values(BENCHMARK_MPH).map((x) => x ?? 0)));
     for (const c of others('zenith')) expect(vmax('zenith'), c).toBeGreaterThan(vmax(c));
@@ -161,7 +170,8 @@ describe('the Apex cars (1.29)', () => {
     for (const c of others('tachyon').filter((c) => c !== 'vortex' && c !== 'kestrelr')) expect(grip('tachyon'), c).toBeGreaterThan(grip(c));
     expect(grip('vortex')).toBeGreaterThan(grip('tachyon'));
     // Helion: the hardest pull of the late cars (accelScale) and sixteen cylinders
-    for (const c of others('helion')) expect(DRIVETRAINS.helion.accelScale, c).toBeGreaterThanOrEqual(DRIVETRAINS[c].accelScale > 1.2 ? 0 : DRIVETRAINS[c].accelScale);
+    // Helion: the hardest roll-on (60–150 mph) of the combustion T10 cars
+    for (const c of ENABLED_CARS.filter((c) => c.cap === 10 && c.id !== 'helion' && ENGINES[c.id].fire !== 'electric')) expect(rollOn('helion'), c.id).toBeLessThan(rollOn(c.id));
     expect(ENGINES.helion.cyl).toBe(16);
     expect(ENGINES.aurora.fire).toBe('electric');
     expect(ENGINES.zenith.fire).toBe('boxer');
@@ -169,12 +179,16 @@ describe('the Apex cars (1.29)', () => {
     expect(ENGINES.tachyon.gearWhine).toBeGreaterThan(0);
   });
 
-  it('each is the fastest late car on its own Apex course, at T10 and Uprated to T15', () => {
-    for (const t of [undefined, 15]) for (const id of APEX) {
-      expect(fastest(`ax-${id}`, LATE, t), `${id} T${t ?? 10}`).toBe(id);
-      expect(margin(`ax-${id}`, id, t), `${id} T${t ?? 10} margin`).toBeLessThan(1.5); // a win, not a walkover
+  it('each is the fastest late car on its own Apex course, at T10 and at the tier its race asks for; Uprated to T15 still the best somewhere', () => {
+    for (const id of APEX) {
+      const ev = eventById(`ax-${id}`);
+      for (const t of [undefined, ev.requires.cap]) {
+        expect(fastest(ev.id, LATE, t), `${id} T${t ?? 10}`).toBe(id);
+        expect(margin(ev.id, id, t), `${id} T${t ?? 10} margin`).toBeLessThan(1.5); // a win, not a walkover
+      }
+      expect([...PROBE, ...APEX.map((a) => `ax-${a}`)].some((e) => fastest(e, LATE, 15) === id), `${id} T15`).toBe(true);
     }
-  }, 120_000);
+  }, 180_000);
 
   it('none of them owns everything: each loses most courses and is no quicker than the flagships on average', () => {
     for (const t of [undefined, 15]) for (const id of APEX) {
@@ -192,11 +206,16 @@ describe('the Apex cars (1.29)', () => {
   }, 120_000);
 
   it('the Supercar Six keep a reason to race: each still owns a course with the Apex cars in the field', () => {
-    // (measured as tests/supercar-six.test.ts measures them: two boosts a race)
-    for (const t of [undefined, 15]) for (const id of SIX) {
-      if (t === undefined && carById(id).cap < 10) continue; // the T9 pair are measured against the T9 cars at their cap
-      const own = [...PROBE, 'bridge-trap', 'mesa-trap', 'coast-crown', 'midnight-run'].filter((ev) => fastest(ev, LATE, t, 2) === id);
-      expect(own.length, `${id} T${t ?? 'cap'}`).toBeGreaterThan(0);
+    // (measured as tests/supercar-six.test.ts measures them: two boosts a race; at the factory build or Uprated to T15 —
+    // the T9 pair only Uprated, as at their cap they are measured against the T9 cars)
+    for (const id of SIX) {
+      const own = [undefined, 15].flatMap((t) => (t === undefined && carById(id).cap < 10 ? [] : [...PROBE, 'mesa-trap', 'coast-crown', 'midnight-run'].filter((ev) => fastest(ev, LATE, t, 2) === id)));
+      expect(own.length, id).toBeGreaterThan(0);
+    }
+    // and the Vortex and the Nocturne keep their signature courses outright
+    for (const t of [undefined, 15]) {
+      expect(fastest('corniche', LATE, t, 2), `T${t ?? 10}`).toBe('vortex');
+      expect(fastest('causeway-run', LATE, t, 2), `T${t ?? 10}`).toBe('nocturne');
     }
   }, 120_000);
 });

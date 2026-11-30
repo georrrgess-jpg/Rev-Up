@@ -594,36 +594,36 @@ export const CARS: CarClass[] = [
   //   Obsidian F-7: a stealth jet car with an afterburner: the strongest Perfect boost in the game. A missed boost is a race lost.
   //   Aurora H2: a hydrogen fuel-cell grand tourer: smooth, full torque and a wide, forgiving band, calm through fast sweepers.
   //   Tachyon AX-1: an active-aero hybrid on a carbon lattice: grip in the bends, the flaps flat on the straights.
-  //   Helion Sixteen: a retro-futurist V16 coupe: the most torque in the game, a brutal roll-on, heavy in the tight stuff.
+  //   Helion Sixteen: a retro-futurist V16 coupe: the hardest roll-on of any combustion car, heavy in the tight stuff.
   {
     id: 'zenith', name: 'Streamliner', model: 'Zenith LS-1', district: 'apex', cap: 10,
-    base: { top: 74, accel: 10.8, grip: 1.07 }, unlock: { rep: 60000, family: 'engine', tier: 10, event: 'ax-zenith', after: 'vortex' }, side: true, enabled: true,
+    base: { top: 72.5, accel: 10.8, grip: 1.07 }, unlock: { rep: 60000, family: 'engine', tier: 10, event: 'ax-zenith', after: 'vortex' }, side: true, enabled: true,
     paint: '#dfe3e7', trim: '#2349ff', blurb: 'A salt-flat streamliner: a needle nose, a bubble canopy set far back, spatted rear wheels and twin tail fins. Polished aluminium and cobalt.',
-    offlineRate: 21, rev: { base: 60, peak: 250 }, handling: 'Built for one thing: the highest top speed in the game, on seven tall gears. Long and slow to build speed, and the least grip of the late cars; it needs a long road.',
+    offlineRate: 21, rev: { base: 60, peak: 250 }, handling: 'Built for one thing: the highest top speed in the game, on six gears with a towering sixth. Long and slow to build speed, and the least grip of the late cars; it needs a long road.',
   },
   {
     id: 'obsidian', name: 'Stealth hypercar', model: 'Obsidian F-7', district: 'apex', cap: 10,
-    base: { top: 58, accel: 10.8, grip: 1.56 }, unlock: { rep: 66000, family: 'turbo', tier: 10, event: 'ax-obsidian', after: 'zenith' }, perfectMul: 1.75, side: true, enabled: true,
+    base: { top: 56.5, accel: 11.1, grip: 1.58 }, unlock: { rep: 66000, family: 'turbo', tier: 10, event: 'ax-obsidian', after: 'zenith' }, perfectMul: 1.8, side: true, enabled: true,
     paint: '#1a1c21', trim: '#ff4d2e', blurb: 'A faceted, jet-inspired stealth hypercar: flat black panels, fighter intakes, canted twin fins and a glowing afterburner ring.',
     offlineRate: 21, rev: { base: 70, peak: 300 }, handling: 'An afterburner: a Perfect boost hits harder than on any other car. Land them and it flies; miss one and it is an ordinary car.',
   },
   {
     id: 'aurora', name: 'Hydrogen GT', model: 'Aurora H2', district: 'apex', cap: 10,
-    base: { top: 61.5, accel: 9.7, grip: 1.6 }, unlock: { rep: 73000, family: 'tires', tier: 10, event: 'ax-aurora', after: 'obsidian' }, side: true, enabled: true,
+    base: { top: 63.5, accel: 9, grip: 1.63 }, unlock: { rep: 73000, family: 'tires', tier: 10, event: 'ax-aurora', after: 'obsidian' }, side: true, enabled: true,
     paint: '#f4f1ea', trim: '#3fe0b0', blurb: 'A hydrogen fuel-cell grand tourer under an open-cell glass canopy, with a light ribbon from nose to tail. Pearl white and polar mint.',
     offlineRate: 21, rev: { base: 125, peak: 430 }, handling: 'Fuel-cell motors: full torque, four smooth speeds and a wide, forgiving band. Calm and quick through fast sweepers; no launch weapon.',
   },
   {
     id: 'tachyon', name: 'Active-aero hybrid', model: 'Tachyon AX-1', district: 'apex', cap: 10,
-    base: { top: 57, accel: 9.3, grip: 1.76 }, unlock: { rep: 81000, family: 'tires', tier: 10, event: 'ax-tachyon', after: 'aurora' }, side: true, enabled: true,
+    base: { top: 60, accel: 8.9, grip: 1.74 }, unlock: { rep: 81000, family: 'tires', tier: 10, event: 'ax-tachyon', after: 'aurora' }, side: true, enabled: true,
     paint: '#ffd21a', trim: '#16171a', blurb: 'An active-aero hybrid built round an exposed carbon lattice: moving flaps front and rear, a split tail and a light bar through the lattice.',
     offlineRate: 22, rev: { base: 100, peak: 380 }, handling: 'Active aero: the flaps stand up in the bends and lie flat on the straights, so it carries speed through mid-speed corners and still pulls hard after them.',
   },
   {
     id: 'helion', name: 'V16 grand coupe', model: 'Helion Sixteen', district: 'apex', cap: 10,
-    base: { top: 60, accel: 11, grip: 1.26 }, unlock: { rep: 90000, family: 'engine', tier: 10, event: 'ax-helion', after: 'tachyon' }, side: true, enabled: true,
+    base: { top: 61, accel: 11.6, grip: 1.26 }, unlock: { rep: 90000, family: 'engine', tier: 10, event: 'ax-helion', after: 'tachyon' }, side: true, enabled: true,
     paint: '#24385a', trim: '#e9e4d6', blurb: 'A retro-futurist V16 coupe: a long bonnet with chrome speed lines, teardrop wings, porthole lamps and a boat tail. Midnight blue and ivory.',
-    offlineRate: 22, rev: { base: 50, peak: 230 }, handling: 'Sixteen cylinders: the most torque in the game and a brutal roll-on from any speed on five long gears. Heavy: the tight bends are not its place.',
+    offlineRate: 22, rev: { base: 50, peak: 230 }, handling: 'Sixteen cylinders on five long gears: the hardest roll-on of any combustion car, from any speed. Heavy: the tight bends are not its place.',
   },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];

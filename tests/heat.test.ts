@@ -215,7 +215,7 @@ describe('win streak, Challenge and the view', () => {
     const v = H.heatView(s, eventById('summit-gala'));
     expect(v.level).toBeGreaterThanOrEqual(3);
     expect(v.short).toMatch(/^Rivals: [a-z ]+ \+\d+%$/);
-    expect(v.why).toMatch(/would win by \d+\.\d s: rivals \+\d+% pace/);
+    expect(v.why).toMatch(/would win by \d+\.\d\s+s: rivals \+\d+% pace/);
     const cool = H.heatView(emptyGame(1), eventById('yard-sprint'));
     expect(cool).toMatchObject({ on: false, level: 0, short: '' });
   });

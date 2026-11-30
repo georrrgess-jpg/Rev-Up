@@ -311,6 +311,66 @@
   "hash": "2115b3462bebd5eab35a",
   "head": "1:off/none//0.5500-0.9875|5:green/bracket/SHIFT/0.5500-0.9875|6:off/none//0.6689-0.9875|74:soon/outline//0.6689-0.9875|85:green/bracket/SHIFT/0.6689-0.9875|86:off/none//0.7453-0.9875"
  },
+ "zenith@corniche": {
+  "n": 1523,
+  "changes": 51,
+  "hash": "3cbeebfe763ca6c98cdd",
+  "head": "1:off/none//0.6056-0.9850|7:green/bracket/SHIFT/0.6056-0.9850|8:off/none//0.7081-0.9850|111:soon/outline//0.7081-0.9850|130:green/bracket/SHIFT/0.7081-0.9850|131:off/none//0.7400-0.9850"
+ },
+ "zenith@yard-sprint": {
+  "n": 601,
+  "changes": 15,
+  "hash": "065334fef8e668f87a32",
+  "head": "1:off/none//0.6056-0.9850|7:green/bracket/SHIFT/0.6056-0.9850|8:off/none//0.7081-0.9850|111:soon/outline//0.7081-0.9850|130:green/bracket/SHIFT/0.7081-0.9850|131:off/none//0.7400-0.9850"
+ },
+ "obsidian@corniche": {
+  "n": 1410,
+  "changes": 39,
+  "hash": "47d68bedd84396fd39a6",
+  "head": "1:off/none//0.6573-0.9850|6:soon/outline//0.6573-0.9850|60:green/bracket/SHIFT/0.6573-0.9850|61:off/none//0.7753-0.9850|92:soon/outline//0.7753-0.9850|109:green/bracket/SHIFT/0.7753-0.9850"
+ },
+ "obsidian@yard-sprint": {
+  "n": 550,
+  "changes": 25,
+  "hash": "572626e812f118303449",
+  "head": "1:off/none//0.6573-0.9850|6:soon/outline//0.6573-0.9850|60:green/bracket/SHIFT/0.6573-0.9850|61:off/none//0.7753-0.9850|92:soon/outline//0.7753-0.9850|109:green/bracket/SHIFT/0.7753-0.9850"
+ },
+ "aurora@corniche": {
+  "n": 1414,
+  "changes": 33,
+  "hash": "72c341f6d4b30c925a12",
+  "head": "1:off/none//0.7000-0.9850|6:soon/outline//0.7000-0.9850|94:green/bracket/SHIFT/0.7000-0.9850|95:off/none//0.7000-0.9850|119:off/held/BRAKING/0.7000-0.9850|171:soon/outline//0.7000-0.9850"
+ },
+ "aurora@yard-sprint": {
+  "n": 551,
+  "changes": 10,
+  "hash": "874d385957bbbb8f7f03",
+  "head": "1:off/none//0.7000-0.9850|6:soon/outline//0.7000-0.9850|94:green/bracket/SHIFT/0.7000-0.9850|95:off/none//0.7000-0.9850|122:soon/outline//0.7000-0.9850|147:green/bracket/SHIFT/0.7000-0.9850"
+ },
+ "tachyon@corniche": {
+  "n": 1401,
+  "changes": 51,
+  "hash": "da02c7cfa39b443e36ef",
+  "head": "1:off/none//0.6613-0.9875|6:soon/outline//0.6613-0.9875|56:green/bracket/SHIFT/0.6613-0.9875|57:off/none//0.7562-0.9875|77:soon/outline//0.7562-0.9875|91:green/bracket/SHIFT/0.7562-0.9875"
+ },
+ "tachyon@yard-sprint": {
+  "n": 550,
+  "changes": 28,
+  "hash": "02cdd6bd61084a880ddc",
+  "head": "1:off/none//0.6613-0.9875|6:soon/outline//0.6613-0.9875|56:green/bracket/SHIFT/0.6613-0.9875|57:off/none//0.7562-0.9875|77:soon/outline//0.7562-0.9875|91:green/bracket/SHIFT/0.7562-0.9875"
+ },
+ "helion@corniche": {
+  "n": 1448,
+  "changes": 36,
+  "hash": "abf931f9f4a5b311ffb9",
+  "head": "1:off/none//0.6869-0.9750|5:soon/outline//0.6869-0.9750|82:green/bracket/SHIFT/0.6869-0.9750|83:off/none//0.7000-0.9750|110:soon/outline//0.7000-0.9750|111:off/held/BRAKING/0.7000-0.9750"
+ },
+ "helion@yard-sprint": {
+  "n": 554,
+  "changes": 21,
+  "hash": "57705a6d02e9ea05c877",
+  "head": "1:off/none//0.6869-0.9750|5:soon/outline//0.6869-0.9750|82:green/bracket/SHIFT/0.6869-0.9750|83:off/none//0.7000-0.9750|109:soon/outline//0.7000-0.9750|132:green/bracket/SHIFT/0.7000-0.9750"
+ },
  "wisp@corniche": {
   "n": 1706,
   "changes": 57,

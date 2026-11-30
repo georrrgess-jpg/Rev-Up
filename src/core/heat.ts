@@ -234,7 +234,7 @@ export function heatView(s: GameState, e?: RaceEvent, car: CarId = s.activeCar):
   const h = heatFor(s, e, car);
   const level = h.on ? levelOf(h.pace) : 0;
   const bits: string[] = [];
-  if (h.build > 1.0001) bits.push(`your ${carById(car).model} would win by ${h.margin.toFixed(1)} s: rivals +${pct(h.build)} pace`);
+  if (h.build > 1.0001) bits.push(`your ${carById(car).model} would win by ${h.margin.toFixed(1)}\u00a0s: rivals +${pct(h.build)} pace`);
   if (h.streak > 1.0001) bits.push(`${st} wins in a row: +${pct(h.streak)}`);
   if (h.craft >= 0.5) bits.push('the leaders launch hard and save nitro for you');
   const why = bits.length ? cap1(bits.join(' · ')) : h.on ? 'An even field: rivals race at their usual pace' : '';

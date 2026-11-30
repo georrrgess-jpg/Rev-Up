@@ -6,6 +6,34 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Saira Semi Condensed, three weights, ~55 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.29 · Apex
+
+- **Five new T10 supercars** (art in `src/render/apexCars.ts`), side cars after the Vortex RS, each Uprate-eligible to T15, with its own drivetrain, engine voice, cluster, reveal moment, Showroom stage and Mastery path:
+  - **Zenith LS-1**: a polished land-speed streamliner, the fastest car in the game in a straight line and the least grip of the late cars.
+  - **Obsidian F-7**: a faceted stealth hypercar whose "afterburner" is the strongest Perfect boost in the game.
+  - **Aurora H2**: a hydrogen GT with a cellular glass roof and a colour-shifting light ribbon, with the widest power band of the T10 cars.
+  - **Tachyon AX-1**: an active-aero hybrid with an exposed carbon lattice and a split rear wing, the most grip of any combustion T10.
+  - **Helion Sixteen**: a V16 grand coupe with chrome spears and a boat tail, with the hardest 60–150 mph roll-on.
+
+  Each is the fastest car on its own course, and none owns everything (`tests/apex-cars.test.ts`).
+- **Apex Frontier**, a new late district (`src/data/apex.ts`, scenery in `src/render/sceneryApex.ts`) with four new locations:
+  - **Ironwall Dam**: a spillway, turbine hall and river gorge.
+  - **Emberfall Caldera**: a lava lake, basalt columns and falling ash.
+  - **Frostline Ice Road**: a moving aurora, pressure ridges and a research station.
+  - **Starward launch complex**: a rocket in its gantry, searchlights and a liftoff on the far pad.
+
+  It has 16 harder races: the five unlock races (Crest Line, Black Glass, Northern Lights, Countdown, Ignition), the three-round Frontier Cup, boss races against Ruslan "Cinder" Vasko and Solenne "Sunchaser" Marchal, a speed trap and a time attack, and **Eclipse**, the hardest race in the game (T15). With clean shifts and Perfect boosts, the strongest existing build wins about 71% of them; sloppy driving, or a car one tier lower, loses.
+- **Dynamic difficulty: Heat** (`src/core/heat.ts`):
+  - Rivals now answer the build you bring. In a race you have already won, when your car would win by seconds the field scales up until a sloppy run loses, so skill decides, not parts alone.
+  - Win streaks raise the pace a little each time, and losses ease it.
+  - The lead rivals in hard races launch hard, brake on time, defend and hold a nitro to answer you.
+  - **Challenge** in Settings: Relaxed, Competitive (default) or Brutal.
+  - The game says why a race is hard: a "Rivals: flat out +44%" tag, "your build would win by 6.1 s", the Heat level in the race, and the streak on the result card.
+  - First wins, the opening ladder and onboarding are unchanged.
+  - Same-seed rematches reproduce exactly.
+
+  On a late save (Vortex on T11–T13 parts, 44 late races), driving with late shifts went from winning 92–94% to 34–46%, and missed shifts with no nitro from 84% to 30%; clean, Perfect driving still wins.
+
 ## Update 1.28 · Menu Redesign
 
 - **One shared look** (`src/ui/css/system.css`): italic screen titles with accent slashes, numbered section headers, colour-coded action rows (cyan for scrap and storage, coral for racing, lavender for the Showroom, amber for upgrades), segmented filters, stat strips and tier chips, used by every redesigned screen.

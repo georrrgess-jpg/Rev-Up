@@ -21,8 +21,11 @@ import { DESIGNS, clusterStyle } from '../src/ui/clusterModel';
 import { emptyGame } from './helpers';
 
 const SIX = ['spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex'] as const satisfies readonly CarId[];
-/** Every late car that can be Uprated (factory cap ≥ 8), the field a niche is measured against. */
-const LATE = ENABLED_CARS.filter((c) => c.cap >= UPRATE_MIN_BASE_CAP).map((c) => c.id);
+/** Every late car that can be Uprated (factory cap ≥ 8), the field a niche is measured against. 1.29: the five Apex cars
+ *  come after the Six and take some of their courses by design; tests/apex-cars.test.ts measures the Six with them in
+ *  the field (each keeps a course). Here the Six are measured against the field they were tuned in. */
+const APEX: readonly string[] = ['zenith', 'obsidian', 'aurora', 'tachyon', 'helion'];
+const LATE = ENABLED_CARS.filter((c) => c.cap >= UPRATE_MIN_BASE_CAP && !APEX.includes(c.id)).map((c) => c.id);
 const T9 = ENABLED_CARS.filter((c) => c.cap === 9).map((c) => c.id);
 
 /** One live race on fixed seed: clean (or another policy) shifts, Perfect boosts, at the car's cap or Uprated to `t`. */
@@ -127,7 +130,7 @@ describe('the Supercar Six (1.23)', () => {
       expect(events.some((e) => e.type === 'unlock'), id).toBe(true);
       s.pendingReveal = null;
     }
-    expect(P.nextCar(s)).toBeNull();
+    expect(P.nextCar(s)?.id).toBe('zenith'); // 1.29: the Apex cars follow the Vortex
   });
 
   it('drivetrains are sane and feel like the brief: lag and surge, AWD launch, a screaming V12, a two-speed EV, the W16, short gears', () => {
@@ -153,8 +156,8 @@ describe('the Supercar Six (1.23)', () => {
     // Zephyr: two speeds, full torque from zero
     expect(DRIVETRAINS.zephyr.gears).toHaveLength(2);
     expect(DRIVETRAINS.zephyr.lowPull).toBe(1);
-    // Nocturne: the top-speed king (the highest benchmark of every car)
-    expect(BENCHMARK_MPH.nocturne).toBe(Math.max(...Object.values(BENCHMARK_MPH).map((x) => x ?? 0)));
+    // Nocturne: the top-speed king (the highest benchmark of every car before 1.29; the Zenith streamliner tops it)
+    expect(BENCHMARK_MPH.nocturne).toBe(Math.max(...Object.entries(BENCHMARK_MPH).filter(([id]) => !APEX.includes(id)).map(([, x]) => x ?? 0)));
     // Vortex: the most grip of the late cars built to their caps, short gears and the lowest top end of the T10 cars
     const grip = (c: CarId) => statsFromContrib(c, TIER_STAT[carById(c).cap], TIER_STAT[carById(c).cap], TIER_STAT[carById(c).cap]).grip;
     for (const c of LATE.filter((c) => c !== 'vortex')) expect(grip('vortex'), c).toBeGreaterThan(grip(c));

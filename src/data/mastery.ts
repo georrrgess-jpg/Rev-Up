@@ -605,13 +605,13 @@ export const MASTERY: Partial<Record<CarId, MasteryPath>> = {
   },
   // ---- 1.29 Apex: each path's home is the car's own Apex unlock race (data/apex.ts), raced again in the car
   zenith: {
-    lesson: 'Seven tall gears and the least drag in the game: be patient off the line, shift clean, and let it run on the long road.',
+    lesson: 'Six gears with a towering sixth and the least drag in the game: be patient off the line, shift clean, and let it run on the long road.',
     sig: { name: 'Salt Flat', paint: '#f2f4f6', glow: '#2349ff', caliper: '#2349ff', leds: '#8ab0ff', rim: '#dfe3e7' },
     home: HOME('ax-zenith', 'Crest Line'),
     steps: [
       cs('bronze', 'long-gears', 'Long Gears', 12, 'Zenith'),
       S('bronze', 'record-run', 'Record Run', 'Reach 230 mph in one race', { k: 'topSpeed', mph: 230 }, 230, { course: 'fast' }),
-      S('silver', 'flying-mile', 'Flying Mile', '2 clean shifts into 6th and 7th above 190 mph in one race', { k: 'highShifts', gear: 6, mph: 190 }, 2, { course: 'fast' }),
+      S('silver', 'flying-mile', 'Flying Mile', '2 clean shifts into 5th and 6th above 170 mph in one race', { k: 'highShifts', gear: 5, mph: 170 }, 2, { course: 'fast' }),
       pod('silver', 'salt', 'Salt', 10, 'fast', 4),
       ...upper('zenith', {
         short: 'Zenith', home: HOME('ax-zenith', 'Crest Line'),
