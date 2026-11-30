@@ -975,7 +975,8 @@ const ordinaryEvent = (e: RaceEvent) => !e.heatOf && !e.knockout && !e.boss && !
 export function stagePurse(s: GameState): { cash: number; event: RaceEvent } {
   let best: RaceEvent = EVENTS[0];
   for (const e of EVENTS) {
-    if (!ordinaryEvent(e)) continue;
+    // 1.22 Beyond Ten: the Beyond purses fund the Uprate sink by racing; away earnings and jobs stay at the T10 rate
+    if (!ordinaryEvent(e) || e.requires.cap) continue;
     const u = eventUnlocked(s, e);
     if ((u.ok || u.switchCar) && e.payout.cash[0] > best.payout.cash[0]) best = e;
   }

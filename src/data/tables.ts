@@ -71,7 +71,14 @@ export const DATA_MAX_TIER = 15;
 export const BASE_MAX_TIER = 10;
 
 /** Stat contribution of a part by tier (index = tier). */
-export const TIER_STAT = [0, 10, 24, 42, 64, 90, 120, 155, 195, 240, 290, 315, 340, 365, 390, 415]; // 1.22: T11–T15 +25 a tier (a full T15 flagship tops out near 320–340 mph)
+/** 1.22 Beyond Ten: T11 is +50 over T10 (so it beats a Polished T10), then +25 a tier; a full T15 flagship tops out near
+ *  330–350 mph. Past T10 a Polished / Mint part adds a flat BEYOND_QUALITY_ADD instead of 15%, so a higher tier always
+ *  beats a lower Polished one (core/loadout.contribution). */
+export const TIER_STAT = [0, 10, 24, 42, 64, 90, 120, 155, 195, 240, 290, 340, 365, 390, 415, 440];
+export const BEYOND_QUALITY_ADD = 20;
+/** 1.22: on an Uprated car, an Engine's contribution past `knee` (a Polished T10) adds `slope` of its top speed
+ *  (core/loadout.statsFromContrib). */
+export const BEYOND_TOP = { knee: 333.5, slope: 0.6 };
 /**
  * Parts Progression: a part above a car's cap keeps its primary stat at the cap tier (the next car keeps its payoff),
  * plus an **Overbuilt** bonus per tier above the cap (at most `maxSteps`) on a different axis than its primary stat.

@@ -87,6 +87,7 @@ export function openUprate(app: App, car: CarId) {
             h('li', { class: o.shortCash ? 'short' : 'have' }, `$${fmt(o.step.cash)} cash`, h('small', {}, o.shortCash ? ` · $${fmt(o.shortCash)} more` : ` · you have $${fmt(s.cash)}`)),
             h('li', { class: o.shortScrap ? 'short' : 'have' }, `${fmt(o.step.scrap)} scrap`, h('small', {}, o.shortScrap ? ` · ${fmt(o.shortScrap)} more` : ` · you have ${fmt(s.scrap)}`)),
             h('li', { class: o.shortRep ? 'short' : 'have' }, `${fmt(o.step.rep)} Rep needed`, h('small', {}, o.shortRep ? ` · ${fmt(o.shortRep)} more` : ' · met'))),
+          o.shortScrap ? h('p', { class: 'd' }, 'Short on scrap? Recycle spare parts from the bench or Parts Storage: a T10 is worth 1,024 scrap.') : null,
           top.steps > 1 ? h('p', { class: 'd' }, `To T${UPRATE_MAX_CAP}: ${top.steps} steps, ${money(top.cash)} and ${fmt(top.scrap)} scrap in all.`) : null,
           h('button', {
             class: `btn wide${o.ok ? ' primary' : ' off'}`, 'data-up-confirm': car, 'aria-disabled': String(!o.ok),

@@ -5,11 +5,16 @@ import type { GameState, Part } from './state';
 import { buildMul } from './projects'; // Scrap & surplus
 import { Overbuilt, anyOverbuilt, overSteps, overbuiltOf } from './overbuilt';
 import { SigRace, sigMul, sigRaceOf, sigSideMul } from './signature'; // 1.21 Signature parts
-import { SIG_DROP } from '../data/tables';
+import { BASE_MAX_TIER, BEYOND_QUALITY_ADD, BEYOND_TOP, SIG_DROP } from '../data/tables';
 import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 
 /** A part's contribution to its family's stat: tier × quality × a signature part's `mul` (1.21). */
-export const contribution = (p: Part) => TIER_STAT[p.t] * (p.q === 'std' ? 1 : QUALITY_BONUS) * sigMul(p);
+export const contribution = (p: Part) => tierValue(p.t, p.q) * sigMul(p);
+
+/** A tier's stat with quality: Polished / Mint add 15% up to T10, and a flat BEYOND_QUALITY_ADD on T11–T15 (1.22), so
+ *  a higher tier always beats a lower Polished one. */
+export const tierValue = (t: number, q: Part['q']) =>
+  q === 'std' ? TIER_STAT[t] : t <= BASE_MAX_TIER ? TIER_STAT[t] * QUALITY_BONUS : TIER_STAT[t] + BEYOND_QUALITY_ADD;
 
 export interface Loadout {
   car: CarId;
@@ -24,7 +29,7 @@ export interface Loadout {
 
 /** A part's contribution on a given car: parts above the car's cap fit but run at the cap tier (a signature part keeps
  *  its `mul` there, as a Polished part keeps its quality). */
-export const contributionOn = (p: Part, cap: number) => TIER_STAT[Math.min(p.t, cap)] * (p.q === 'std' ? 1 : QUALITY_BONUS) * sigMul(p);
+export const contributionOn = (p: Part, cap: number) => tierValue(Math.min(p.t, cap), p.q) * sigMul(p);
 
 /** Parts Progression: how good a part is in a car's slot — its contribution at the cap, plus a small tiebreak per
  *  Overbuilt step (core/overbuilt.ts), so a part above the cap beats the same cap-tier part but never a Polished one
@@ -94,14 +99,18 @@ export function statsFromContrib(car: CarId, engine: number, tires: number, turb
   const cls = carById(car);
   // anchored at the cap this race allows (a stock-class race's part cap, else the car's own): a car built to it, in a
   // stock race too, is exactly as before
-  // 1.22: an Uprated car's cap is above its factory cap, so the anchor follows the cap passed in (callers pass the
-  // car's effective cap, or a stock-class race's part cap below it)
-  const A = TIER_STAT[Math.min(cap, TIER_STAT.length - 1)];
+  // 1.22: the anchor is the cap passed in (the car's, or a stock-class race's part cap), never above T10: an Uprate
+  // alone changes nothing, and T11–T15 parts move each stat by its family slope past T10 (grip a little softer)
+  const A = TIER_STAT[Math.min(cap, BASE_MAX_TIER)];
   const S = FAMILY_SLOPE;
   const ease = Math.max(0, Math.min(1, (cls.cap - S.fromCap) / (S.fullCap - S.fromCap)));
   const at = (c: number, k: number) => A + (1 + (k - 1) * ease) * (c - A);
+  // 1.22 Beyond Ten: on an Uprated car (cap past T10) an Engine's top speed past a Polished T10's value counts
+  // BEYOND_TOP.slope of it, so a full T15 flagship tops out in the 330–350 mph range rather than near 400 (acceleration
+  // and grip keep their full gain). A car at T10 or below never reaches the knee, so it is exactly as before.
+  const eTop = cap > BASE_MAX_TIER && engine > BEYOND_TOP.knee ? BEYOND_TOP.knee + (engine - BEYOND_TOP.knee) * BEYOND_TOP.slope : engine;
   return {
-    top: Math.max(cls.base.top * 0.6, cls.base.top + at(engine, S.top) * STAT_SCALE.top),
+    top: Math.max(cls.base.top * 0.6, cls.base.top + at(eTop, S.top) * STAT_SCALE.top),
     accel: Math.max(cls.base.accel * 0.6, cls.base.accel + (at(turbo, S.accel) + S.engineAccel * ease * (engine - A)) * STAT_SCALE.accel),
     grip: Math.max(cls.base.grip * 0.6, cls.base.grip + at(tires, S.grip) * STAT_SCALE.grip),
   };

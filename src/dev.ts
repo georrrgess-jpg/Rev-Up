@@ -21,6 +21,7 @@ function fill(s: GameState, list: [Family, number][]) {
 export function applyPreset(game: Game, preset: string) {
   if (preset === 'partsmix') applyPreset(game, 'shelf'); // builds on the 'shelf' save
   if (preset === 'sigs') applyPreset(game, 'shelf'); // 1.21 builds on the 'shelf' save
+  if (preset === 'beyond') applyPreset(game, 'tempest'); // 1.22 builds on the 'tempest' save
   game.transact((s) => {
     switch (preset) {
       case 'beater-ready':
@@ -230,6 +231,44 @@ export function applyPreset(game: Game, preset: string) {
         s.shelf = [sig('silica', 6, 'mint'), sig('nova', 8), ...(s.shelf ?? []).slice(0, 4)];
         s.installed = { ...s.installed, rally: { engine: sig('bastion8', 8, 'polished'), tires: sig('mistral', 8), turbo: sig('lumina', 8, 'mint') } };
         s.sig = { found: [...SIG_IDS], pity: 0, rng: 7 };
+        break;
+      }
+      // 1.22 Beyond Ten: every car to the Tempest owned and the main game won, the Tempest Uprated to T13 and the
+      // Sovereign to T11, the Beyond I–III events won; T11–T15 parts of every family and quality (some signature parts)
+      // on the board, the rack, Parts Storage and fitted; cash and scrap for the next Uprate on the Sovereign.
+      case 'beyond': {
+        if (!s.owned.includes('tempest')) s.owned.push('tempest');
+        s.revealed = [...s.owned]; s.activeCar = 'tempest';
+        for (const e of EVENTS) {
+          if (e.heatOf || e.roundOf || s.events[e.id] || e.requires.cap) continue;
+          s.events[e.id] = { wins: 1, starts: 1, bestPlace: 1, bestTime: 20 } as never;
+          if (e.boss && !s.bosses.includes(e.boss.rival)) { s.bosses.push(e.boss.rival); s.blueprints.push(e.boss.reward.blueprint); s.badges.push(e.boss.reward.badge); }
+        }
+        for (const id of ['beyond-1', 'beyond-2', 'beyond-3']) s.events[id] = { wins: 2, starts: 3, bestPlace: 1, bestTime: 24 } as never;
+        s.uprate = { tempest: 3, sovereign: 1 };
+        s.tune = { ...s.tune, tempest: 3, sovereign: 3 };
+        s.rep = 92000; s.cash = 640000; s.scrap = 9000; s.nitro = 4;
+        s.upgrades = { ...s.upgrades, grid: 3, storage: 4, workshop: 4, printer: 4, crateTier: 4, nitroTank: 2, crew: 1, lockup: 1 };
+        s.crafted = [...new Set([...s.crafted, ...(['engine', 'tires', 'turbo'] as Family[]).flatMap((f) => [10, 11, 12, 13, 14, 15].map((t) => `${f}:${t}`))])];
+        const qs = ['std', 'polished', 'mint'] as const;
+        const plain = (f: Family, t: number, q: Part['q'] = 'std'): Part => ({ id: s.nextPartId++, f, t, q });
+        const sig = (x: SigId, t: number, q: Part['q'] = 'std'): Part => ({ id: s.nextPartId++, f: SIGS[x].f, t, q, x });
+        const fams: Family[] = ['engine', 'tires', 'turbo'];
+        s.board = s.board.map(() => null); s.tray = s.tray.map(() => null);
+        const list: Part[] = [];
+        for (let t = 11; t <= 15; t++) for (const f of fams) list.push(plain(f, t, qs[(t + fams.indexOf(f)) % 3]));
+        list.push(plain('engine', 12), plain('engine', 12), plain('tires', 11, 'polished'), plain('turbo', 10), plain('turbo', 10, 'mint'));
+        list.push(sig('aurora12', 12, 'polished'), sig('nova', 14), sig('lumina', 11, 'mint'), sig('halo6', 13));
+        list.forEach((p, i) => { if (i < s.board.length) s.board[i] = p; });
+        s.tray[0] = plain('engine', 9); s.tray[1] = sig('cyclone', 15, 'polished');
+        s.shelf = [plain('tires', 13, 'mint'), plain('turbo', 12, 'polished'), sig('silica', 11), plain('engine', 15)];
+        s.installed = {
+          tempest: { engine: sig('aurora12', 13, 'mint'), tires: plain('tires', 13, 'polished'), turbo: plain('turbo', 12) },
+          sovereign: { engine: plain('engine', 11), tires: plain('tires', 11), turbo: sig('gemini', 11, 'polished') },
+          proto: { engine: plain('engine', 9), tires: plain('tires', 9), turbo: plain('turbo', 9) },
+        };
+        s.sig = { found: [...SIG_IDS], pity: 0, rng: 7 };
+        s.crates = [];
         break;
       }
       // 1.21 the first signature drop: the Corsa Rojo owned, the pity counter one short, a printer crate seconds away

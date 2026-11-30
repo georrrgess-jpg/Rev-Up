@@ -1,4 +1,4 @@
-import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
+import { bestCap, carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 // Progress you have earned, and the next milestone — pure data for the Garage goal card, the Race menu and the
 // Showroom to render. Earned progress (Rep, Garage Level, stars, cars, tiers) is never spent and never goes down;
 // spendable balances (cash, scrap) are reported separately so the UI can label them apart.
@@ -144,7 +144,8 @@ export function nextMilestone(s: GameState): Milestone | null {
     };
   }
   // every car owned: the last unbeaten rival boss (the flagship final), then collection
-  const finale = [...EVENTS].reverse().find((e) => e.boss && !e.heatOf && !s.bosses.includes(e.boss.rival));
+  // (1.22: a Beyond boss counts once a car is Uprated to its cap)
+  const finale = [...EVENTS].reverse().find((e) => e.boss && !e.heatOf && !s.bosses.includes(e.boss.rival) && (!e.requires.cap || bestCap(s) >= e.requires.cap));
   if (finale) {
     const un = eventUnlocked(s, finale);
     const boss = RIVALS[finale.boss!.rival].name;

@@ -11,25 +11,25 @@ const pay = (cash: number[], rep: number[], crates: number[]) => ({ cash, rep, c
  *  event's cap, the headliner about a full build at the cap (tests/beyond.test.ts measures the margins). */
 export const BEYOND_RIVALS: Record<string, Rival> = {
   // ---- Beyond I · Overdrive Run (cap T11)
-  bx_sasha: { id: 'bx_sasha', name: 'Sasha Okonkwo', car: 'sovereign', paint: '#d9dde4', line: 'Uprated her Sovereign the week the rules allowed it. Has the paperwork framed.', stats: { top: 93.8, accel: 18.4, grip: 2.98 } },
-  bx_milo: { id: 'bx_milo', name: 'Milo Brandt', car: 'meridian', paint: '#2a5bd7', line: 'A Meridian on Beyond parts: the tallest gears on the coast, and taller now.', stats: { top: 94.6, accel: 17.6, grip: 2.9 } },
-  bx_ines: { id: 'bx_ines', name: 'Inès Carvalho', car: 'tempest', paint: '#f0f6f8', line: 'Runs the first Uprated Tempest in the Riviera. Silent until she passes you.', stats: { top: 95.4, accel: 19.5, grip: 3.08 } },
+  bx_sasha: { id: 'bx_sasha', name: 'Sasha Okonkwo', car: 'sovereign', paint: '#d9dde4', line: 'Uprated her Sovereign the week the rules allowed it. Has the paperwork framed.', stats: { top: 97.9, accel: 19.26, grip: 3.12 } },
+  bx_milo: { id: 'bx_milo', name: 'Milo Brandt', car: 'meridian', paint: '#2a5bd7', line: 'A Meridian on Beyond parts: the tallest gears on the coast, and taller now.', stats: { top: 96.8, accel: 17.99, grip: 3.03 } },
+  bx_ines: { id: 'bx_ines', name: 'Inès Carvalho', car: 'tempest', paint: '#f0f6f8', line: 'Runs the first Uprated Tempest in the Riviera. Silent until she passes you.', stats: { top: 102.8, accel: 21.25, grip: 3.33 } },
   // ---- Beyond II · Lagoon Flat-Out (cap T12)
-  bx_cole: { id: 'bx_cole', name: 'Cole Ashby', car: 'stiletto', paint: '#ffcf3a', line: 'Long tail, longer straights. Lifts for nothing on the causeway.', stats: { top: 96.6, accel: 19.0, grip: 3.05 } },
-  bx_rhea: { id: 'bx_rhea', name: 'Rhea Lindqvist', car: 'sovereign', paint: '#7a1f2b', line: 'Rebuilt a Sovereign around a Beyond II engine. Calls it the second flagship.', stats: { top: 96.2, accel: 19.3, grip: 3.1 } },
-  bx_tariq: { id: 'bx_tariq', name: 'Tariq Haddad', car: 'meridian', paint: '#0f2f6b', line: 'Lorne’s old mechanic. Took the Meridian two caps further than Lorne ever dared.', stats: { top: 98.6, accel: 19.4, grip: 3.15 } },
+  bx_cole: { id: 'bx_cole', name: 'Cole Ashby', car: 'stiletto', paint: '#ffcf3a', line: 'Long tail, longer straights. Lifts for nothing on the causeway.', stats: { top: 102.2, accel: 19.72, grip: 3.28 } },
+  bx_rhea: { id: 'bx_rhea', name: 'Rhea Lindqvist', car: 'sovereign', paint: '#7a1f2b', line: 'Rebuilt a Sovereign around a Beyond II engine. Calls it the second flagship.', stats: { top: 104.3, accel: 21.21, grip: 3.35 } },
+  bx_tariq: { id: 'bx_tariq', name: 'Tariq Haddad', car: 'meridian', paint: '#0f2f6b', line: 'Lorne’s old mechanic. Took the Meridian two caps further than Lorne ever dared.', stats: { top: 103.5, accel: 20.51, grip: 3.32 } },
   // ---- Beyond III · Corniche Apex (cap T13)
-  bx_noor: { id: 'bx_noor', name: 'Noor Valente', car: 'tempest', paint: '#b8f0ff', line: 'Four motors, torque vectoring she wrote herself. The hairpins are her home.', stats: { top: 98.2, accel: 20.6, grip: 3.3 } },
-  bx_felix: { id: 'bx_felix', name: 'Felix Mårtensson', car: 'sovereign', paint: '#24262b', line: 'Brakes later every lap. Has never said how.', stats: { top: 98.6, accel: 20.0, grip: 3.24 } },
-  bx_june: { id: 'bx_june', name: 'June Ishikawa', car: 'stiletto', paint: '#ffffff', line: 'Took the Corniche record from a Halcyon in a long-tail built for straights.', stats: { top: 100.8, accel: 21.0, grip: 3.38 } },
+  bx_noor: { id: 'bx_noor', name: 'Noor Valente', car: 'tempest', paint: '#b8f0ff', line: 'Four motors, torque vectoring she wrote herself. The hairpins are her home.', stats: { top: 106.3, accel: 22.47, grip: 3.49 } },
+  bx_felix: { id: 'bx_felix', name: 'Felix Mårtensson', car: 'sovereign', paint: '#24262b', line: 'Brakes later every lap. Has never said how.', stats: { top: 105.2, accel: 21.84, grip: 3.43 } },
+  bx_june: { id: 'bx_june', name: 'June Ishikawa', car: 'stiletto', paint: '#ffffff', line: 'Took the Corniche record from a Halcyon in a long-tail built for straights.', stats: { top: 103.4, accel: 20.94, grip: 3.42 } },
   // ---- Beyond IV · Airstrip Thunder (cap T14)
-  bx_dante: { id: 'bx_dante', name: 'Dante Rossi', car: 'sovereign', look: 'rv-kade', paint: '#ff4d2e', line: 'A four-motor Kade on Beyond IV parts. The first marker is a formality.', stats: { top: 101.4, accel: 21.6, grip: 3.42 } },
-  bx_mara: { id: 'bx_mara', name: 'Mara Quist', car: 'sovereign', paint: '#efe7d2', line: 'A cream Sovereign with a gold blade of light and four Uprates under it.', stats: { top: 101.8, accel: 20.9, grip: 3.36 } },
-  bx_ezra: { id: 'bx_ezra', name: 'Ezra Kalu', car: 'tempest', paint: '#13181d', line: 'Never loses a start. Has never had to find out what happens after one.', stats: { top: 103.6, accel: 22.0, grip: 3.5 } },
+  bx_dante: { id: 'bx_dante', name: 'Dante Rossi', car: 'sovereign', look: 'rv-kade', paint: '#ff4d2e', line: 'A four-motor Kade on Beyond IV parts. The first marker is a formality.', stats: { top: 106.3, accel: 22.22, grip: 3.50 } },
+  bx_mara: { id: 'bx_mara', name: 'Mara Quist', car: 'sovereign', paint: '#efe7d2', line: 'A cream Sovereign with a gold blade of light and four Uprates under it.', stats: { top: 106.7, accel: 21.83, grip: 3.53 } },
+  bx_ezra: { id: 'bx_ezra', name: 'Ezra Kalu', car: 'tempest', paint: '#13181d', line: 'Never loses a start. Has never had to find out what happens after one.', stats: { top: 106.8, accel: 22.70, grip: 3.59 } },
   // ---- Beyond V · Apex Crown (cap T15): the last boss in the game
-  bx_ilse: { id: 'bx_ilse', name: 'Ilse Varga', car: 'tempest', paint: '#5ef2ff', line: 'Back from the Corniche with a Tempest on five Uprates. Wants the crown you never knew existed.', stats: { top: 104.6, accel: 22.4, grip: 3.55 } },
-  bx_omar: { id: 'bx_omar', name: 'Omar Sayegh', car: 'sovereign', look: 'rv-kade', paint: '#c9a24a', line: 'Built the Kade Q4 for the Beyond rules. It has every Beyond part ever made.', stats: { top: 105.0, accel: 21.8, grip: 3.5 } },
-  bx_apex: { id: 'bx_apex', name: 'Celeste Arden', car: 'sovereign', paint: '#f7f3ea', line: 'Wrote the Uprate rules. Drives the only car that has always been T15.', stats: { top: 106.8, accel: 22.4, grip: 3.6 }, boss: true },
+  bx_ilse: { id: 'bx_ilse', name: 'Ilse Varga', car: 'tempest', paint: '#5ef2ff', line: 'Back from the Corniche with a Tempest on five Uprates. Wants the crown you never knew existed.', stats: { top: 110.1, accel: 24.25, grip: 3.7 } },
+  bx_omar: { id: 'bx_omar', name: 'Omar Sayegh', car: 'sovereign', look: 'rv-kade', paint: '#c9a24a', line: 'Built the Kade Q4 for the Beyond rules. It has every Beyond part ever made.', stats: { top: 109.0, accel: 23.62, grip: 3.64 } },
+  bx_apex: { id: 'bx_apex', name: 'Celeste Arden', car: 'sovereign', paint: '#f7f3ea', line: 'Wrote the Uprate rules. Drives the only car that has always been T15.', stats: { top: 110.3, accel: 24.39, grip: 3.73 }, boss: true },
 };
 
 /** The Beyond events, spread into EVENTS (tables.ts). Each opens once a car you own is Uprated to its cap. */
@@ -68,7 +68,7 @@ export const BEYOND_EVENTS: RaceEvent[] = [
   {
     id: 'beyond-trap', name: 'Causeway Speed Trap', district: 'beyond', track: T('causeway'), rivals: [],
     payout: pay([2500, 2500, 2500, 2500], [90, 90, 90, 90], [2, 2, 2, 2]), firstClear: { cash: 10000, crates: 4 },
-    requires: { cap: 12 }, speedTrap: { bronze: 290, silver: 305, gold: 318 },
+    requires: { cap: 12 }, speedTrap: { bronze: 325, silver: 340, gold: 355 },
     blurb: 'The fastest gate in the game, at the end of the causeway. Uprate a flagship, fit Beyond Engines and save a Perfect boost.',
   },
 ];

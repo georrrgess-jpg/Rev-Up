@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { uprateOpen } from '../src/core/uprate';
 import * as P from '../src/core/progression';
 import { newGame, type GameState } from '../src/core/state';
 import { EVENTS, type RaceEvent } from '../src/data/tables';
@@ -47,7 +48,7 @@ describe('Race menu sort', () => {
           expect(locked.every((x) => !x.available && x.why)).toBe(true);
           const ids = [...available, ...locked].map((x) => x.e.id);
           expect(new Set(ids).size).toBe(ids.length);
-          expect(ids.length).toBe(EVENTS.filter((e) => !e.heatOf).length);
+          expect(ids.length).toBe(EVENTS.filter((e) => !e.heatOf && (!e.requires.cap || uprateOpen(s))).length); // (1.22: Beyond events once Uprates open)
         }
       });
 

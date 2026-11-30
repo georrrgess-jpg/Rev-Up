@@ -2,6 +2,7 @@
 // first-place payout of a live race (cash and Rep), from the same reward rules the race pays with
 // (core/progression purse / computePayout). One-time bonuses (first win, a rival's reward) are reported apart and
 // never change the order. Available events come first; locked ones always follow.
+import { uprateOpen } from '../core/uprate'; // 1.22 Beyond Ten
 import * as P from '../core/progression';
 import type { GameState } from '../core/state';
 import { carById, EVENTS, TRACKS, type CarId, type RaceEvent } from '../data/tables';
@@ -67,7 +68,8 @@ export function stillToWin(s: GameState, e: RaceEvent): boolean {
  * win, then the rest, each in campaign order. Locked events always come after, in campaign order.
  */
 export function sortEvents(s: GameState, sort: RaceSort, events: RaceEvent[] = listEvents(), recId?: string): { available: EventPay[]; locked: EventPay[] } {
-  const all = events.map((e) => eventPay(s, e));
+  // 1.22 Beyond Ten: the Beyond events stay out of the list until Uprates open (you own the Sovereign)
+  const all = events.filter((e) => !e.requires.cap || uprateOpen(s)).map((e) => eventPay(s, e));
   const idx = new Map(events.map((e, i) => [e.id, i]));
   const campaign = (a: EventPay, b: EventPay) => idx.get(a.e.id)! - idx.get(b.e.id)!;
   const available = all.filter((x) => x.available);

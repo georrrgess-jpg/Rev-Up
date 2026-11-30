@@ -139,7 +139,9 @@ describe('T10 through every system', () => {
     expect(s.board[1]).toMatchObject({ f: 'engine', t: 10 });
     expect(B.craftedTier(s, 'engine')).toBe(10);
     put(s, 0, 0, 'engine', 10);
+    B.luck.force = 'std'; // (no Mint skip)
     B.moveOrFuse(s, at(s, 0, 0), at(s, 0, 1), 0);
+    B.luck.force = null;
     expect(s.board[1]).toMatchObject({ f: 'engine', t: 11 });
     put(s, 0, 0, 'engine', 15); put(s, 0, 1, 'engine', 15);
     const ev = B.moveOrFuse(s, at(s, 0, 0), at(s, 0, 1), 0);

@@ -11,7 +11,7 @@ import { GameEvent, SlotRef, sameRef } from './events';
 import { SIGS, type SigId } from '../data/signature'; // 1.21 Signature parts
 import { rollSigDrop } from './signature';
 import { partLabel } from './partLabel';
-import { BEYOND_CRATE_LIFT } from '../data/tables';
+import { BASE_MAX_TIER, BEYOND_CRATE_LIFT } from '../data/tables';
 import { bestCap } from './uprate'; // 1.22 Beyond Ten
 
 export const getPart = (s: GameState, r: SlotRef): Part | null =>
@@ -104,10 +104,14 @@ function fuseOnce(s: GameState, src: SlotRef, dst: SlotRef, chain: number, event
 
 const NEIGHBOR_ORDER: [number, number][] = [[-1, 0], [0, 1], [1, 0], [0, -1]]; // up, right, down, left
 
+/** 1.22 Beyond Ten: the highest tier a cascade or Merge All makes on its own. Until a car you own is Uprated past T10 it
+ *  stops at T10, exactly as before (two T10s only merge when you drop one on the other); after that, at T15. */
+export const autoTop = (s: GameState) => (bestCap(s) > BASE_MAX_TIER ? MAX_TIER : BASE_MAX_TIER);
+
 function findCascadeNeighbor(s: GameState, at: SlotRef): SlotRef | null {
   if (at.zone !== 'board') return null;
   const p = getPart(s, at);
-  if (!p || p.t >= MAX_TIER) return null;
+  if (!p || p.t >= autoTop(s)) return null;
   const r = Math.floor(at.i / s.cols);
   const c = at.i % s.cols;
   for (const [dr, dc] of NEIGHBOR_ORDER) {
@@ -200,7 +204,7 @@ export function mergePreview(s: GameState, from: SlotRef, to: SlotRef): { family
   const r = Math.floor(to.i / s.cols);
   const c = to.i % s.cols;
   for (;;) {
-    if (tier >= MAX_TIER) break;
+    if (tier >= autoTop(s)) break;
     let found = false;
     for (const [dr, dc] of NEIGHBOR_ORDER) {
       const nr = r + dr, nc = c + dc;
@@ -228,7 +232,7 @@ export function mergeAll(s: GameState, only?: Family): GameEvent[] {
   const fams = only && (s.upgrades.grid ?? 0) >= BATCH_MERGE_RANK ? [only] : ACTIVE_FAMILIES;
   while (found) {
     found = false;
-    outer: for (let t = 1; t < MAX_TIER; t++) {
+    outer: for (let t = 1; t < autoTop(s); t++) {
       for (const f of fams) {
         const refs: SlotRef[] = [];
         s.board.forEach((p, i) => { if (p && p.f === f && p.t === t) refs.push({ zone: 'board', i }); });
@@ -269,7 +273,7 @@ export function hasAnyPair(s: GameState): boolean {
   // signature, or the same signature twice (two different signatures never merge)
   const seen = new Map<string, Set<string>>();
   for (const p of allParts(s)) {
-    if (p.t >= MAX_TIER) continue;
+    if (p.t >= autoTop(s)) continue; // (1.22: the pairs Merge All would merge)
     const k = `${p.f}:${p.t}`;
     const id = p.x ?? '';
     const have = seen.get(k);
