@@ -3,6 +3,7 @@
 // keeps exactly one location. If nothing owned helps, it names the exact merge or Workshop order that would.
 // Owned by the Pit Setup & Rival Runs workstream.
 import { ACTIVE_FAMILIES, CarId, FAMILIES, Family, PART_ORDER_PRICE, TIER_STAT, TRACKS, Track, carById, scrapOrderCost } from '../data/tables';
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 import { allParts, orderMaxTier } from './board';
 import type { SlotRef } from './events';
 import { PartSource, describeCell, fitCandidates, fitted } from './install';
@@ -64,7 +65,7 @@ const where = (src: PartSource) => ('at' in src ? (src.at.zone === 'tray' ? 'spa
 /** Per slot: what is fitted, the best owned parts that would improve it here (best first), else a craft/order hint. */
 export function pitSlots(s: GameState, car: CarId, partCap?: number, max = 2): PitSlot[] {
   const before = computeLoadout(s, car, undefined, partCap).stats;
-  const cap = Math.min(carById(car).cap, partCap ?? Infinity);
+  const cap = Math.min(carCap(s, car), partCap ?? Infinity);
   return ACTIVE_FAMILIES.map((family) => {
     const stat = FAMILIES[family].stat as 'top' | 'accel' | 'grip';
     const current = fitted(s, car)[family] ?? null;
@@ -98,9 +99,9 @@ export function hintFor(s: GameState, car: CarId, family: Family, current: Part 
   if (TIER_STAT[tier] > have + 1e-9 && PART_ORDER_PRICE[tier]) {
     return { kind: 'order', family, tier, cash: PART_ORDER_PRICE[tier], scrap: scrapOrderCost(tier), text: `Order a T${tier} ${name} in the Workshop: $${PART_ORDER_PRICE[tier]} or ${scrapOrderCost(tier)} scrap` };
   }
-  return { kind: 'max', text: current && current.t >= cap ? `T${cap} is the most this ${partCapWord(cap, car)} runs` : `No better ${name} to buy yet` };
+  return { kind: 'max', text: current && current.t >= cap ? `T${cap} is the most this ${partCapWord(s, cap, car)} runs` : `No better ${name} to buy yet` };
 }
-const partCapWord = (cap: number, car: CarId) => (cap < carById(car).cap ? 'race' : 'car');
+const partCapWord = (s: GameState, cap: number, car: CarId) => (cap < carCap(s, car) ? 'race' : 'car');
 
 /** For tests: every part id owned (bench, rack, every car) — the Pit Setup never creates or duplicates one. */
 export const ownedPartIds = (s: GameState) => [

@@ -11,6 +11,8 @@
 import { CarId, ENABLED_CARS, Family, OVERBUILT, carById } from '../data/tables';
 import type { GameState, Part } from './state';
 import { partLabel } from './partLabel'; // 1.21 one name per part (signature parts named)
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
+import { BASE_MAX_TIER } from '../data/tables';
 
 /** Overbuilt steps per family on one car (0 = in-tier or empty slot). */
 export interface Overbuilt { engine: number; tires: number; turbo: number }
@@ -51,12 +53,15 @@ export function overbuiltText(f: Family, steps: number): string {
   return '';
 }
 
-/** The earliest car on the ladder that runs this tier at full strength. */
-export const fullCarFor = (t: number) => ENABLED_CARS.find((c) => c.cap >= t) ?? ENABLED_CARS[ENABLED_CARS.length - 1];
+/** The earliest car on the ladder that runs this tier at full strength (1.22: past T10, the first flagship — it runs
+ *  T11–T15 once Uprated; `uprated` says so). */
+export const fullCarFor = (t: number) => ENABLED_CARS.find((c) => c.cap >= Math.min(t, BASE_MAX_TIER)) ?? ENABLED_CARS[ENABLED_CARS.length - 1];
+/** "Sovereign" for T10 and below, "Uprated Sovereign" past T10 (it needs Uprates to run the part in full). */
+export const fullCarName = (t: number) => `${t > BASE_MAX_TIER ? 'Uprated ' : ''}${fullCarFor(t).model}`;
 
-/** The owned car with the lowest cap that runs this tier at full strength, if any. */
+/** The owned car with the lowest effective cap that runs this tier at full strength, if any. */
 export const ownedFullCar = (s: GameState, t: number) =>
-  s.owned.map(carById).filter((c) => c.cap >= t).sort((a, b) => a.cap - b.cap)[0] ?? null;
+  s.owned.filter((c) => carCap(s, c) >= t).sort((a, b) => carCap(s, a) - carCap(s, b)).map(carById)[0] ?? null;
 
 export interface PartOnCar {
   /** the tier its primary stat runs at on this car */
@@ -78,7 +83,7 @@ export interface PartOnCar {
 /** What a part does on a car, in the player's words (Fit view, picked-up part bar, shelf, spares). */
 export function partOnCar(s: GameState, part: Pick<Part, 'f' | 't'> & Partial<Pick<Part, 'x'>>, car: CarId = s.activeCar, partCap?: number): PartOnCar {
   const cls = carById(car);
-  const cap = Math.min(cls.cap, partCap ?? Infinity);
+  const cap = Math.min(carCap(s, car), partCap ?? Infinity);
   const name = partLabel(part);
   const short = cls.model;
   if (part.t <= cap) return { runsAs: part.t, full: true, steps: 0, bonus: '', fullOn: { id: car, model: cls.model, owned: s.owned.includes(car) }, line: `${name} · full strength on the ${short}`, short: 'full strength here', why: '' };
@@ -87,15 +92,18 @@ export function partOnCar(s: GameState, part: Pick<Part, 'f' | 't'> & Partial<Pi
   const bonus = overbuiltText(part.f, steps);
   const mine = ownedFullCar(s, part.t);
   const first = fullCarFor(part.t);
-  const fullOn = mine ? { id: mine.id, model: mine.model, owned: true } : { id: first.id, model: first.model, owned: false };
+  const fullOn = mine ? { id: mine.id, model: mine.model, owned: true } : { id: first.id, model: fullCarName(part.t), owned: false };
   const line = `${name} · on the ${short}: runs as T${cap}${steps ? ` + Overbuilt +${steps} (${bonus})` : ''} · full T${part.t} on ${fullOn.owned ? 'your' : 'the'} ${fullOn.model}`;
   const brief = `runs as T${cap}${steps ? ` + Overbuilt +${steps}` : ''} · full on ${fullOn.owned ? 'your' : 'the'} ${fullOn.model}`;
-  return { runsAs: cap, full: false, steps, bonus, fullOn, line, short: brief, why: capLadder(car, part.t) };
+  return { runsAs: cap, full: false, steps, bonus, fullOn, line, short: brief, why: capLadder(car, part.t, s) };
 }
 
 /** "Ironhorse 455 fits up to T5 — the Altamar GT fits T6, the Corvo Rally T8": the next caps up to the part's tier. */
-export function capLadder(car: CarId, t: number): string {
+export function capLadder(car: CarId, t: number, s?: Pick<GameState, 'uprate'>): string {
   const cls = carById(car);
+  const here = s ? carCap(s, car) : cls.cap;
+  // 1.22 Beyond Ten: past the factory T10 the next step is an Uprate (one cap step at a time)
+  if (here >= BASE_MAX_TIER) return `${cls.model} fits up to T${here} — Uprate it to run T${t}`;
   const i = ENABLED_CARS.findIndex((c) => c.id === car);
   const steps: string[] = [];
   let best = cls.cap;
@@ -105,7 +113,8 @@ export function capLadder(car: CarId, t: number): string {
     steps.push(`the ${c.model} T${c.cap}`);
     if (c.cap >= t) break;
   }
-  if (!steps.length) return `${cls.model} fits up to T${cls.cap}`;
+  if (t > BASE_MAX_TIER) steps.push(`an Uprate T${t}`);
+  if (!steps.length) return `${cls.model} fits up to T${here}`;
   steps[0] = steps[0].replace(/ T(\d+)$/, ' fits T$1');
-  return `${cls.model} fits up to T${cls.cap} — ${steps.join(', ')}`;
+  return `${cls.model} fits up to T${here} — ${steps.join(', ')}`;
 }

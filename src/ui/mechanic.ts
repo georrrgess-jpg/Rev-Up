@@ -4,6 +4,7 @@
 // kits: the car settings the race model really has). Every choice previews on the real car and in the stats before
 // an explicit Install / Apply / Buy button with the exact price and currency. Fitted parts live on the car, never on
 // the merge board; swaps are atomic, so a full bench never loses a part. Owned by the Mechanic Shop workstream.
+import { carWithCap } from '../core/uprate'; // 1.22 Beyond Ten: effective caps
 import './css/mechanic.css';
 import { sfx } from '../audio';
 import { previewEngine, stopPreview } from '../audio-api';
@@ -187,7 +188,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
     /** The look being previewed: state's paint and style, with the pending cosmetic choice on top. */
     const shownLook = (): { paint: string; style: CarStyle } => {
       const s = game.state;
-      const cls = carById(car);
+      const cls = carWithCap(s, car);
       const style: CarStyle = { ...S.carStyle(s, car) };
       let paint = s.paints[car] ?? cls.paint;
       const p = pending;
@@ -355,7 +356,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
     };
 
     const partsPanel = (s: GameState): (HTMLElement | null)[] => {
-      const cls = carById(car);
+      const cls = carWithCap(s, car);
       const lo = computeLoadout(s, car);
       const cur = lo.equipped[fam] ?? null;
       const k = STAT_OF[fam];
@@ -492,7 +493,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
     const wheelStyles = (s: GameState) => group('Wheel sets', 'Looks only. Bought once, fits every car.', [customizeBtn('rims'), factoryChip(s, 'wheel', 'Factory'), ...kindItems(s, 'wheel')]);
 
     const bodyPanel = (s: GameState): (HTMLElement | null)[] => {
-      const cls = carById(car);
+      const cls = carWithCap(s, car);
       const sig = SIGNATURE_FINISHES[car];
       const curPaint = s.paints[car] ?? null;
       const finish = (name: string, paint: string | null) => {
@@ -578,7 +579,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
 
     // ---------- the commit bar: one explicit action with its exact price ----------
     const commitBar = (s: GameState): HTMLElement => {
-      const cls = carById(car);
+      const cls = carWithCap(s, car);
       const p = pending;
       const cancel = h('button', { class: 'btn', onclick: () => { pending = null; note = ''; build(); draw(); } }, 'Cancel');
       const bar = (main: HTMLElement, extra?: HTMLElement | null, test?: HTMLElement | null) => h('div', { class: `mech-commit${test ? ' has-test' : ''}` }, main, extra ?? null, test ?? null, cancel);
@@ -675,7 +676,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
     const build = () => {
       const s = game.state;
       if (!s.owned.includes(car)) car = s.activeCar;
-      const cls = carById(car);
+      const cls = carWithCap(s, car);
       body.dataset.area = area;
       const cars = s.owned.length > 1 ? h('div', { class: 'mech-cars', role: 'tablist', 'aria-label': 'Car to service' }, ...s.owned.map((id) => h('button', {
         class: `chipbtn${id === car ? ' on' : ''}`, role: 'tab', 'aria-selected': String(id === car),

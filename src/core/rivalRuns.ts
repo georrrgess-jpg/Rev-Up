@@ -3,6 +3,7 @@
 // Every function that changes state runs inside Game.transact (all-or-nothing, persisted once).
 // Owned by the Pit Setup & Rival Runs workstream.
 import { CarId, FAMILIES, Family, RIVALS, TRACKS, TUNE_STAGES, carById, eventById, styleItem, tunePrice } from '../data/tables';
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 import { RIVAL_RUNS, RivalPrize, RivalRun, rivalRunById } from '../data/rivalRuns';
 import { firstFree, placeNew } from './board';
 import type { GameEvent } from './events';
@@ -166,7 +167,7 @@ export function suggestFor(s: GameState, run: RivalRun, car: CarId, o: RaceOutco
   if (!fam || !loss || loss.lost < 0.1) return null;
   const better = bestOwnedUpgrade(s, car, fam, run.partCap);
   if (better) return `${rivalName(run)} gained ${loss.lost.toFixed(1)} s on you in ${loss.where}. Fit the ${better.text} — ${better.gain}.`;
-  const cap = Math.min(carById(car).cap, run.partCap ?? 99);
+  const cap = Math.min(carCap(s, car), run.partCap ?? 99);
   const have = fitted(s, car)[fam];
   if (!have || have.t < cap) return `${rivalName(run)} gained ${loss.lost.toFixed(1)} s on you in ${loss.where}. A T${cap} ${FAMILIES[fam].name} is the most this run allows — merge or order one.`;
   return `${rivalName(run)} gained ${loss.lost.toFixed(1)} s on you in ${loss.where}, and your ${FAMILIES[fam].name} is already at the run's limit — ${run.nitro ? 'Perfect boosts out of each bend close it' : 'clean shifts close it'}.`;

@@ -1,4 +1,5 @@
 import * as AF from './autofit';
+import * as UP from './uprate'; // 1.22 Beyond Ten
 import * as I from './install';
 import { eventById } from '../data/tables';
 import * as S from './style';
@@ -317,6 +318,11 @@ export class Game {
   buyCar(car: CarId, now = Date.now()) {
     this.input(now);
     return this.transact((d) => BC.buyCar(d, car), now);
+  }
+  /** 1.22 Beyond Ten: buy the next Uprate step on an owned car (core/uprate.ts). */
+  uprate(car: CarId, now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => UP.uprateCar(d, car), now);
   }
   buyTune(car: CarId, now = Date.now()) {
     this.input(now);

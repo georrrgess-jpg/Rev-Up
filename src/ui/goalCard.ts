@@ -2,6 +2,7 @@
 // that goes straight to where that is earned (a race, a craft, an order, a Workshop area, the Parts Shelf or an
 // upgrade). "Change goal" picks another from Progression's goal options. Goals come from src/core/goals.ts through
 // the contracts adapter (the next car's requirements until that lands).
+import { carCap } from '../core/uprate'; // 1.22 Beyond Ten
 import { buyView } from '../core/buyCar';
 import * as B from '../core/board';
 import * as P from '../core/progression';
@@ -203,7 +204,7 @@ export function openGoalSheet(app: App) {
   const cur = carById(s.activeCar);
   const nextCar = P.nextCar(s);
   const carWhy = car && nextCar?.id === car
-    ? `Fits parts up to T${nextCar.cap} (your ${cur.model}: T${cur.cap}). Stock it runs ${mph(nextCar.base.top)} mph before any parts; your ${cur.model} runs ${mph(computeLoadout(s).stats.top)} mph with its fitted parts.`
+    ? `Fits parts up to T${nextCar.cap} (your ${cur.model}: T${carCap(s, cur.id)}). Stock it runs ${mph(nextCar.base.top)} mph before any parts; your ${cur.model} runs ${mph(computeLoadout(s).stats.top)} mph with its fitted parts.`
     : null;
   const buy = car ? buyView(s, car) : null;
   const options = goalOptions(s).filter((o) => o.key !== g.key);

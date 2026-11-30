@@ -1,5 +1,6 @@
 // Rev Up — data tables. All tuning knobs live here so rules stay data-driven.
 // Values marked "tunable" are referenced by the playthrough test and README.
+import { BEYOND_EVENTS, BEYOND_RIVALS } from './beyond'; // 1.22 Beyond Ten: the endgame ladder (type-only imports back)
 import { CIRCUIT_EVENTS, CIRCUIT_RIVALS, CIRCUIT_TRACKS } from './circuit'; // 1.9 Circuit (Racing workstream; data/circuit.ts imports only types from here)
 import { REDLINE_EVENTS, REDLINE_RIVALS } from './redline'; // 1.10 Redline Series fields (type-only imports back)
 import { RIVAL_SPECIALITY, SPECIALITY_BIAS, WEEKENDS, WEEKEND_EVENTS, WEEKEND_PACE, WEEKEND_RIVALS } from './weekend'; // 1.16 Race Weekends (type-only imports back)
@@ -64,11 +65,13 @@ export const ACTIVE_FAMILIES: Family[] = (Object.keys(FAMILIES) as Family[]).fil
 /** Highest tier reachable in this release. T8 opens with the Corvo Rally and Strata GTR, T9 with the Halcyon X,
  *  and T10 with the Sovereign (the flagship, cap T10): two T9s merge into a T10 once you hold them, and the
  *  Sovereign's keystone is a crafted T10 Engine. T10 is never sold (orders stop one tier below the top). */
-export const MAX_TIER = 10; // tunable
-export const DATA_MAX_TIER = 10;
+export const MAX_TIER = 15; // tunable — 1.22 Beyond Ten: T11–T15 run only on Uprated cars (core/uprate.ts)
+export const DATA_MAX_TIER = 15;
+/** 1.22: the highest tier any car runs before Uprates (the flagships' factory cap). */
+export const BASE_MAX_TIER = 10;
 
 /** Stat contribution of a part by tier (index = tier). */
-export const TIER_STAT = [0, 10, 24, 42, 64, 90, 120, 155, 195, 240, 290];
+export const TIER_STAT = [0, 10, 24, 42, 64, 90, 120, 155, 195, 240, 290, 315, 340, 365, 390, 415]; // 1.22: T11–T15 +25 a tier (a full T15 flagship tops out near 320–340 mph)
 /**
  * Parts Progression: a part above a car's cap keeps its primary stat at the cap tier (the next car keeps its payoff),
  * plus an **Overbuilt** bonus per tier above the cap (at most `maxSteps`) on a different axis than its primary stat.
@@ -84,7 +87,7 @@ export const QUALITY_BONUS = 1.15; // Polished (and Mint) add 15% to the part's 
 export const QUALITY_ODDS = { mint: 0.02, polished: 0.10 }; // remainder (88%) standard
 
 /** Scrap value per tier. Must stay well under crate cost so crate recycling never profits. */
-export const SCRAP_VALUE = [0, 1, 3, 7, 15, 32, 64, 128, 256, 512, 1024];
+export const SCRAP_VALUE = [0, 1, 3, 7, 15, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768];
 export const CRATE_SCRAP_COST = 10; // tunable
 export const TARGETED_CRATE_SCRAP_COST = 15; // tunable
 export const TARGETED_CRATE_CASH_COST = 70; // tunable — repeatable cash route
@@ -132,6 +135,10 @@ export const CRATE_TIER_ODDS: number[][] = [
   [0.25, 0.6, 0.15],
   [0.15, 0.5, 0.35], // late: a third T3 parts
 ];
+/** 1.22 Beyond Ten: tiers added to every randomly rolled printer, race and boss crate, by your best effective cap
+ *  (index = cap; nothing until a car is Uprated past T10). The T11–T15 climb merges up from these: at cap 15 a printer
+ *  crate is a T6–T8. Shop crates never lift (core/board.crateLift). */
+export const BEYOND_CRATE_LIFT = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5];
 
 // ---- 1.9 Garage paths: the Parts Shelf (storage), the bench and the workshop counter
 /** Parts Shelf slots by Storage rank (rank 0 is the free starter shelf). */
@@ -334,7 +341,7 @@ export interface CarClass {
   side?: true;
 }
 
-export type DistrictId = 'scrapyard' | 'suburbs' | 'meets' | 'trials' | 'downtown' | 'coastal' | 'riviera' | 'neon' | 'desert' | 'summit';
+export type DistrictId = 'scrapyard' | 'suburbs' | 'meets' | 'trials' | 'downtown' | 'coastal' | 'riviera' | 'neon' | 'desert' | 'summit' | 'beyond';
 
 export const DISTRICTS: Record<DistrictId, { name: string; enabled: boolean }> = {
   scrapyard: { name: 'Scrapyard', enabled: true },
@@ -347,6 +354,7 @@ export const DISTRICTS: Record<DistrictId, { name: string; enabled: boolean }> =
   neon: { name: 'Neon Skyline', enabled: false },
   desert: { name: 'Desert Proving Ground', enabled: true },
   summit: { name: 'The Summit', enabled: true },
+  beyond: { name: 'Beyond Ten', enabled: true }, // 1.22: the Uprated-car endgame (data/beyond.ts)
 };
 
 export const CARS: CarClass[] = [
@@ -905,6 +913,7 @@ export const RIVALS: Record<string, Rival> = {
   iver2: { id: 'iver2', name: 'Anders Kvale', car: 'proto', paint: '#f4f4f4', line: 'Lost the Gala to you. Followed you down to the sea for a rematch.', stats: { top: 82.0, accel: 15.3, grip: 2.6 } },
   aurelia: { id: 'aurelia', name: 'Caroline Stern', car: 'sovereign', paint: '#0d0d12', line: 'Hosts the Grand Riviera from the only other Sovereign. Has never seen anyone’s tail lights.', stats: { top: 90.0, accel: 17.0, grip: 2.85 }, boss: true },
   ...CIRCUIT_RIVALS, // 1.9 Circuit rivals (src/data/circuit.ts)
+  ...BEYOND_RIVALS, // 1.22 Beyond Ten fields (src/data/beyond.ts)
 };
 
 export interface RaceEvent {
@@ -915,7 +924,9 @@ export interface RaceEvent {
   rivals: string[]; // three rivals; a time attack has none
   payout: { cash: number[]; rep: number[]; crates: number[] }; // by placement 1..4
   firstClear: { cash: number; crates: number };
-  requires: { rep?: number; car?: CarId; beatBoss?: string; afterWin?: string; stars?: number };
+  requires: { rep?: number; car?: CarId; beatBoss?: string; afterWin?: string; stars?: number;
+    /** 1.22 Beyond Ten: a car you own Uprated to at least this cap (core/uprate.bestCap). */
+    cap?: number };
   /** Class-limited invitational: only this car may enter. */
   carOnly?: CarId;
   boss?: { rival: string; reward: { cash: number; crates: number; blueprint: string; badge: string } };
@@ -1258,6 +1269,7 @@ export const EVENTS: RaceEvent[] = [
     blurb: 'Stiletto LT only: a kilometre over the lagoon in tall gears. Every shift lands past 150 mph; hit each one on the green and it runs away.',
   },
   ...CIRCUIT_EVENTS, // 1.9 Circuit events (src/data/circuit.ts)
+  ...BEYOND_EVENTS, // 1.22 Beyond Ten events (src/data/beyond.ts)
 ];
 
 /** Medal rewards for time attack, each paid once per event. */

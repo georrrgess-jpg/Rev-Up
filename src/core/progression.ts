@@ -5,6 +5,7 @@ import {
   STAGE_LINKS, STAGE_REP_EXTRA, styleItem, SHELF_SLOTS, ORDER_DISCOUNT, TRADE_RATE, POLISHED_ORDER_MUL, AUTO_SHELF_RANK, SHELF_SORT_RANK, BATCH_MERGE_RANK,
   CHAIN_BENCH_RANK, POLISHED_ORDER_RANK } from '../data/tables';
 import { allParts, craftedTier, expandBoard, openCrates } from './board';
+import { bestCap, carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 import { fillEmptyFromBench, fitRecommended, fitStoredOnArrival, fitted } from './install';
 import type { GameEvent } from './events';
 import { computeLoadout, fitScore } from './loadout';
@@ -545,6 +546,7 @@ export function eventUnlocked(s: GameState, e: RaceEvent): { ok: boolean; why: s
     return { ok: r.ok, why: r.why };
   }
   if (e.requires.car && !s.owned.includes(e.requires.car)) return { ok: false, why: `Unlock the ${carById(e.requires.car).model}` };
+  if (e.requires.cap && bestCap(s) < e.requires.cap) return { ok: false, why: `Uprate a car to T${e.requires.cap} (Showroom)` }; // 1.22 Beyond Ten
   if (e.requires.beatBoss && !s.bosses.includes(e.requires.beatBoss)) return { ok: false, why: `Beat ${RIVALS[e.requires.beatBoss].name}` };
   // 1.10: a series round you keep finishing on the podium no longer blocks the next one (PERSIST_PODIUMS, as for an
   // unlock race): the next round opens, and the stalled one stays there to win later (its rival reward needs the win)
@@ -699,10 +701,10 @@ export function adviceText(s: GameState, o: LeanOutcome): string {
   const have = eq ? eq.t : 0;
   if ((o.nitroLeft ?? 0) > 0 && o.perfects === 0) return `You finished with ${o.nitroLeft} nitro unused. Tap NITRO inside a boost zone: a Perfect boost is 1.5× stronger.`;
   const lost = a.lost > 0.05 ? ` — you lost ${a.lost.toFixed(1)} s on the ${a.segment}` : '';
-  if (have < cls.cap) return `Build a T${have + 1} ${fam.name} for the ${a.segment}${lost}.`;
+  if (have < carCap(s, s.activeCar)) return `Build a T${have + 1} ${fam.name} for the ${a.segment}${lost}.`;
   if (o.perfects === 0) return `Tap NITRO inside a boost zone: a Perfect boost is 1.5× stronger${lost}.`;
   const g = goalStatus(s);
-  if (g) return `${fam.name} is maxed for the ${cls.model} (T${cls.cap})${lost}. ${g.line}.`;
+  if (g) return `${fam.name} is maxed for the ${cls.model} (T${carCap(s, s.activeCar)})${lost}. ${g.line}.`;
   return `Your ${fam.name.toLowerCase()} is maxed${lost}. Hit every boost zone for Perfect boosts.`;
 }
 
@@ -1071,7 +1073,7 @@ function craftUse(s: GameState, f: Family, t: number): string | null {
 
 /** Does this part beat what a car has fitted in its family (at the car's cap)? */
 const beatsFitted = (s: GameState, car: CarId, p: Pick<Part, 'f' | 't' | 'q'>) => {
-  const cap = carById(car).cap;
+  const cap = carCap(s, car);
   const have = fitted(s, car)[p.f];
   // Parts Progression: an Overbuilt part beats the same cap-tier part (loadout.fitScore)
   return fitScore({ id: -1, ...p }, cap) > (have ? fitScore(have, cap) : 0) + 1e-9;
@@ -1082,16 +1084,16 @@ const beatsFitted = (s: GameState, car: CarId, p: Pick<Part, 'f' | 't' | 'q'>) =
 function upgradePicks(s: GameState, bench: Part[]): Map<number, CarId[]> {
   const out = new Map<number, CarId[]>();
   // the active car first, then the higher-cap cars, so a strong spare goes where it runs at full strength
-  const cars = [s.activeCar, ...s.owned.filter((c) => c !== s.activeCar).sort((a, b) => carById(b).cap - carById(a).cap)];
+  const cars = [s.activeCar, ...s.owned.filter((c) => c !== s.activeCar).sort((a, b) => carCap(s, b) - carCap(s, a))];
   const taken = new Set<number>();
   for (const car of cars) {
-    const cap = carById(car).cap;
+    const cap = carCap(s, car);
     for (const f of ACTIVE_FAMILIES) {
       let best: Part | null = null;
       for (const p of bench) {
         if (p.f !== f || taken.has(p.id) || !beatsFitted(s, car, p)) continue;
         // an over-cap part goes to an owned car that runs it in full and wants it, before a capped car
-        if (p.t > cap && s.owned.some((c) => c !== car && carById(c).cap >= p.t && beatsFitted(s, c, p))) continue;
+        if (p.t > cap && s.owned.some((c) => c !== car && carCap(s, c) >= p.t && beatsFitted(s, c, p))) continue;
         const a = fitScore(p, cap), b = best ? fitScore(best, cap) : -1;
         if (!best || a > b + 1e-9 || (Math.abs(a - b) < 1e-9 && p.t < best.t)) best = p;
       }
@@ -1103,7 +1105,7 @@ function upgradePicks(s: GameState, bench: Part[]): Map<number, CarId[]> {
 
 function fitText(s: GameState, p: Part, car: CarId): string {
   const have = fitted(s, car)[p.f];
-  const cap = carById(car).cap;
+  const cap = carCap(s, car);
   const ob = overSteps(p, cap);
   const capped = p.t > cap ? ` (runs as T${cap}${ob ? ` + Overbuilt +${ob}: ${overbuiltText(p.f, ob)}` : ''})` : '';
   return `${have ? `Beats the ${partLabel(have)}` : `Fills the empty ${FAMILIES[p.f].name} slot`} on your ${carById(car).model}${capped}`;
@@ -1152,7 +1154,7 @@ export function equipCapNote(s: GameState): string | null {
   const fams = Object.keys(lo.blocked) as Family[];
   if (!fams.length) return null;
   const f = fams[0];
-  return `T${lo.blocked[f]!.t} ${FAMILIES[f].name} runs at T${cls.cap} on the ${cls.model}`;
+  return `T${lo.blocked[f]!.t} ${FAMILIES[f].name} runs at T${carCap(s, s.activeCar)} on the ${cls.model}`;
 }
 
 export const tierCeilingNote = () => `T${MAX_TIER} is the top tier in this release`;

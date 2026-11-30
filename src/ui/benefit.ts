@@ -1,12 +1,13 @@
 // Plain-language numbers for the Shop and the Race menu: what a part would add to a car, how many goal
 // ingredients you hold, and how a race's field compares with your build. Owned by the mobile UX workstream.
-import { fullCarFor, overSteps, overbuiltText } from '../core/overbuilt';
+import { carWithCap } from '../core/uprate'; // 1.22 Beyond Ten: effective caps
+import { fullCarName, overSteps, overbuiltText } from '../core/overbuilt';
 import { allParts } from '../core/board';
 import { fitted, recommendedFit } from '../core/install';
 import { computeLoadout } from '../core/loadout';
 import type { GameState, Part } from '../core/state';
 import { mph } from '../core/units';
-import { ACTIVE_FAMILIES, CarId, FAMILIES, Family, RIVALS, RaceEvent, carById } from '../data/tables';
+import { ACTIVE_FAMILIES, CarId, FAMILIES, Family, RIVALS, RaceEvent } from '../data/tables';
 
 type Stats = { top: number; accel: number; grip: number };
 
@@ -24,7 +25,7 @@ export function statDelta(f: Family, before: Stats, after: Stats): string {
 
 /** What fitting this part (instead of what is fitted now) would do for a car. */
 export function partGain(s: GameState, car: CarId, part: Pick<Part, 'f' | 't' | 'q'>): { text: string; better: boolean; capped: boolean } {
-  const cls = carById(car);
+  const cls = carWithCap(s, car);
   const before = computeLoadout(s, car).stats;
   const trial = structuredClone(s);
   ((trial.installed ??= {})[car] ??= {})[part.f] = { id: -1, ...part };
@@ -39,7 +40,7 @@ export function partGain(s: GameState, car: CarId, part: Pick<Part, 'f' | 't' | 
   return {
     better: better || (!!over && !(cur && cur.t >= part.t)), capped,
     text: better ? `On your ${cls.model}: ${statDelta(part.f, before, after)} ${vs}${capped ? ` (runs at T${cls.cap}, its limit)${overNote}` : ''}`
-      : over ? `On your ${cls.model}: runs as T${cls.cap} (its limit)${overNote} · full T${part.t} on the ${fullCarFor(part.t).model}`
+      : over ? `On your ${cls.model}: runs as T${cls.cap} (its limit)${overNote} · full T${part.t} on the ${fullCarName(part.t)}`
       : `Your ${cls.model} already has a T${cur?.t ?? '?'} ${FAMILIES[part.f].name} fitted — this one would not add speed${capped ? ` (it runs parts up to T${cls.cap})` : ''}`,
   };
 }

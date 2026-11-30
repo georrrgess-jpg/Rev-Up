@@ -6,8 +6,9 @@
 // apply to the car's final stats while it is fitted; its `race` hooks multiply with Overbuilt's in the race sim
 // (core/race.ts). In a stock-class race (a part cap) a signature part runs at the race's tier limit like every part
 // but keeps its character — `mul`, `side` and `race` — the same way a Polished part keeps its quality bonus there.
+import { bestCap } from './uprate';
 import { SIGS, SIG_IDS, SigDef, SigId, StatKey, isSigId } from '../data/signature';
-import { Family, SIG_DROP, carById } from '../data/tables';
+import { Family, SIG_DROP } from '../data/tables';
 import { nextRandom } from './rng';
 import type { Crate, GameState, Part } from './state';
 
@@ -76,8 +77,8 @@ export const sigLuck: { off: boolean | null; force: SigId | null } = { off: null
 export const foundSigs = (s: GameState): SigId[] => (s.sig?.found ?? []).filter(isSigId);
 export const hasFound = (s: GameState, x: SigId) => foundSigs(s).includes(x);
 
-/** The highest cap among the cars you own. */
-export const highestCap = (s: GameState) => Math.max(0, ...s.owned.map((id) => carById(id)?.cap ?? 0));
+/** The highest effective cap among the cars you own. */
+export const highestCap = (s: GameState) => bestCap(s); // 1.22 Beyond Ten: effective caps (Uprates count)
 
 /** Signatures that can drop for a family now (entry ≤ your best car's cap). */
 export const eligibleSigs = (s: GameState, f: Family): SigDef[] => {

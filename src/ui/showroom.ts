@@ -1,3 +1,5 @@
+import { carCap, carWithCap, uprateEligible, uprateOpen, uprateSteps } from '../core/uprate'; // 1.22 Beyond Ten
+import { openUprate, uprateRow } from './uprate'; // 1.22 Beyond Ten: the Uprate garage job
 import { buyView } from '../core/buyCar';
 import type { CarStyle, PaintMaterial, WheelSetId } from '../render/car';
 import * as S from '../core/style';
@@ -339,7 +341,7 @@ export class ShowroomView implements View {
     const owned = s.owned.filter((c) => ENABLED_CARS.some((e) => e.id === c));
     if (!this.heroId || !owned.includes(this.heroId)) this.heroId = s.activeCar;
     const id = this.heroId;
-    const car = carById(id);
+    const car = carWithCap(s, id); // 1.22: the effective cap (Uprates count)
     const lo = computeLoadout(s, id).stats;
     const why = this.reasonToRace(id);
     const idx = owned.indexOf(id);
@@ -367,6 +369,7 @@ export class ShowroomView implements View {
           this.app.go('race');
           if (why.eventId) requestAnimationFrame(() => race.jumpToEvent?.(why.eventId!));
         } }, icon('flag'), h('span', { class: 'stack' }, active ? 'Race it' : 'Race', h('small', {}, why.eventId ? 'see the race' : 'Race menu')))),
+      uprateRow(this.app, id), // 1.22 Beyond Ten: the Uprate garage job (T10 → T15)
       this.masteryRow(id), // 1.17 Car Mastery: the car's path, progress and next step
       // 1.16: one clear action (Race it) up front; the best race, the next finish, Compare and Fit parts behind one tap
       this.heroDetails(h('div', { class: 'hero-lines' },
@@ -501,7 +504,7 @@ export class ShowroomView implements View {
   /** Side-by-side stats: this car against every other car you own (and the next car, stock). */
   private compare(id: CarId) {
     const s = this.app.game.state;
-    const rows = s.owned.filter((c) => ENABLED_CARS.some((e) => e.id === c)).map((c) => ({ id: c, st: computeLoadout(s, c).stats, cap: carById(c).cap, stock: false }));
+    const rows = s.owned.filter((c) => ENABLED_CARS.some((e) => e.id === c)).map((c) => ({ id: c, st: computeLoadout(s, c).stats, cap: carCap(s, c), stock: false }));
     const nx = P.nextCar(s);
     if (nx) rows.push({ id: nx.id, st: nx.base, cap: nx.cap, stock: true });
     const me = rows.find((r) => r.id === id)!.st;
@@ -601,7 +604,7 @@ export class ShowroomView implements View {
       }, canvas,
       h('div', { class: 'carcard-info' },
         h('div', { class: 'cn' }, car.model),
-        h('div', { class: 'cm' }, `${car.name} · T${car.cap} parts`),
+        h('div', { class: 'cm' }, `${car.name} · T${owned ? carCap(state, car.id) : car.cap} parts${owned && uprateSteps(state, car.id) ? ' · Uprated' : ''}`),
         h('div', { class: 'car-status' }, label),
         series ? h('div', { class: 'car-need' }, h('div', { class: 'need-line' }, series.next ? `Next: ${series.next.name} · ${RR.prizeText(series.next.prize)}` : series.lockedWhy ?? ''), h('div', { class: 'bar' }, h('i', { style: `width:${Math.round((series.done / series.of) * 100)}%` })))
           : isNext && next ? h('div', { class: 'car-need' }, h('div', { class: 'need-line' }, next.line.replace(/ to unlock the .*$/, '')), h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(next.progress * 100)}%` }))) : null,
@@ -664,7 +667,7 @@ export class ShowroomView implements View {
   private inspect(id: CarId, customize = false) {
     this.closeDialog?.();
     const state = this.app.game.state;
-    const car = carById(id);
+    const car = carWithCap(state, id); // 1.22: the effective cap (Uprates count)
     const loadout = computeLoadout(state, id).stats;
     const sig = SIGNATURE_FINISHES[id];
     const canvas = h('canvas', { 'aria-hidden': 'true' });
@@ -871,6 +874,7 @@ export class ShowroomView implements View {
           close();
           openFitParts(this.app, id);
         } }, 'Fit parts'),
+        uprateEligible(id) && uprateOpen(state) ? h('button', { class: 'btn', 'data-uprate-open': id, onclick: () => { close(); openUprate(this.app, id); } }, 'Uprate') : null,
         h('button', { class: 'btn primary inspect-race', onclick: () => {
           if (!active) { this.app.game.setActiveCar(id); this.app.toast(`Racing the ${car.model} · parts up to T${car.cap} equip`); }
           close();

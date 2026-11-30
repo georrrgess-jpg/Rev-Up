@@ -1,3 +1,4 @@
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 // 1.9 Next Goal: what to chase, why, what it pays, what is still missing, and the one action that moves it forward.
 // Pure data for the UI (the Garage goal card, the Race menu, the Shop, results and the Showroom render it).
 //
@@ -141,7 +142,7 @@ function carAction(s: GameState, c: CarClass): GoalAction {
 }
 
 function carWhy(s: GameState, c: CarClass): string {
-  const best = Math.max(...s.owned.map((id) => carById(id).cap));
+  const best = Math.max(...s.owned.map((id) => carCap(s, id)));
   const opens = EVENTS.filter((e) => !e.heatOf && e.requires.car === c.id).map((e) => e.name);
   return [c.handling ?? c.blurb, c.cap > best ? `Runs T${c.cap} parts at full strength (your best car stops at T${best}).` : '',
     opens.length ? `Opens ${opens.join(', ')}.` : ''].filter(Boolean).join(' ');

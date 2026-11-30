@@ -6,6 +6,7 @@
 // that moves parts between the bench and a car's slots. Every operation is all-or-nothing: on any refusal the
 // state is untouched and a single `invalid` event says why (and, where it can, how to fix it).
 import { ACTIVE_FAMILIES, CarId, ENABLED_CARS, FAMILIES, Family, OVERBUILT, carById } from '../data/tables';
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 import { allParts, craftedTier, firstFree, getPart, setPart } from './board';
 import type { GameEvent, SlotRef } from './events';
 import { computeLoadout, contributionOn, fitScore, loadoutWith } from './loadout';
@@ -119,7 +120,7 @@ export function fitFrom(s: GameState, car: CarId, src: PartSource): GameEvent[] 
 
 /** Every part that could go in this car's slot: bench and spare rack first, then parts fitted to other cars. */
 export function fitCandidates(s: GameState, car: CarId, family: Family): PartSource[] {
-  const cap = carById(car).cap;
+  const cap = carCap(s, car);
   const list: PartSource[] = [];
   s.board.forEach((p, i) => p && p.f === family && list.push({ at: { zone: 'board', i }, part: p }));
   s.tray.forEach((p, i) => p && p.f === family && list.push({ at: { zone: 'tray', i }, part: p }));
@@ -140,7 +141,7 @@ export function fitCandidates(s: GameState, car: CarId, family: Family): PartSou
  * anything on the bench (it would leave that car). Ties keep the fitted part, then prefer the lower tier.
  */
 export function recommendedFit(s: GameState, car: CarId, benchOnly = false): Partial<Record<Family, PartSource>> {
-  const cap = carById(car).cap;
+  const cap = carCap(s, car);
   const cur = fitted(s, car);
   const best: Partial<Record<Family, PartSource>> = {};
   // Parts Progression: an Overbuilt part beats the same cap-tier part, unless another car you own runs it in full and
@@ -179,11 +180,11 @@ export function recommendedFit(s: GameState, car: CarId, benchOnly = false): Par
 
 /** A part above this car's cap that another owned car runs at full strength and would be faster with. */
 export function overWanted(s: GameState, car: CarId, p: Part): boolean {
-  if (p.t <= carById(car).cap) return false;
+  if (p.t <= carCap(s, car)) return false;
   return s.owned.some((c) => {
-    if (c === car || carById(c).cap < p.t) return false;
+    if (c === car || carCap(s, c) < p.t) return false;
     const have = fitted(s, c)[p.f];
-    return have?.id !== p.id && contributionOn(p, carById(c).cap) > (have ? contributionOn(have, carById(c).cap) : 0) + 1e-9;
+    return have?.id !== p.id && contributionOn(p, carCap(s, c)) > (have ? contributionOn(have, carCap(s, c)) : 0) + 1e-9;
   });
 }
 
@@ -205,7 +206,7 @@ export function fitRecommended(s: GameState, car: CarId): GameEvent[] {
  */
 export function fitStoredOnArrival(s: GameState, car: CarId): GameEvent[] {
   const events: GameEvent[] = [];
-  const cap = carById(car).cap;
+  const cap = carCap(s, car);
   for (const f of ACTIVE_FAMILIES) {
     const list = (s.shelf ?? []).filter(Boolean) as Part[];
     const have = fitted(s, car)[f];
@@ -252,7 +253,7 @@ export function previewRecommended(s: GameState, car: CarId) {
 export function upgradesFor(s: GameState, p: Part): CarId[] {
   if (!ACTIVE_FAMILIES.includes(p.f)) return [];
   const gain = (car: CarId) => {
-    const cap = carById(car).cap;
+    const cap = carCap(s, car);
     const have = fitted(s, car)[p.f];
     return fitScore(p, cap) - (have ? fitScore(have, cap) : 0);
   };
@@ -278,7 +279,7 @@ export function installLegacyLoadout(s: GameState) {
   if (Object.keys(s.installed).length) return;
   const car = s.activeCar;
   if (!s.owned.includes(car)) return;
-  const cap = carById(car).cap;
+  const cap = carCap(s, car);
   const pick: Partial<Record<Family, Part>> = {};
   for (const p of allParts(s)) {
     if (!ACTIVE_FAMILIES.includes(p.f)) continue;

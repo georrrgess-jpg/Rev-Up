@@ -1,3 +1,4 @@
+import { carCap, carWithCap } from '../core/uprate'; // 1.22 Beyond Ten: effective caps
 import * as AF from '../core/autofit'; // 1.18 Auto Fit
 import { sfx } from '../audio';
 import { gsfx } from '../audio-garage';
@@ -305,7 +306,7 @@ export class GarageView implements View {
     this.ensureCells();
     const s = this.s;
     const lo = computeLoadout(s);
-    const cap = carById(s.activeCar).cap;
+    const cap = carCap(s, s.activeCar);
     // usable matches: another part it merges with (any family+tier held twice below the top tier; 1.21 two different
     // signature parts never merge)
     const all = B.allParts(s);
@@ -420,7 +421,7 @@ export class GarageView implements View {
       }
       return null;
     };
-    const car = carById(s.activeCar);
+    const car = carWithCap(s, s.activeCar);
     const g = P.goalStatus(s);
     switch (step) {
       case 'merge': {
@@ -650,7 +651,7 @@ export class GarageView implements View {
     else if (this.sel) {
       const part = B.getPart(s, this.sel);
       // Parts Progression: a part above the car's cap says what it does here (runs as the cap + Overbuilt) and where in full
-      const ov = part && part.t > carById(s.activeCar).cap ? partOnCar(s, part, s.activeCar) : null;
+      const ov = part && part.t > carCap(s, s.activeCar) ? partOnCar(s, part, s.activeCar) : null;
       if (part) t = part.t >= MAX_TIER ? `${partLabel(part)}: top tier${ov ? ` · ${ov.short}` : ''}` : B.hasMatch(s, part) ? `Craft a T${part.t + 1}${part.x ? ` ${SIGS[part.x].short}` : ''}: tap a glowing T${part.t}` : ov ? `${partLabel(part)} · ${ov.short}` : `${partLabel(part)} · no match on the bench yet`;
       // 1.21 a signature part says who made it and what it does, in numbers (in place of "no match yet")
       if (part?.x) t = part.t < MAX_TIER && B.hasMatch(s, part) ? `${t} · ${sigNumbers(part.x)}` : `${partLabel(part)} · ${ov ? `${ov.short} · ` : ''}${sigText(part.x)}`;
@@ -841,7 +842,7 @@ export class GarageView implements View {
       const p = B.getPart(s, at);
       if (!p || this.storeOffered.has(p.id) || !isOverCap(s, p)) continue;
       this.storeOffered.add(p.id);
-      const car = carById(s.activeCar);
+      const car = carWithCap(s, s.activeCar);
       const later = earliestCarFor(p);
       this.app.toast(`${partLabel(p)}: above the ${car.model}'s T${car.cap} cap${later ? ` · full power in the ${later}` : ''}`, {
         label: 'Store', run: () => { const loc = I.locatePart(game.state, p.id); if (loc && 'at' in loc) this.storeAt(loc.at); },
@@ -1250,7 +1251,7 @@ export class GarageView implements View {
     this.actionsEl.classList.toggle('sel-on', !!p);
     if (!p || !this.sel) { this.selKey = ''; return; }
     const ref = this.sel;
-    const car = carById(s.activeCar);
+    const car = carWithCap(s, s.activeCar);
     const over = isOverCap(s, p);
     const store = canStore(this.app.game);
     const key = [p.id, p.t, over, store, s.activeCar].join('|');

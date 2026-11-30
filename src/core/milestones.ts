@@ -1,3 +1,4 @@
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 // Progress you have earned, and the next milestone — pure data for the Garage goal card, the Race menu and the
 // Showroom to render. Earned progress (Rep, Garage Level, stars, cars, tiers) is never spent and never goes down;
 // spendable balances (cash, scrap) are reported separately so the UI can label them apart.
@@ -89,7 +90,7 @@ const carNeedsShort = (c: CarClass) => {
 /** What owning this car opens: its part cap, the events it opens and the district. */
 function carUnlocks(s: GameState, c: CarClass): string[] {
   const out: string[] = [];
-  const cap = Math.max(...s.owned.map((id) => carById(id).cap));
+  const cap = Math.max(...s.owned.map((id) => carCap(s, id)));
   out.push(c.cap > cap ? `T${c.cap} parts run at full strength (your best car stops at T${cap})` : `Runs parts up to T${c.cap}`);
   if (c.handling) out.push(c.handling);
   const opens = EVENTS.filter((e) => !e.heatOf && e.requires.car === c.id);
@@ -170,7 +171,7 @@ export function progressSummary(s: GameState): ProgressSummary {
   const li = levelInfo(s);
   const starEvs = EVENTS.filter((e) => e.goals);
   const bits = (b: number) => (b & 1) + ((b >> 1) & 1) + ((b >> 2) & 1);
-  const topCarCap = Math.max(...s.owned.map((id) => carById(id).cap));
+  const topCarCap = Math.max(...s.owned.map((id) => carCap(s, id)));
   return {
     earned: {
       rep: s.rep,

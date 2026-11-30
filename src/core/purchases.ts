@@ -1,5 +1,6 @@
 // Every purchase rule as data: exact price, currency, concrete benefit and lock condition, read from the same
 // functions that charge it, so what the Shop shows is what the wallet pays. Pure (never changes the state).
+import { carCap } from './uprate'; // 1.22 Beyond Ten
 import {
   ACTIVE_FAMILIES, CRATE_SCRAP_COST, CRATE_TIER_ODDS, CarId, FAMILIES, Family, PART_ORDER_PRICE, STYLE_ITEMS,
   TARGETED_CRATE_CASH_COST, TARGETED_CRATE_SCRAP_COST, TUNE_STAGES, TUNE_STEP, UPGRADES, UpgradeId, carById, polishCost,
@@ -60,7 +61,7 @@ function partBenefit(s: GameState, f: Family, t: number): string {
   const after = loadoutWith(s, car, { [f]: probe }).stats;
   const stat = FAMILIES[f].stat as 'top' | 'accel' | 'grip';
   const label = FAMILIES[f].statLabel.toLowerCase();
-  const capped = t > cls.cap ? ` (runs at T${cls.cap} on it)` : '';
+  const capped = t > carCap(s, car) ? ` (runs at T${carCap(s, car)} on it)` : '';
   if (after[stat] > before[stat] + 1e-9) return `T${t} ${FAMILIES[f].name}: +${pct(before[stat], after[stat])} ${label} on your ${cls.model}${capped}${have ? `, over its T${have.t}` : ''}`;
   return `T${t} ${FAMILIES[f].name}: ${label}; no gain on your ${cls.model} (it has T${have?.t ?? 0}${capped}) — a merge ingredient or a part for another car`;
 }

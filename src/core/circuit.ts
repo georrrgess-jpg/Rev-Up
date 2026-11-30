@@ -3,6 +3,7 @@
 // evidence-based explanation of a finish. Pure rules over GameState / RaceOutcome (no DOM); every function that
 // changes state is meant to run inside Game.transact.
 import { rivalCarModel } from '../data/rivalCars';
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 import {
   BLUEPRINT_FINISHES, CarId, EVENTS, FAMILIES, Family, RIVALS, RaceEvent, TRACKS, TUNE_STAGES, carById, eventById, roundCash,
 } from '../data/tables';
@@ -657,7 +658,7 @@ function cleanRunTip(s: GameState | undefined, car: CarId | undefined, partCap?:
 function buildAction(s: GameState | undefined, car: CarId, family: Family, partCap?: number): FinishAction | undefined {
   if (!s) return { kind: 'upgrade', family, tier: Math.min(carById(car).cap, partCap ?? 99), car };
   if (bestOwnedUpgrade(s, car, family, partCap)) return { kind: 'fit', family, car };
-  const cap = Math.min(carById(car).cap, partCap ?? 99);
+  const cap = Math.min(carCap(s, car), partCap ?? 99);
   const have = fitted(s, car)[family];
   if (!have || have.t < cap) return { kind: 'upgrade', family, tier: cap, car };
   if ((s.tune?.[car] ?? 0) < TUNE_STAGES) return { kind: 'tune', car };

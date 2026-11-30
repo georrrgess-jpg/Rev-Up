@@ -1,3 +1,5 @@
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
+import { BASE_MAX_TIER } from '../data/tables';
 // 1.9 Parts Shelf, shown to players as Parts Storage (1.16): storage off the merge board, and immediate uses for surplus parts.
 //
 // The shelf (`s.shelf`, a compact list of parts) holds parts you are not merging now: over-cap parts waiting for a
@@ -101,9 +103,9 @@ export function storageFit(s: GameState, p: Pick<Part, 'f' | 't' | 'q'> & { id?:
   if (!ACTIVE_FAMILIES.includes(p.f)) return { kind: 'no', text: `${FAMILIES[p.f].plural} can't be fitted yet` };
   const now = fitted(s, s.activeCar)[p.f];
   const up = upgradesFor(s, p as Part).includes(s.activeCar);
-  if (p.t > car.cap) {
+  if (p.t > carCap(s, s.activeCar)) {
     const here = partOnCar(s, { f: p.f, t: p.t }, s.activeCar);
-    return { kind: up ? 'up' : 'over', text: `Over the ${car.model}'s T${car.cap} cap: runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}` };
+    return { kind: up ? 'up' : 'over', text: `Over the ${car.model}'s T${carCap(s, s.activeCar)} cap: runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}` };
   }
   if (up) return { kind: 'up', text: now ? `Better than the fitted T${now.t} on your ${car.model}` : `Fills the empty slot on your ${car.model}` };
   if (now && now.t > p.t) return { kind: 'down', text: `Fits your ${car.model}, below its fitted T${now.t}` };
@@ -123,19 +125,21 @@ function refOf(s: GameState, id: number): SlotRef | null {
 
 /** The earliest car on the ladder that runs this part at full strength (its cap reaches the part's tier). */
 export function earliestCarFor(part: Pick<Part, 't'>): CarClass {
-  return ENABLED_CARS.find((c) => c.cap >= part.t) ?? ENABLED_CARS[ENABLED_CARS.length - 1];
+  return ENABLED_CARS.find((c) => c.cap >= Math.min(part.t, BASE_MAX_TIER)) ?? ENABLED_CARS[ENABLED_CARS.length - 1]; // 1.22: past T10, the first flagship (Uprated)
 }
 /** One line: who can use it, e.g. "Runs at full strength from the Corvo Rally (yours)". Parts Progression: on the car
  *  you drive, a part above its cap runs as the cap tier plus an Overbuilt bonus (core/overbuilt.ts), said here too. */
 export function earliestCarText(s: GameState, part: Pick<Part, 't'> & Partial<Pick<Part, 'f'>>): string {
   const c = earliestCarFor(part);
-  const best = Math.max(...s.owned.map((id) => carById(id).cap));
-  const here = part.f && part.t > carById(s.activeCar).cap ? partOnCar(s, { f: part.f, t: part.t }, s.activeCar) : null;
+  const best = Math.max(...s.owned.map((id) => carCap(s, id)));
+  const here = part.f && part.t > carCap(s, s.activeCar) ? partOnCar(s, { f: part.f, t: part.t }, s.activeCar) : null;
   const onActive = here ? ` — on your ${carById(s.activeCar).model} it runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}` : '';
   if (best >= part.t) {
-    const mine = ENABLED_CARS.find((x) => x.cap >= part.t && s.owned.includes(x.id));
-    return `Runs at full strength on your ${mine?.model ?? c.model}${mine && mine.id !== c.id ? ` (from the ${c.model})` : ''}${onActive}`;
+    const mine = ENABLED_CARS.find((x) => carCap(s, x.id) >= part.t && s.owned.includes(x.id));
+    return `Runs at full strength on your ${mine?.model ?? c.model}${mine && mine.id !== c.id && part.t <= BASE_MAX_TIER ? ` (from the ${c.model})` : ''}${onActive}`;
   }
+  // 1.22 Beyond Ten: T11–T15 run in full only on a car Uprated that far
+  if (part.t > BASE_MAX_TIER) return `Runs at full strength on a car Uprated to T${part.t} (Showroom → Uprate)${onActive || ` — on your cars it runs at T${best}`}`;
   // (1.17: a stored part is fitted to a new car the moment it arrives, when it beats what that car would get)
   return `Runs at full strength from the ${c.model} (not yours yet; kept in Storage, it arrives fitted)${onActive || ` — on your cars it runs at T${best}`}`;
 }
@@ -144,7 +148,7 @@ export function earliestCarText(s: GameState, part: Pick<Part, 't'> & Partial<Pi
  *  part's full potential), with what is still missing for it, e.g. "Next: the Altamar GT fits T6 — Craft T6 Engine ·
  *  400 more Rep". Null when no higher-cap car is left to earn on the Rep ladder. */
 export function capGoal(s: GameState): { car: CarClass; text: string } | null {
-  const best = Math.max(...s.owned.map((o) => carById(o).cap));
+  const best = Math.max(...s.owned.map((o) => carCap(s, o)));
   const next = ENABLED_CARS.find((c) => !c.earnedBy && c.unlock && !s.owned.includes(c.id) && c.cap > best);
   if (!next) return null;
   const g = goalStatus(s, next);
@@ -155,7 +159,7 @@ export function capGoal(s: GameState): { car: CarClass; text: string } | null {
 
 /** Over the cap of the car you drive, and not an ingredient for the goal keystone: a part worth shelving. */
 export function isOverCap(s: GameState, part: Pick<Part, 'f' | 't'>): boolean {
-  if (part.t <= carById(s.activeCar).cap) return false;
+  if (part.t <= carCap(s, s.activeCar)) return false;
   const g = goalStatus(s);
   if (g && !g.keystoneDone && part.f === g.family && part.t < g.tier) return false;
   return true;
@@ -226,7 +230,7 @@ export function tradeTargets(s: GameState): TradeTarget[] {
   const car = carById(s.activeCar);
   for (const f of ACTIVE_FAMILIES) {
     const have = fitted(s, s.activeCar)[f]?.t ?? 0;
-    const t = Math.min(car.cap, max);
+    const t = Math.min(carCap(s, s.activeCar), max);
     if (t > have && !out.some((o) => o.family === f && o.tier === t)) out.push({ family: f, tier: t, cost: scrapOrderCost(t), why: `Upgrades your ${car.model}'s ${FAMILIES[f].name} (T${have || 0} → T${t})` });
   }
   return out;

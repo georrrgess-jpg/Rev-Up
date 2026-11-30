@@ -1,15 +1,18 @@
 import {
   ACTIVE_FAMILIES, BOARD_EXPANDED, FAMILIES, COMBO_NITRO_EVERY, COMBO_WINDOW_MS, CRATE_SCRAP_COST, CRATE_TIER_ODDS,
-  Family, MAX_TIER, MERGE_ALL_NITRO_MIN_CHAIN, MERGE_CASH, QUALITY_ODDS, Quality, SCRAP_VALUE, PART_ORDER_PRICE, nitroCapFor, carById, ENABLED_CARS,
+  Family, MAX_TIER, MERGE_ALL_NITRO_MIN_CHAIN, MERGE_CASH, QUALITY_ODDS, Quality, SCRAP_VALUE, PART_ORDER_PRICE, nitroCapFor, ENABLED_CARS,
   TARGETED_CRATE_CASH_COST, TARGETED_CRATE_SCRAP_COST, polishCost, scrapOrderCost,
   AUTO_SHELF_RANK, BATCH_MERGE_RANK, CHAIN_BENCH_RANK, ORDER_DISCOUNT, POLISHED_ORDER_MUL, POLISHED_ORDER_RANK, SHELF_SLOTS, roundCash,
 } from '../data/tables';
 import { nextRandom, pickWeighted } from './rng';
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 import type { Crate, GameState, Part } from './state';
 import { GameEvent, SlotRef, sameRef } from './events';
 import { SIGS, type SigId } from '../data/signature'; // 1.21 Signature parts
 import { rollSigDrop } from './signature';
 import { partLabel } from './partLabel';
+import { BEYOND_CRATE_LIFT } from '../data/tables';
+import { bestCap } from './uprate'; // 1.22 Beyond Ten
 
 export const getPart = (s: GameState, r: SlotRef): Part | null =>
   (r.zone === 'board' ? s.board[r.i] : s.tray[r.i]) ?? null;
@@ -320,8 +323,16 @@ export function crateContents(s: GameState, c: Crate): { f: Family; t: number } 
   if (c.kind === 'catchup' && c.family && c.tier) return { f: c.family, t: c.tier };
   const f = c.family ?? ACTIVE_FAMILIES[Math.floor(nextRandom(s) * ACTIVE_FAMILIES.length)];
   const odds = CRATE_TIER_ODDS[Math.min(s.upgrades.crateTier, CRATE_TIER_ODDS.length - 1)];
-  const t = c.tier ?? pickWeighted(nextRandom(s), odds) + 1;
+  const t = c.tier ?? pickWeighted(nextRandom(s), odds) + 1 + crateLift(s, c);
   return { f, t: Math.min(t, MAX_TIER) };
+}
+
+/** 1.22 Beyond Ten: tiers added to a randomly rolled printer / race / boss crate once a car you own is Uprated past
+ *  T10 (keyed by your best effective cap, BEYOND_CRATE_LIFT). Shop and starter crates never lift, so buying a crate
+ *  and recycling its part never pays. */
+export function crateLift(s: GameState, c: Crate): number {
+  if (c.tier !== undefined || c.kind === 'catchup' || c.source === 'shop' || c.source === 'starter') return 0;
+  return BEYOND_CRATE_LIFT[Math.min(bestCap(s), BEYOND_CRATE_LIFT.length - 1)] ?? 0;
 }
 
 export function placeNew(s: GameState, f: Family, t: number, source: string, events: GameEvent[], q: Quality = 'std', x?: SigId): boolean {
@@ -479,11 +490,12 @@ export function buyCrate(s: GameState, kind: 'std' | 'targeted' | 'cash', family
 
 /** The highest tier the parts counter sells: one below your best car's cap (the cap tier is a craft). */
 export function orderMaxTier(s: GameState): number {
-  const cap = Math.max(...s.owned.map((id) => carById(id).cap));
+  const cap = Math.max(...s.owned.map((id) => carCap(s, id)));
   // the next car's keystone craft is always reachable: two bought parts of the tier below make it
   // every car you can chase now (two at a branch), so the keystone of either is reachable
   const goalTier = Math.max(0, ...ENABLED_CARS.filter((c) => c.unlock && !s.owned.includes(c.id) && s.owned.includes(c.unlock.after ?? ENABLED_CARS[ENABLED_CARS.indexOf(c) - 1]?.id)).map((c) => c.unlock!.tier));
-  return Math.max(1, Math.min(Math.max(cap, goalTier) - 1, MAX_TIER - 1));
+  // 1.22 Beyond Ten: the counter never sells past T9 (PART_ORDER_PRICE): T10 and up are always merged
+  return Math.max(1, Math.min(Math.max(cap, goalTier) - 1, MAX_TIER - 1, PART_ORDER_PRICE.length - 1));
 }
 
 /** The cash price of an order now: the list price less the Workshop discount, ×1.5 for a Polished order, on a cash

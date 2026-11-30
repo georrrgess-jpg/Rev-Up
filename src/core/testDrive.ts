@@ -6,6 +6,7 @@
 // there for anyone who would rather not drive twice. Pure rules over GameState (no DOM); writing the result back
 // (s.testRuns) runs inside Game.transact.
 import { partLabel } from './partLabel'; // 1.21 signature parts named
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 import { ACTIVE_FAMILIES, CARS, CarId, EVENTS, FAMILIES, Family, Segment, TRACKS, Track, carById } from '../data/tables';
 import { allParts, orderMaxTier, orderPrice } from './board';
 import { loadoutWith } from './loadout';
@@ -91,7 +92,7 @@ const famName = (f: Family) => FAMILIES[f].name;
  *  first), then the next tiers up to the car's cap as virtual fits (craft when a pair of the tier below is on the
  *  bench, order when the Shop sells that tier). */
 export function candidatesFor(s: GameState, car: CarId, family: Family): Candidate[] {
-  const cap = carById(car).cap;
+  const cap = carCap(s, car);
   const fittedPart = s.installed?.[car]?.[family];
   const out: Candidate[] = [];
   const seen = new Set<string>();

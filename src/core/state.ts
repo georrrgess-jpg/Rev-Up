@@ -6,8 +6,9 @@ import { cleanWeekends } from './weekend'; // 1.16 Race Weekends
 import { cleanMastery } from './mastery'; // 1.17 Car Mastery
 import { SIGS, type SigId, isSigId } from '../data/signature'; // 1.21 Signature parts
 import { cleanPartSig, cleanSig } from './signature';
+import { cleanUprate } from './uprate'; // 1.22 Beyond Ten
 import {
-  ACTIVE_FAMILIES, BOARD_BASE, CarId, Family, NITRO_CAP, Quality, STARTER_CRATES, TRAY_SLOTS,
+  ACTIVE_FAMILIES, BOARD_BASE, CarId, DATA_MAX_TIER, Family, NITRO_CAP, Quality, STARTER_CRATES, TRAY_SLOTS,
 } from '../data/tables';
 
 export const SAVE_VERSION = 2; // v2: parts are fitted to cars (installed) instead of auto-equipped from the bench
@@ -218,6 +219,9 @@ export interface GameState {
   /** 1.21 Signature parts (core/signature.ts): the collection found so far, the drop pity counter and the drop roll's
    *  own stream. Optional: an older save starts with none found. */
   sig?: import('./signature').SigState;
+  /** 1.22 Beyond Ten (core/uprate.ts): Uprate steps bought per car (each +1 to the car's part cap, up to T15).
+   *  Optional: an older save has none, so every car keeps its factory cap. */
+  uprate?: Partial<Record<CarId, number>>;
   // ---- end Scrap & surplus
   settings: { muted: boolean; reducedMotion: boolean; nitroCue: boolean; /** 0..1, default 0.7 */ musicVol?: number; /** 0..1, default 1 */ sfxVol?: number; /** the intro has been seen once (repeat launches are quick) */ introSeen?: boolean; /** 1.13 the id of the last intro film watched (a new film plays once for every player) */ filmSeen?: string; /** 1.10 lighter race effects (fewer particles, no heat shimmer or streaks) */ lightFx?: boolean };
   stats: { fusions: number; races: number; wins: number; mints: number; polished: number; scrapped: number; milestones: Record<string, number>; earned?: number; spent?: number };
@@ -314,7 +318,7 @@ const isPart = (p: unknown): p is Part => {
   if (p === null) return true;
   if (typeof p !== 'object') return false;
   const q = p as Part;
-  return isNum(q.id) && ACTIVE_FAMILIES.includes(q.f) && isNum(q.t) && q.t >= 1 && q.t <= 10 && Number.isInteger(q.t) && ['std', 'polished', 'mint'].includes(q.q)
+  return isNum(q.id) && ACTIVE_FAMILIES.includes(q.f) && isNum(q.t) && q.t >= 1 && q.t <= DATA_MAX_TIER && Number.isInteger(q.t) && ['std', 'polished', 'mint'].includes(q.q)
     && (q.x === undefined || (isSigId(q.x) && SIGS[q.x].f === q.f)); // 1.21 a signature part's id, when present
 };
 
@@ -469,6 +473,8 @@ export function migrate(raw: unknown): GameState | null {
   for (const sl of Object.values(merged.installed)) for (const p of Object.values(sl ?? {})) cleanPartSig(p);
   const sg = cleanSig(g.sig);
   if (sg) merged.sig = sg; else delete merged.sig;
+  const up = cleanUprate(g.uprate, merged.owned); // 1.22 Beyond Ten: owned eligible cars, whole steps, capped at T15
+  if (up) merged.uprate = up; else delete merged.uprate;
   sanitizeSurplus(merged); // ---- Scrap & surplus: well-formed builds and kits, or none
   sanitizeCircuit(merged, g); // ---- 1.9 Circuit: shelf, goal pick, paid stages, upgrade credit
   cleanGhosts(merged); // ---- 1.9 Circuit time-trial ghosts (core/circuit.ts): malformed ones dropped

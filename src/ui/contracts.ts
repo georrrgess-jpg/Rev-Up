@@ -4,6 +4,7 @@
 //  - Racing: competitionSummary(s) and explainFinish(result) (src/core/competition.ts or src/core/race.ts).
 // Each one is picked up from its module when it exists; until then a plain fallback built from today's rules keeps
 // every screen working. When the lead integrates, these globs can become static imports without touching callers.
+import { carCap } from '../core/uprate'; // 1.22 Beyond Ten
 import * as B from '../core/board';
 import * as P from '../core/progression';
 import * as CX from '../core/circuit';
@@ -135,7 +136,7 @@ function fallbackGoal(s: GameState): Goal | null {
 export function isOverCap(s: GameState, part: Part): boolean {
   const f = fn<(s: GameState, p: Part) => boolean>(shelfCore, 'isOverCap');
   if (f) { try { return f(s, part); } catch { /* fall through */ } }
-  return part.t > carById(s.activeCar).cap;
+  return part.t > carCap(s, s.activeCar);
 }
 
 /** The first car that runs this part at full strength ("for the Strata GTR"), if any is known. */

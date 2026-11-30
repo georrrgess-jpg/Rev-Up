@@ -1,0 +1,51 @@
+/* 1.22 Beyond Ten: the Uprate row on the Showroom stage and the Uprate sheet (src/ui/uprate.ts). Prism accents for the
+   caps past T10; every animation is off under .reduced (the stamp shows its finished still). */
+.uprate-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 10px; border-radius: 12px;
+  text-align: left; color: var(--text); background: linear-gradient(160deg, rgba(36,40,52,.92), rgba(14,16,22,.94)) padding-box,
+  linear-gradient(120deg, #7ee8ff, #c9a8ff 45%, #ffd36e 80%, #7ee8ff) border-box; border: 1.5px solid transparent; }
+.uprate-row .grow { min-width: 0; display: grid; }
+.uprate-row b { font-size: var(--fs-sm); font-weight: var(--w-heavy, 800); letter-spacing: .04em; text-transform: uppercase; }
+.uprate-row small { font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uprate-row.ready small { color: var(--gold); }
+.uprate-row.maxed { opacity: .9; }
+.up-badge { flex: 0 0 auto; display: inline-grid; place-items: center; min-width: 40px; height: 30px; padding: 0 6px; border-radius: 8px; font-weight: 900; font-size: var(--fs-sm);
+  color: #10131a; background: linear-gradient(180deg, #f4f6fa, #b9c0cc); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 6px rgba(0,0,0,.4); }
+.up-badge.next { color: #0b0d12; background: linear-gradient(115deg, #9ff1ff, #d9c4ff 45%, #ffe39a 85%); }
+.up-arrow { flex: 0 0 auto; font-weight: 900; color: var(--muted); }
+
+.uprate-sheet h3 { margin: 12px 0 4px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.up-ladder { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); gap: 4px; margin: 10px 0 6px; padding: 0; }
+.up-rung { display: grid; justify-items: center; gap: 1px; padding: 5px 2px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+.up-rung b { font-size: var(--fs-sm); font-weight: 900; }
+.up-rung small { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.up-rung.done, .up-rung.now { background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)); }
+.up-rung.now { border-color: #9ff1ff; box-shadow: 0 0 0 1px #9ff1ff inset, 0 0 12px rgba(126,232,255,.35); }
+.up-rung.next { border-style: dashed; border-color: #d9c4ff; }
+.up-rung.bx b { background: linear-gradient(115deg, #9ff1ff, #d9c4ff 50%, #ffe39a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.up-next { margin-top: 6px; }
+.up-jump { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.up-jump .up-badge { min-width: 52px; height: 40px; font-size: var(--fs-lg); }
+.up-name { font-weight: var(--w-strong); color: var(--muted); }
+.up-cost li.short { color: #ffb4a8; }
+.up-cost li small { color: var(--muted); }
+.up-acts { display: flex; gap: 8px; margin-top: 10px; }
+.up-acts .btn { flex: 1 1 0; min-height: 48px; }
+.up-done { font-weight: var(--w-strong); }
+
+/* the cap stamp: two rings burst out of the new tier badge */
+.up-stamp { position: relative; display: grid; justify-items: center; gap: 4px; margin: 8px 0; padding: 14px 8px 12px; border-radius: 14px; overflow: hidden;
+  background: radial-gradient(circle at 50% 38%, rgba(159,241,255,.22), rgba(10,12,18,0) 62%), rgba(14,16,22,.6); }
+.up-big { position: relative; z-index: 1; font-size: clamp(40px, 14vw, 64px); font-weight: 900; line-height: 1; letter-spacing: .04em;
+  background: linear-gradient(115deg, #ffffff, #9ff1ff 30%, #d9c4ff 55%, #ffe39a 80%, #ffffff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0,0,0,.6)) drop-shadow(0 0 14px rgba(159,241,255,.5)); animation: upStamp .55s cubic-bezier(.2,.9,.3,1.35) both, upSheen 3s linear .6s infinite; }
+.up-says { position: relative; z-index: 1; display: grid; justify-items: center; text-align: center; animation: upRise .4s ease-out .35s both; }
+.up-says small { color: var(--muted); }
+.up-ring { position: absolute; left: 50%; top: 40%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; border: 3px solid rgba(159,241,255,.85);
+  opacity: 0; animation: upRing .9s ease-out .1s both; pointer-events: none; }
+.up-ring.r2 { border-color: rgba(255,227,154,.8); animation-delay: .28s; }
+@keyframes upStamp { 0% { transform: scale(2.2); opacity: 0; } 60% { transform: scale(.92); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes upSheen { to { background-position: -200% 0; } }
+@keyframes upRise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes upRing { 0% { opacity: 0; transform: scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(3.2); } }
+.up-stamp.still *, .reduced .up-stamp *, .reduced .up-big { animation: none !important; }
+.up-stamp.still .up-ring, .reduced .up-stamp .up-ring { display: none; }

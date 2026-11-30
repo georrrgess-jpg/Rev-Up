@@ -57,7 +57,7 @@ describe('the supercar ladder', () => {
     expect(DISTRICTS.riviera.enabled).toBe(true);
     for (const id of SUPER) expect(carById(id).district).toBe('riviera');
     expect(carById('sovereign').cap).toBe(10);
-    expect(MAX_TIER).toBe(10);
+    expect(MAX_TIER).toBe(15); // 1.22 Beyond Ten: T11–T15 run on Uprated cars (tests/beyond.test.ts)
     // Rep rises along the ladder
     for (let i = 1; i < ladder.length; i++) expect(ladder[i].unlock!.rep).toBeGreaterThan(ladder[i - 1].unlock?.rep ?? -1);
   });
@@ -132,16 +132,19 @@ describe('the supercar ladder', () => {
 });
 
 describe('T10 through every system', () => {
-  it('two T9s merge into a T10 (counted as crafted); a T10 is the top and never merges', () => {
+  it('two T9s merge into a T10 (counted as crafted); 1.22: two T10s go on to T11, and T15 is the top and never merges', () => {
     const s = emptyGame();
     put(s, 0, 0, 'engine', 9); put(s, 0, 1, 'engine', 9);
     B.moveOrFuse(s, at(s, 0, 0), at(s, 0, 1), 0);
     expect(s.board[1]).toMatchObject({ f: 'engine', t: 10 });
     expect(B.craftedTier(s, 'engine')).toBe(10);
     put(s, 0, 0, 'engine', 10);
+    B.moveOrFuse(s, at(s, 0, 0), at(s, 0, 1), 0);
+    expect(s.board[1]).toMatchObject({ f: 'engine', t: 11 });
+    put(s, 0, 0, 'engine', 15); put(s, 0, 1, 'engine', 15);
     const ev = B.moveOrFuse(s, at(s, 0, 0), at(s, 0, 1), 0);
     expect(ev[0]).toMatchObject({ type: 'invalid' });
-    expect(B.mergeBlocker(s.board[0], s.board[1])).toMatch(/T10/);
+    expect(B.mergeBlocker(s.board[0], s.board[1])).toMatch(/T15/);
   });
 
   it('orders: T9 sells only once the Sovereign is the goal or owned; T10 is never sold; crates never hold T10', () => {
@@ -381,7 +384,7 @@ describe('progress summary and the next milestone', () => {
     expect(M.nextMilestone(all)?.kind ?? 'collection').toBe('collection');
     const sum = M.progressSummary(all);
     expect(sum.earned.topCarCap).toBe(10);
-    expect(sum.earned.maxTier).toBe(10);
+    expect(sum.earned.maxTier).toBe(15); // 1.22 Beyond Ten
     expect(sum.ladder.filter((x) => !carById(x.car).earnedBy && !carById(x.car).side).at(-1)).toMatchObject({ car: 'tempest', owned: true }); // (1.17: side cars listed after it)
   });
 });

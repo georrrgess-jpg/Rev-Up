@@ -1,3 +1,4 @@
+import { carWithCap } from '../core/uprate'; // 1.22 Beyond Ten
 import * as B from '../core/board';
 import type { SlotRef } from '../core/events';
 import * as I from '../core/install';
@@ -6,7 +7,7 @@ import { finishOnboard, fitChange, onboardActive, onboardFitPart, onboardStep, r
 import { rescueOrOrder, skipOnboard } from './firstRun';
 
 const SKIP_RUN = 'Skip tutorial';
-import { FAMILIES, carById, eventById } from '../data/tables';
+import { FAMILIES, eventById } from '../data/tables';
 import type { App } from './app';
 import { h } from './dom';
 import { jobsUnlocked } from '../core/jobs';
@@ -313,7 +314,7 @@ export class GuideCoach {
   private stepCue(step: TutorialStep, sheet: HTMLElement | null, inShop: boolean): CoachStep | null {
     const app = this.app;
     const s = app.game.state;
-    const car = carById(s.activeCar);
+    const car = carWithCap(s, s.activeCar); // 1.22: effective cap
     const g = P.goalStatus(s);
     const one = (el: HTMLElement | null, text: string, ack = false): CoachStep | null => el ? { id: step, targets: [el], text, ack } : null;
     const route = app.route;

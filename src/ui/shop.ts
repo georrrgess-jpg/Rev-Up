@@ -15,7 +15,7 @@ import { mph } from '../core/units';
 import {
   ACTIVE_FAMILIES, CRATE_SCRAP_COST, CRATE_TIER_ODDS, FAMILIES, Family, TARGETED_CRATE_SCRAP_COST,
   TUNE_STAGES, UPGRADES, UpgradeId, carById, tunePrice, CarId, OFFLINE_BUDGET_RACES, QUALITY_BONUS, SCRAP_VALUE, polishCost,
-  scrapOrderCost, TARGETED_CRATE_CASH_COST, MAX_TIER,
+  scrapOrderCost, TARGETED_CRATE_CASH_COST, PART_ORDER_PRICE,
 } from '../data/tables';
 import { MATERIAL, familyIcon, metalFor } from '../render/parts';
 import * as S from '../core/style';
@@ -54,7 +54,7 @@ const UPGRADE_LOOK: Record<UpgradeId, { icon: string; kind: string }> = {
 /** The Shop's recommendation; the same rule decides whether the guide's "spend" beat has anything to show. */
 export const shopPick = bestBuy;
 /** The parts counter never sells the top tier (it is always a craft). */
-const MAX_SOLD = MAX_TIER - 1;
+const MAX_SOLD = PART_ORDER_PRICE.length - 1; // 1.22: orders stop at T9 (T10+ are always merged)
 
 function tuneGain(s: GameState): string {
   const car = s.activeCar;

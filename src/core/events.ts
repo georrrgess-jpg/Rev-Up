@@ -26,6 +26,8 @@ export type GameEvent =
   | { type: 'scrap'; at: SlotRef; value: number }
   | { type: 'favorite'; id: number; on: boolean }
   | { type: 'polish'; id: number; family: Family; tier: number; cost: number }
+  /** 1.22 Beyond Ten: a car was Uprated one cap step (core/uprate.ts). */
+  | { type: 'uprate'; car: CarId; from: number; cap: number; cash: number; scrap: number }
   | { type: 'offline'; amount: number }
   | { type: 'unlock'; car: CarId }
   | { type: 'catchup'; family: Family; tier: number }

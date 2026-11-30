@@ -6,6 +6,7 @@ import { buildMul } from './projects'; // Scrap & surplus
 import { Overbuilt, anyOverbuilt, overSteps, overbuiltOf } from './overbuilt';
 import { SigRace, sigMul, sigRaceOf, sigSideMul } from './signature'; // 1.21 Signature parts
 import { SIG_DROP } from '../data/tables';
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 
 /** A part's contribution to its family's stat: tier × quality × a signature part's `mul` (1.21). */
 export const contribution = (p: Part) => TIER_STAT[p.t] * (p.q === 'std' ? 1 : QUALITY_BONUS) * sigMul(p);
@@ -53,7 +54,7 @@ export function loadoutWith(s: GameState, car: CarId, over: Partial<Record<Famil
 }
 
 function build(s: GameState, car: CarId, equipped: Loadout['equipped'], partCap?: number, untuned = false): Loadout {
-  const cap = Math.min(carById(car).cap, partCap ?? Infinity);
+  const cap = Math.min(carCap(s, car), partCap ?? Infinity);
   const blocked: Loadout['blocked'] = {};
   for (const f of ACTIVE_FAMILIES) if (equipped[f] && equipped[f]!.t > cap) blocked[f] = equipped[f];
   // a Tune-up multiplies the car's stats — in a stock-class race too (1.14: the stock rule limits parts; a Tune-up is
@@ -93,7 +94,9 @@ export function statsFromContrib(car: CarId, engine: number, tires: number, turb
   const cls = carById(car);
   // anchored at the cap this race allows (a stock-class race's part cap, else the car's own): a car built to it, in a
   // stock race too, is exactly as before
-  const A = TIER_STAT[Math.min(cap, cls.cap, TIER_STAT.length - 1)];
+  // 1.22: an Uprated car's cap is above its factory cap, so the anchor follows the cap passed in (callers pass the
+  // car's effective cap, or a stock-class race's part cap below it)
+  const A = TIER_STAT[Math.min(cap, TIER_STAT.length - 1)];
   const S = FAMILY_SLOPE;
   const ease = Math.max(0, Math.min(1, (cls.cap - S.fromCap) / (S.fullCap - S.fromCap)));
   const at = (c: number, k: number) => A + (1 + (k - 1) * ease) * (c - A);

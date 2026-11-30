@@ -1,3 +1,4 @@
+import { carCap } from './uprate'; // 1.22 Beyond Ten
 import { allParts, canFuse, freeSlots, hasAnyPair, orderMaxTier, orderPrice } from './board';
 import { fitted, recommendedFit } from './install';
 import { computeLoadout, loadoutWith } from './loadout';
@@ -247,7 +248,7 @@ export function bestBuy(s: GameState): { pick: BuyPick | null; affordable: boole
   for (const f of ACTIVE_FAMILIES) {
     if (g && !g.keystoneDone && f === g.family && ingredients(s, f, g.tier).have >= ingredients(s, f, g.tier).need) continue; // merge them up instead
     const held = Math.max(slots[f]?.t ?? 0, ...allParts(s).filter((p) => p.f === f).map((p) => p.t));
-    for (let t = Math.min(car.cap, maxT); t > held; t--) {
+    for (let t = Math.min(carCap(s, car.id), maxT); t > held; t--) {
       parts.push({ kind: 'order', fam: f, tier: t, price: orderPrice(s, t), title: `T${t} ${FAMILIES[f].name}`,
         why: `Fit it to your ${car.model} for more ${FAMILIES[f].statLabel.toLowerCase()} (yours: ${slots[f] ? `T${slots[f]!.t}` : 'empty slot'}).` });
     }

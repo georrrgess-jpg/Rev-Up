@@ -2,7 +2,8 @@
 // It never takes a part off another car you own (building one car never strips another), keeps the next car's crafting
 // ingredients and merge pairs on the bench (the same rules as the Mechanic's recommended fit), and is all-or-nothing:
 // the plan is worked out again inside the transaction. Opens at Garage Level AUTO_FIT_LEVEL.
-import { ACTIVE_FAMILIES, CarId, Family, carById } from '../data/tables';
+import { ACTIVE_FAMILIES, CarId, Family } from '../data/tables';
+import { carCap } from './uprate'; // 1.22 Beyond Ten: the effective cap (factory + Uprates)
 import { AUTO_FIT_LEVEL } from '../data/jobs';
 import type { GameEvent } from './events';
 import { fitFrom, fitted, overWanted, recommendedFit } from './install';
@@ -19,7 +20,7 @@ export interface AutoFitPick { f: Family; part: Part; from: 'bench' | 'storage';
 
 /** What Auto Fit would fit on this car, and the stats before and after. */
 export function autoFitPlan(s: GameState, car: CarId = s.activeCar) {
-  const cap = carById(car).cap;
+  const cap = carCap(s, car);
   const cur = fitted(s, car);
   const score = (p: Part) => (overWanted(s, car, p) ? contributionOn(p, cap) : fitScore(p, cap));
   const bench = recommendedFit(s, car, true);
