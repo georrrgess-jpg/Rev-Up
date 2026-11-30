@@ -242,7 +242,7 @@ function rosette(ctx: CanvasRenderingContext2D, w: number, height: number) {
   for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, rr = i % 2 ? r : r * 0.82; ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#fff3cf'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.58, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#8a6416'; ctx.font = `900 ${Math.round(r * 0.62)}px Barlow, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#8a6416'; ctx.font = `900 ${Math.round(r * 0.62)}px 'Saira Semi Condensed', system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('1st', cx, cy + r * 0.04);
   ctx.restore();
 }

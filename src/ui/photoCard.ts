@@ -17,7 +17,7 @@ import { icon } from './icons';
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
-const FONT = "'Barlow', 'Barlow Fallback', system-ui, sans-serif";
+const FONT = "'Saira Semi Condensed', 'Saira Fallback', system-ui, sans-serif";
 
 /** Shrink a font until the text fits `max` px. */
 function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, size: number, max: number, italic = false): number {
@@ -200,7 +200,7 @@ export function openPhotoCard(app: App, car: CarId, look0?: 0 | 1): () => void {
         share ? h('button', { class: 'btn primary', onclick: go(true) }, 'Share') : null,
         h('button', { class: `btn${share ? '' : ' primary'}`, onclick: go(false) }, 'Save PNG')),
       status);
-    // fonts first, so the wordmark and names draw in Barlow
+    // fonts first, so the wordmark and names draw in Saira
     render();
     const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
     if (fonts?.load) void Promise.all([fonts.load(`800 84px ${FONT}`), fonts.load(`600 30px ${FONT}`)]).then(() => { if (cv.isConnected) render(); }).catch(() => {});

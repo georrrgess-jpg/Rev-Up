@@ -17,7 +17,7 @@
 .up-ladder { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); gap: 4px; margin: 10px 0 6px; padding: 0; }
 .up-rung { display: grid; justify-items: center; gap: 1px; padding: 5px 2px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
 .up-rung b { font-size: var(--fs-sm); font-weight: 900; }
-.up-rung small { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.up-rung small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .up-rung.done, .up-rung.now { background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)); }
 .up-rung.now { border-color: #9ff1ff; box-shadow: 0 0 0 1px #9ff1ff inset, 0 0 12px rgba(126,232,255,.35); }
 .up-rung.next { border-style: dashed; border-color: #d9c4ff; }

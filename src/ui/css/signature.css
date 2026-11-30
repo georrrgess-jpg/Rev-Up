@@ -84,7 +84,7 @@
 .sig-slot.unfound .ss-art img { filter: brightness(0) opacity(.42); }
 .sig-slot .ss-name { font-size: var(--fs-2xs); font-weight: 800; line-height: 1.1; margin-top: 3px; color: var(--text); overflow-wrap: break-word; hyphens: manual; max-width: 100%; }
 .sig-slot.unfound .ss-name { color: var(--dim); letter-spacing: .1em; }
-.sig-slot .ss-sub { font-size: 0.6875rem; line-height: 1.15; color: var(--dim); margin-top: 1px; overflow-wrap: break-word; hyphens: manual; max-width: 100%; }
+.sig-slot .ss-sub { font-size: var(--fs-2xs); line-height: 1.15; color: var(--dim); margin-top: 1px; overflow-wrap: break-word; hyphens: manual; max-width: 100%; }
 .sig-slot.found .ss-sub { color: color-mix(in srgb, var(--sg) 60%, #fff); }
-.sig-slot .ss-trait { font-size: 0.625rem; line-height: 1.15; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
-@media (max-width: 359px) { .sig-coll .sig-row { gap: 4px; } .sig-slot { padding: 5px 1px 6px; } .sig-slot .ss-name { font-size: 0.6875rem; } .sig-slot .ss-sub { font-size: 0.625rem; } .sig-slot .ss-trait { display: none; } }
+.sig-slot .ss-trait { font-size: 0.6875rem; line-height: 1.15; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
+@media (max-width: 359px) { .sig-coll .sig-row { gap: 4px; } .sig-slot { padding: 5px 1px 6px; } .sig-slot .ss-name { font-size: var(--fs-2xs); } .sig-slot .ss-sub { font-size: 0.6875rem; } .sig-slot .ss-trait { display: none; } }

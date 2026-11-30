@@ -210,7 +210,7 @@ export class GarageView implements View {
     const H = body.clientHeight - fixed;
     const cellH = (H - pad - gap * (s.rows - 1) - 14) / (s.rows + 0.8);
     // a 7-row bench on a very short phone may go to 36 px so the whole board shows without scrolling (CSS matches)
-    const floor = s.rows >= 7 && window.innerHeight <= 660 ? 36 : 40;
+    const floor = 26; // 1.26: the Garage never scrolls; cells shrink instead
     const cell = Math.max(floor, Math.min(88, Math.floor(Math.min(cellW, cellH))));
     this.setVar('--cell', `${cell}px`);
     // the floating hint pill rises past your car's row (and the cap note) to sit over the board's bottom edge
@@ -232,7 +232,7 @@ export class GarageView implements View {
     const short = s.rows >= 7 && window.innerHeight <= 660;
     const framePad = short ? 8 : 10;
     const wrapW = (wrap.clientWidth - 10 - gap * (s.cols - 1)) / s.cols;
-    const wrapH = Math.max(short ? 36 : 40, (rowH - framePad - gap * s.cols) / (s.cols + 1));
+    const wrapH = Math.max(26, (rowH - framePad - gap * s.cols) / (s.cols + 1));
     const boardCell = Math.max(1, Math.min(cell, wrapW, wrapH));
     this.setVar('--cell-board', `${boardCell}px`);
     this.cellPx = boardCell;

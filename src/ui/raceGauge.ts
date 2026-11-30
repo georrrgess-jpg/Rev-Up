@@ -128,7 +128,7 @@ export class Gauge {
   private ensureLayers(): Geo {
     if (!this.fontsOk && --this.fontPoll <= 0) {
       this.fontPoll = 30;
-      try { this.fontsOk = !document.fonts || document.fonts.check(`800 12px Barlow`); } catch { this.fontsOk = true; }
+      try { this.fontsOk = !document.fonts || document.fonts.check(`800 12px 'Saira Semi Condensed'`); } catch { this.fontsOk = true; }
       if (this.fontsOk) { this.geo = null; this.fontKey = ''; }
     }
     if (this.geo && this.layer && this.layer.width === this.el.width && this.layer.height === this.el.height) return this.geo;

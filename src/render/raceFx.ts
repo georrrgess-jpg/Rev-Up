@@ -284,12 +284,12 @@ export function bendInfo(radius: number, grip: number) {
  *  always fits inside its board at any DPR or fallback font. Returns the board width. */
 function board(ctx: CanvasRenderingContext2D, text: string, cx: number, top: number, hgt: number, dpr: number, bg: string, fg: string, edge?: string): number {
   const px = Math.round(hgt * 0.62);
-  ctx.font = `800 ${px}px Barlow, system-ui`;
+  ctx.font = `800 ${px}px 'Saira Semi Condensed', system-ui`;
   const w = Math.ceil(ctx.measureText(text).width) + 12 * dpr;
   const x = cx - w / 2;
   ctx.fillStyle = edge ?? 'rgba(0,0,0,0.45)'; ctx.fillRect(x - dpr, top - dpr, w + 2 * dpr, hgt + 2 * dpr);
   ctx.fillStyle = bg; ctx.fillRect(x, top, w, hgt);
-  signText(ctx, text, x, top, w, hgt, 3 * dpr, fg, px, 800, 'Barlow, system-ui');
+  signText(ctx, text, x, top, w, hgt, 3 * dpr, fg, px, 800, "'Saira Semi Condensed', system-ui");
   return w;
 }
 
@@ -463,7 +463,7 @@ export function drawTrackside(ctx: CanvasRenderingContext2D, sim: RaceSim, camX:
     const bw = 120 * u, bh = 26 * u, bx = fx - bw / 2;
     for (let k = 0; k < 24; k++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (k + j) % 2 ? '#111' : '#f4f4f0'; ctx.fillRect(bx + (k * bw) / 24, top + j * 5 * u, bw / 24 + 0.5, 5 * u); }
     ctx.fillStyle = '#d6202a'; ctx.fillRect(bx, top + 10 * u, bw, bh - 10 * u);
-    signText(ctx, 'FINISH', bx, top + 10 * u, bw, bh - 10 * u, 2 * u, '#ffffff', 14 * u, 900, 'Barlow, system-ui');
+    signText(ctx, 'FINISH', bx, top + 10 * u, bw, bh - 10 * u, 2 * u, '#ffffff', 14 * u, 900, "'Saira Semi Condensed', system-ui");
     flag(fx - 70 * u, roadTop - 44 * u, '', '', 1.3, true);
     flag(fx + 56 * u, roadTop - 44 * u, '', '', 1.1, true);
     // the player's crossing: the gantry strobes and flashes, cameras pop in the stand, and on a win a short fall of

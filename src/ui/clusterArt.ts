@@ -5,7 +5,7 @@
 // them and draws only what moves (needle, lamps, digits, gear, nitro) on top.
 import type { ClusterLayout, ClusterMaterial, ClusterStyle } from './clusterModel';
 
-export const FONT = 'Barlow, "Barlow Fallback", system-ui, sans-serif';
+export const FONT = "'Saira Semi Condensed', 'Saira Fallback', system-ui, sans-serif";
 /** Engine speed shown past the redline (the limiter zone) as a fraction of it. */
 export const MAX_F = 1.08;
 

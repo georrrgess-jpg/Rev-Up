@@ -237,7 +237,7 @@ function buildLayers(v: SceneView, pal: Pal, recipe: Recipe) {
       c, k: mk(c), w, place,
       at: (frac, fn) => { for (const o of [-w, 0, w]) if (frac * w + o > -M && frac * w + o < w + M) fn(frac * w + o); },
       emit: (e) => { if (e.x >= 0 && e.x < w) emit.push(e); },
-      text: (t, x, y, bw, bh, col, maxPx, weight = 900) => signText(c, t, x, y, bw, bh, Math.min(3 * u, bh * 0.18), col, maxPx, weight, 'Barlow, system-ui, sans-serif'),
+      text: (t, x, y, bw, bh, col, maxPx, weight = 900) => signText(c, t, x, y, bw, bh, Math.min(3 * u, bh * 0.18), col, maxPx, weight, "'Saira Semi Condensed', system-ui, sans-serif"),
     });
     grade(c, pal, w, top, bottom);
     if (top < 170 * u) hudScrim(c, v, w, true);

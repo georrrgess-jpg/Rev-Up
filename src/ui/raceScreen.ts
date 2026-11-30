@@ -206,6 +206,8 @@ export class RaceScreen {
   private countdown0: number;
   /** Time trial: the personal-best ghost raced, its HUD delta and progress-bar dot. */
   private ghost: Ghost | null = null;
+  /** 1.26 a Spec Challenge races the gold ghost: its readout says "vs gold", not "vs best". */
+  private goldGhost = false;
   private ghostEl: HTMLElement;
   private ghostDot: HTMLElement | null = null;
   private rivalsAudio: RivalAudio;
@@ -238,6 +240,7 @@ export class RaceScreen {
     const teachLaunch = this.sim.hasLaunchControl && !app.game.state.stats.milestones['cx:launch-control'];
     this.countdown = this.reduced ? 1.2 : quick && !teachLaunch ? 1.6 : 2.4;
     const ev0 = eventById(setup.eventId);
+    this.goldGhost = !!app.game.specGhost;
     this.ghost = app.game.specGhost ?? (keepsGhost(ev0) && !app.game.rivalRunName && !this.test ? readGhost(app.game.state, ev0.id) : null); // [raceflow 1.26] a Spec Challenge races its gold ghost
     this.rivalsAudio = new RivalAudio(this.sim);
     this.countdown0 = this.countdown;
@@ -720,7 +723,7 @@ export class RaceScreen {
     if (big) sfx.fanfare(); else if (outcome.place === 1) sfx.win(); else sfx.lose();
     const gap = outcome.gapText.replace(/ of .*$/, '').replace(' behind first', ' behind');
     const gd = this.circuit?.ghostDelta;
-    if (this.ghost && gd != null) this.showCallout(`${gd < 0 ? '−' : '+'}${Math.abs(gd).toFixed(2)} s${gd < 0 ? ' · NEW BEST' : ' vs best'}`, gd < 0 ? 'perfect' : 'small', 1600);
+    if (this.ghost && gd != null) this.showCallout(`${gd < 0 ? '−' : '+'}${Math.abs(gd).toFixed(2)} s${gd < 0 ? (this.goldGhost ? ' · UNDER GOLD' : ' · NEW BEST') : this.goldGhost ? ' vs gold' : ' vs best'}`, gd < 0 ? 'perfect' : 'small', 1600);
     else this.showCallout(outcome.place === 1 ? `WIN! ${gap}` : `${ordinal(outcome.place)} · ${gap}`, outcome.place === 1 ? 'perfect' : 'small', 1600);
     if (outcome.place === 1 && outcome.standings.length > 1) this.confetti();
     this.finishHold = this.reduced ? 0.3 : 1.6;
@@ -807,10 +810,10 @@ export class RaceScreen {
       const gt = this.countdown > 0 ? 0 : sim.t;
       if (this.ghostDot) this.ghostDot.style.left = `${Math.min(100, (ghostX(this.ghost, gt) / L) * 100)}%`;
       const p = sim.player;
-      if (this.countdown > 0 || sim.t < 0.6) { this.ghostEl.textContent = `Ghost ${this.ghost.t.toFixed(2)} s`; this.ghostEl.className = 'ghostdelta num'; }
+      if (this.countdown > 0 || sim.t < 0.6) { this.ghostEl.textContent = `${this.goldGhost ? 'Gold' : 'Ghost'} ${this.ghost.t.toFixed(2)} s`; this.ghostEl.className = 'ghostdelta num'; }
       else {
         const d = p.finishTime !== null ? p.finishTime - this.ghost.t : ghostDelta(this.ghost, p.x, sim.t);
-        const txt = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)} vs best`;
+        const txt = `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)} vs ${this.goldGhost ? 'gold' : 'best'}`;
         if (this.ghostEl.textContent !== txt) { this.ghostEl.textContent = txt; this.ghostEl.className = `ghostdelta num ${d < 0 ? 'ahead' : 'behind'}`; }
       }
     }
@@ -858,7 +861,7 @@ export class RaceScreen {
     const s = this.dpr;
     ctx.save();
     ctx.globalAlpha = Math.min(1, tag.t / 0.3);
-    ctx.font = `800 ${Math.round(12 * s)}px Barlow, system-ui`;
+    ctx.font = `800 ${Math.round(12 * s)}px 'Saira Semi Condensed', system-ui`;
     const w = ctx.measureText(tag.text).width + 14 * s, hh = 18 * s;
     ctx.fillStyle = tag.good ? '#ffd75e' : 'rgba(10,12,16,0.85)';
     ctx.beginPath(); ctx.roundRect?.(x - w / 2, y - hh, w, hh, hh / 2); if (!ctx.roundRect) ctx.rect(x - w / 2, y - hh, w, hh); ctx.fill();
@@ -990,7 +993,7 @@ export class RaceScreen {
       ctx.fillRect(x0, roadTop, x1 - x0, roadBot - roadTop);
       if (!used) {
         ctx.fillStyle = 'rgba(255,196,87,0.75)';
-        ctx.font = `800 ${Math.round(16 * this.dpr)}px Barlow, system-ui`;
+        ctx.font = `800 ${Math.round(16 * this.dpr)}px 'Saira Semi Condensed', system-ui`;
         for (let cx = x0 + 10; cx < x1 - 10; cx += 46 * this.dpr) ctx.fillText('›››', cx, (roadTop + roadBot) / 2 + 6 * this.dpr);
       }
     }
@@ -1044,9 +1047,9 @@ export class RaceScreen {
         ctx.globalAlpha = 0.26; // 1.26: faint, so it never competes with the cars or the shift cue
         drawCar(ctx, g.car, sx, gy, len, { paint: '#bfefff', trim: '#4fb8d8', wheelAngle: gx / 0.31, detail: false, cache: true });
         ctx.globalAlpha = 1;
-        ctx.font = `800 ${Math.round(12 * this.dpr)}px Barlow, system-ui`;
+        ctx.font = `800 ${Math.round(12 * this.dpr)}px 'Saira Semi Condensed', system-ui`;
         ctx.fillStyle = 'rgba(191,239,255,0.7)';
-        ctx.fillText(g.car === sim.player.car ? 'BEST' : `BEST · ${carById(g.car).model.split(' ').pop()!.toUpperCase()}`, sx + len * 0.4, gy - (len / carLengthM(g.car)) * 1.7); // 1.26: a ghost from another car says so
+        ctx.fillText(this.goldGhost ? 'GOLD' : g.car === sim.player.car ? 'BEST' : `BEST · ${carById(g.car).model.split(' ').pop()!.toUpperCase()}`, sx + len * 0.4, gy - (len / carLengthM(g.car)) * 1.7); // 1.26: a ghost from another car says so
       }
     }
     for (const { r, lane } of draws) {
@@ -1059,7 +1062,7 @@ export class RaceScreen {
         // off-screen marker
         const ahead = sx > W;
         const gap = Math.round(Math.abs(r.x - player.x));
-        ctx.font = `800 ${Math.round(13 * this.dpr)}px Barlow, system-ui`;
+        ctx.font = `800 ${Math.round(13 * this.dpr)}px 'Saira Semi Condensed', system-ui`;
         const label = `${ahead ? '' : '‹ '}${r.name.split(' ')[0]} ${ahead ? '+' : '-'}${gap} m${ahead ? ' ›' : ''}`;
         const tw = ctx.measureText(label).width;
         const tx = ahead ? W - tw - 12 * this.dpr : 18 * this.dpr;

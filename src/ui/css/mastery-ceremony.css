@@ -10,7 +10,7 @@
   padding: calc(var(--safe-t, 0px) + 8px) calc(var(--safe-r, 0px) + 16px) calc(var(--safe-b, 0px) + 14px) calc(var(--safe-l, 0px) + 16px); }
 .mceremony .mc-medal-slot { flex: 0 0 clamp(84px, 21vh, 176px); width: 100%; }
 .mceremony .mc-title { text-align: center; line-height: 1.05; animation: mc-rise .5s cubic-bezier(.2,.9,.3,1.2) 1.0s both; }
-.mceremony .mc-title small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: rgba(246,243,234,.7); }
+.mceremony .mc-title small { display: block; font-size: 12px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: rgba(246,243,234,.7); }
 .mceremony .mc-title h2 { margin: 2px 0 0; font-size: clamp(30px, 9vw, 46px); font-weight: 900; letter-spacing: .14em; text-transform: uppercase;
   background: linear-gradient(180deg, #fff 0%, var(--m-light) 35%, var(--m-base) 62%, var(--m-dark) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 0 rgba(0,0,0,.6)) drop-shadow(0 0 14px color-mix(in srgb, var(--m-base) 55%, transparent)); }
