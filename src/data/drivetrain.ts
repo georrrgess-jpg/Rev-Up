@@ -108,6 +108,12 @@ export const DRIVETRAINS: Record<CarId, Drivetrain> = {
   scamp: { poorShift: 1.15, gears: [0.34, 0.48, 0.61, 0.73, 0.86, 1.3], idle: 1100, redline: 8600, band: [0.8, 0.96], windowS: 0.45, shiftS: 0.016, autoS: 0.3, lowPull: 0.7, gaugeMph: 120, topScale: 0.82, accelScale: 1.15, pullExp: 2.2 },
   vandal: { gears: [0.34, 0.56, 0.8, 1.3], idle: 750, redline: 6400, band: [0.62, 0.93], shiftS: 0.04, lowPull: 0.95, gaugeMph: 160, topScale: 0.97, accelScale: 1.8, pullExp: 1.2 },
   stiletto: { poorShift: 2, gears: [0.36, 0.45, 0.54, 0.66, 1.3], idle: 1200, redline: 9600, band: [0.87, 0.975], windowS: 0.42, shiftS: 0.016, lowPull: 0.72, gaugeMph: 280, topScale: 1.6, accelScale: 0.9, pullExp: 3.6 },
+  spectre: { poorShift: 2, gears: [0.36, 0.45, 0.54, 0.66, 1.3], idle: 1200, redline: 9600, band: [0.87, 0.975], windowS: 0.42, shiftS: 0.016, lowPull: 0.72, gaugeMph: 280, topScale: 1.6, accelScale: 0.9, pullExp: 3.6 }, // 1.23 placeholder
+  raijin: { poorShift: 2, gears: [0.36, 0.45, 0.54, 0.66, 1.3], idle: 1200, redline: 9600, band: [0.87, 0.975], windowS: 0.42, shiftS: 0.016, lowPull: 0.72, gaugeMph: 280, topScale: 1.6, accelScale: 0.9, pullExp: 3.6 }, // 1.23 placeholder
+  corsair: { poorShift: 2, gears: [0.36, 0.45, 0.54, 0.66, 1.3], idle: 1200, redline: 9600, band: [0.87, 0.975], windowS: 0.42, shiftS: 0.016, lowPull: 0.72, gaugeMph: 280, topScale: 1.6, accelScale: 0.9, pullExp: 3.6 }, // 1.23 placeholder
+  zephyr: { poorShift: 2, gears: [0.36, 0.45, 0.54, 0.66, 1.3], idle: 1200, redline: 9600, band: [0.87, 0.975], windowS: 0.42, shiftS: 0.016, lowPull: 0.72, gaugeMph: 280, topScale: 1.6, accelScale: 0.9, pullExp: 3.6 }, // 1.23 placeholder
+  nocturne: { poorShift: 2, gears: [0.36, 0.45, 0.54, 0.66, 1.3], idle: 1200, redline: 9600, band: [0.87, 0.975], windowS: 0.42, shiftS: 0.016, lowPull: 0.72, gaugeMph: 280, topScale: 1.6, accelScale: 0.9, pullExp: 3.6 }, // 1.23 placeholder
+  vortex: { poorShift: 2, gears: [0.36, 0.45, 0.54, 0.66, 1.3], idle: 1200, redline: 9600, band: [0.87, 0.975], windowS: 0.42, shiftS: 0.016, lowPull: 0.72, gaugeMph: 280, topScale: 1.6, accelScale: 0.9, pullExp: 3.6 }, // 1.23 placeholder
   // ---- 1.16 Night Shift (content): the Wisp S, a featherweight with a screaming little four: six short, close gears,
   // a 9,800 rpm redline and a high, narrow band; light enough that grip, not power, decides its corners (~130 mph flat
   // out). The Monsoon GT-T, a wide turbo six: a low redline, the widest band of its tier and strong pull below it

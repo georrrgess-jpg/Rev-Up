@@ -19,6 +19,8 @@ export type CarId =
   | 'wisp' | 'monsoon'
   // 1.17 Car Mastery: a lightweight rally hatch (early), a muscular street coupe (mid), a long-tailed supercar (late)
   | 'scamp' | 'vandal' | 'stiletto'
+  // 1.23 Supercar Six: a retro wedge, a hybrid twin-turbo, a scissor-door V12, an electric hypercar, a stealth flagship, a track-only aero car
+  | 'spectre' | 'raijin' | 'corsair' | 'zephyr' | 'nocturne' | 'vortex'
   // Legacy placeholder id (never enabled; kept so old data still type-checks):
   | 'hyper';
 
@@ -526,6 +528,13 @@ export const CARS: CarClass[] = [
     paint: '#e7e9ee', trim: '#7a3cf0', blurb: 'A low, needle-nosed long-tail supercar with a narrow canopy and a tail that runs on forever. Built for precision at speed.',
     offlineRate: 17, rev: { base: 100, peak: 360 }, handling: 'Five tall, close gears: shifted clean, the fastest T9 car on a long road. Late shifts cost it dearly.',
   },
+  // 1.23 Supercar Six placeholders (CARSYS fills these in and enables them)
+  { id: 'spectre', name: 'Supercar', model: 'Spectre 88', district: 'riviera', cap: 9, base: { top: 56, accel: 7.0, grip: 1.3 }, unlock: { rep: 99999, family: 'engine', tier: 9 }, enabled: false, paint: '#d23a2a', trim: '#111', blurb: 'Placeholder.', offlineRate: 17, rev: { base: 100, peak: 360 } },
+  { id: 'raijin', name: 'Supercar', model: 'Raijin RZ', district: 'riviera', cap: 9, base: { top: 56, accel: 7.0, grip: 1.3 }, unlock: { rep: 99999, family: 'engine', tier: 9 }, enabled: false, paint: '#f2f2f2', trim: '#1a1a1a', blurb: 'Placeholder.', offlineRate: 17, rev: { base: 100, peak: 360 } },
+  { id: 'corsair', name: 'Supercar', model: 'Corsair SV12', district: 'riviera', cap: 10, base: { top: 60, accel: 7.6, grip: 1.36 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#2bb34a', trim: '#111', blurb: 'Placeholder.', offlineRate: 18, rev: { base: 100, peak: 360 } },
+  { id: 'zephyr', name: 'Hypercar', model: 'Zephyr E-One', district: 'riviera', cap: 10, base: { top: 60, accel: 7.6, grip: 1.36 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#e6f4ff', trim: '#00b8d4', blurb: 'Placeholder.', offlineRate: 18, rev: { base: 100, peak: 360 } },
+  { id: 'nocturne', name: 'Hypercar', model: 'Nocturne GT', district: 'riviera', cap: 10, base: { top: 60, accel: 7.6, grip: 1.36 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#121318', trim: '#c9a24a', blurb: 'Placeholder.', offlineRate: 18, rev: { base: 100, peak: 360 } },
+  { id: 'vortex', name: 'Track hypercar', model: 'Vortex RS', district: 'riviera', cap: 10, base: { top: 60, accel: 7.6, grip: 1.36 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#ff7a1a', trim: '#1b1b1b', blurb: 'Placeholder.', offlineRate: 18, rev: { base: 100, peak: 360 } },
   { id: 'hyper', name: 'Hypercar', model: 'One-of-one', district: 'summit', cap: 10, base: { top: 64, accel: 8.5, grip: 1.15 }, unlock: { rep: 99999, family: 'engine', tier: 10 }, enabled: false, paint: '#555', trim: '#999', blurb: 'Legacy placeholder (never enabled).', offlineRate: 10, rev: { base: 60, peak: 200 } },
 ];
 
