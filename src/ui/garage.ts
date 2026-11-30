@@ -198,6 +198,8 @@ export class GarageView implements View {
     const floor = s.rows >= 7 && window.innerHeight <= 660 ? 36 : 40;
     const cell = Math.max(floor, Math.min(88, Math.floor(Math.min(cellW, cellH))));
     this.setVar('--cell', `${cell}px`);
+    // the floating hint pill rises past your car's row (and the cap note) to sit over the board's bottom edge
+    this.setVar('--hint-lift', `${(this.el.querySelector('.carrow') as HTMLElement).offsetHeight + this.capEl.offsetHeight + 6}px`);
     // The board's own cell: no larger than the board's row allows, in width and height (one row taller than wide,
     // 40 px floor, 36 px for a 7-row bench on a short phone). This used to be a CSS container query on the board's
     // row, which re-styled and re-laid-out the whole board whenever anything in the Garage changed (a hint, a
@@ -1293,8 +1295,7 @@ export class GarageView implements View {
     delete this.hintEl.dataset.k;
     this.hintEl.textContent = why;
     this.hintEl.classList.add('bad');
-    // short phones hide the hint row (the board needs the height): the reason shows as a toast instead
-    if (window.matchMedia?.('(max-height: 700px)').matches) this.app.toast(why, undefined, 2200);
+    // 1.20.1 the reason floats as a pill over the board on every phone, so no extra toast
     this.refuseUntil = Date.now() + 2500;
   }
   private refuseUntil = 0;
