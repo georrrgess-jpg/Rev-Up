@@ -30,6 +30,8 @@ import './css/skin.css';
 import './css/motion.css';
 // 1.20 Night Garage: colour, light and motion for the hub (loaded last; part tiles stay in parts.css).
 import './css/theme.css';
+// 1.28 Menu Redesign: shared header, action-row, segmented-control and stat-strip patterns (after theme.css).
+import './css/system.css';
 
 export type Route = 'garage' | 'race' | 'showroom';
 

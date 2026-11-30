@@ -1,0 +1,72 @@
+/* =====================================================================================================================
+   1.28 Menu Redesign: the shared header, action and spacing patterns. Every redesigned screen (Garage, Shop, Race,
+   Showroom) builds its new pieces from these classes, so the screens read as parts of one game. Loaded after
+   theme.css. Colours come from skin.css tokens; each screen sets --acc / --acc2 (Garage amber, Race coral, Showroom
+   lavender); --acc-scrap is cyan for storage and scrap.
+   ===================================================================================================================== */
+:root { --acc-scrap: #4fe0ff; --acc-scrap-2: #a8f1ff; --ux-gap: 10px; --ux-pad: 12px; }
+
+/* ---------------------------------------------------------------- screen title: "// SHOWROOM" with a caption */
+.ux-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; margin: 2px 0 10px; min-width: 0; }
+.ux-title h1, .ux-title .ux-h1 { margin: 0; font-size: var(--fs-2xl); font-weight: var(--w-heavy); font-style: italic; text-transform: uppercase; letter-spacing: .01em; line-height: 1.05;
+  display: inline-flex; align-items: center; gap: 8px; }
+.ux-title h1::before, .ux-title .ux-h1::before { content: ''; flex: none; width: 18px; height: .8em; transform: skewX(-18deg);
+  background: linear-gradient(90deg, var(--acc) 0 35%, transparent 35% 60%, var(--acc) 60%); }
+.ux-title small { font-size: var(--fs-xs); color: var(--muted); font-weight: var(--w-strong); }
+@media (max-width: 359px) { .ux-title h1, .ux-title .ux-h1 { font-size: var(--fs-xl); } }
+
+/* ---------------------------------------------------------------- section header: [1] CHOOSE A PART ........ [action] */
+.ux-hd { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; min-height: 28px; }
+.ux-hd > h2, .ux-hd > h3, .ux-hd > .ux-hd-t { margin: 0; flex: 1; min-width: 0; font-size: var(--fs-sm); font-weight: var(--w-heavy); letter-spacing: .07em; text-transform: uppercase; line-height: 1.2; }
+.ux-step { flex: none; display: inline-grid; place-items: center; width: 26px; height: 22px; transform: skewX(-12deg); border-radius: 4px;
+  background: var(--acc); color: var(--ink-dark); font-weight: var(--w-heavy); font-size: var(--fs-xs); }
+.ux-step > * { transform: skewX(12deg); }
+.ux-hd .btn { flex: none; min-height: 40px; }
+
+/* ---------------------------------------------------------------- action row: [art] TITLE / one status ............ › */
+.ux-rows { display: grid; gap: var(--ux-gap); }
+.ux-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px 10px 14px; text-align: left;
+  border-radius: var(--r-lg); background: var(--glass, var(--surface-1)); border: 1px solid var(--stroke); color: var(--text); overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+.ux-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--row-acc, var(--acc)); }
+button.ux-row { cursor: pointer; }
+button.ux-row:active { transform: scale(.985); }
+.ux-row .ux-ico { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--row-acc, var(--acc)); }
+.ux-row .ux-ico .ico-svg { width: 26px; height: 26px; }
+.ux-row .ux-art { flex: none; width: 96px; height: 48px; }
+.ux-row .ux-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ux-row .ux-txt b { font-size: var(--fs-lg); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .02em; line-height: 1.1; overflow-wrap: anywhere; }
+.ux-row .ux-txt span, .ux-row .ux-txt small { font-size: var(--fs-sm); color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
+.ux-row .ux-txt .ux-hl { color: var(--row-acc2, var(--acc2)); font-weight: var(--w-heavy); }
+.ux-row .ux-chev { flex: none; width: 10px; height: 10px; margin-right: 4px; border-right: 2.5px solid var(--row-acc, var(--acc)); border-top: 2.5px solid var(--row-acc, var(--acc)); transform: rotate(45deg); }
+.ux-row.cyan { --row-acc: var(--acc-scrap); --row-acc2: var(--acc-scrap-2); }
+.ux-row.coral { --row-acc: var(--acc-race); --row-acc2: var(--acc-race-2); }
+.ux-row.amber { --row-acc: var(--acc-garage); --row-acc2: var(--acc-garage-2); }
+.ux-row.lav { --row-acc: var(--acc-show); --row-acc2: var(--acc-show-2); }
+.ux-row.gold { --row-acc: var(--gold); --row-acc2: var(--gold); }
+
+/* ---------------------------------------------------------------- segmented control (All · Owned · Locked) */
+.ux-seg { display: flex; padding: 3px; gap: 2px; border-radius: 12px; background: rgba(0,0,0,.3); border: 1px solid var(--stroke); min-width: 0; }
+.ux-seg > button { flex: 1; min-width: 0; min-height: 40px; padding: 4px 8px; border-radius: 9px; font-size: var(--fs-sm); font-weight: var(--w-heavy); color: var(--muted); white-space: nowrap; }
+.ux-seg > button[aria-pressed=true], .ux-seg > button[aria-checked=true], .ux-seg > button.on { background: var(--acc); color: var(--ink-dark); box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+
+/* ---------------------------------------------------------------- stat strip: 222 MPH | 21.5 ACCEL | ... */
+.ux-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: var(--r-lg); border: 1px solid var(--stroke); background: rgba(0,0,0,.28); overflow: hidden; }
+.ux-stats > * { display: grid; justify-items: center; gap: 0; padding: 8px 4px; min-width: 0; }
+.ux-stats > * + * { border-left: 1px solid var(--stroke); }
+.ux-stats b { font-size: var(--fs-xl); font-weight: var(--w-heavy); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ux-stats small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------------------------------------------------------------- tier chip (T9), coloured by the part tier palette when given */
+.ux-tier { display: inline-grid; place-items: center; min-width: 34px; height: 24px; padding: 0 7px; border-radius: 7px; border: 1.5px solid var(--tier-c, var(--acc2)); color: var(--tier-c, var(--acc2));
+  font-size: var(--fs-xs); font-weight: var(--w-heavy); line-height: 1; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- slim banner (a goal, a notice) with one action */
+.ux-banner { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px 6px 10px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--acc) 16%, transparent), var(--surface-1) 70%); }
+.ux-banner .ux-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.ux-banner .ux-txt small { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .07em; text-transform: uppercase; color: var(--acc2); }
+.ux-banner .ux-txt b { font-size: var(--fs-sm); line-height: 1.2; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- reduced motion */
+.reduced button.ux-row:active { transform: none; }
