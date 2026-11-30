@@ -159,7 +159,7 @@ export const APEX_EVENTS: RaceEvent[] = [
   {
     id: 'ax-dam-trap', name: 'Spillway Speed Trap', district: 'apex', track: T('ironwall'), rivals: [],
     payout: pay(flat(2400), flat(90), flat(2)), firstClear: { cash: 8000, crates: 4 },
-    requires: { cap: 12, afterWin: 'ax-zenith' }, speedTrap: { bronze: 290, silver: 305, gold: 318 },
+    requires: { cap: 12, afterWin: 'ax-zenith' }, speedTrap: { bronze: 395, silver: 405, gold: 415 },
     blurb: 'A gate at the far abutment, after nearly two kilometres of dam. Pure top speed: tall gears, a late boost and nothing left in reserve.',
   },
   // ================= Emberfall Caldera: grip and boosts (the Obsidian's race)
@@ -178,7 +178,7 @@ export const APEX_EVENTS: RaceEvent[] = [
   {
     id: 'ax-caldera-ta', name: 'Caldera Time Attack', district: 'apex', track: T('caldera'), rivals: [],
     payout: pay(flat(2200), flat(80), flat(2)), firstClear: { cash: 6000, crates: 4 },
-    requires: { cap: 12, afterWin: 'ax-obsidian' }, timeAttack: { bronze: 13.9, silver: 13.4, gold: 13.15 },
+    requires: { cap: 12, afterWin: 'ax-obsidian' }, timeAttack: { bronze: 19.85, silver: 19.5, gold: 19.15 },
     blurb: 'A solo lap of the crater rim against the clock. Every exit clean, every boost Perfect: gold leaves no room for a single slip.',
   },
   {
@@ -264,20 +264,20 @@ export const APEX_AFTER: Record<string, string> = Object.fromEntries(APEX_EVENTS
 
 /** Rival pace per Apex event (spread into RIVAL_PACE; measured at heat neutral in tests/apex-races.test.ts with PROBE=1). */
 export const APEX_PACE: Record<string, number> = {
-  'ax-zenith': 1,
-  'ax-ember': 1,
-  'ax-obsidian': 1,
-  'ax-cinder': 1,
-  'ax-aurora': 1,
-  'ax-whiteout': 1,
-  'ax-cup-1': 1,
-  'ax-cup-2': 1,
-  'ax-cup-3': 1,
-  'ax-tachyon': 1,
-  'ax-tminus': 1,
-  'ax-floodgate': 1,
-  'ax-helion': 1,
-  'ax-eclipse': 1,
+  'ax-zenith': 1.087,
+  'ax-ember': 1.060,
+  'ax-obsidian': 1.063,
+  'ax-cinder': 1.074,
+  'ax-aurora': 1.092,
+  'ax-whiteout': 1.115,
+  'ax-cup-1': 1.097,
+  'ax-cup-2': 1.110,
+  'ax-cup-3': 1.100,
+  'ax-tachyon': 1.104,
+  'ax-tminus': 1.111,
+  'ax-floodgate': 1.133,
+  'ax-helion': 1.065,
+  'ax-eclipse': 1.154,
 };
 
 export const APEX_IDS: ReadonlySet<string> = new Set(APEX_EVENTS.map((e) => e.id));

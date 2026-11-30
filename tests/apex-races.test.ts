@@ -275,6 +275,26 @@ describe.skipIf(!process.env.PROBE)('apex races: tuner', () => {
   }, 900_000);
 });
 
+describe.skipIf(!process.env.PROBE)('apex races: solo medals', () => {
+  it('prints the trap speeds and lap times the medals are set from', () => {
+    const r = (id: string, b: UBuild, i: Input) => race(id, b, i, 1);
+    for (const [n, t] of [['nocturne', 12], ['nocturne', 13], ['zenith', 12], ['stiletto', 12]] as const) if (hasCar(n)) console.log(`trap ${n} T${t}: ordinary/late ${r('ax-dam-trap', UB(n, t), ['ordinary', 'late']).trap} clean/late ${r('ax-dam-trap', UB(n, t), ['clean', 'late']).trap} clean ${r('ax-dam-trap', UB(n, t), CLEAN).trap} missed ${r('ax-dam-trap', UB(n, t), ['missed', 'none']).trap}`);
+    for (const [n, t] of [['zephyr', 12], ['zephyr', 13], ['vortex', 12], ['obsidian', 12]] as const) if (hasCar(n)) console.log(`ta ${n} T${t}: ordinary/late ${r('ax-caldera-ta', UB(n, t), ['ordinary', 'late']).time.toFixed(2)} clean/late ${r('ax-caldera-ta', UB(n, t), ['clean', 'late']).time.toFixed(2)} clean ${r('ax-caldera-ta', UB(n, t), CLEAN).time.toFixed(2)} missed ${r('ax-caldera-ta', UB(n, t), ['missed', 'none']).time.toFixed(2)}`);
+  });
+});
+
+describe.skipIf(!process.env.PROBE)('apex races: home cars', () => {
+  it('prints how each Apex car does in its own unlock race at the event cap (clean, boosted) against the tuned field', () => {
+    for (const id of APEX_UNLOCK_EVENTS) {
+      const car = id.slice(3);
+      if (!hasCar(car)) continue;
+      const tier = eventById(id).requires.cap!;
+      const ref = TARGETS[id].ref;
+      console.log(`${id.padEnd(12)} ${car} T${tier}: clean ${wins(id, UB(car as CarId, tier), CLEAN, SEEDS)}/${SEEDS} sloppy ${SLOPPY.map((i) => wins(id, UB(car as CarId, tier), i, SEEDS)).join('/')}  (ref ${ref.car} ${wins(id, ref, CLEAN, SEEDS)}/${SEEDS})`);
+    }
+  });
+});
+
 describe.skipIf(!process.env.PROBE)('apex races: survey', () => {
   it('prints the fastest cars on each course at its cap (clean, boosted), the Apex cars included', () => {
     const field = ['tempest', 'sovereign', 'meridian', 'stiletto', 'proto', 'mako', 'vireo', 'spectre', 'raijin', 'corsair', 'zephyr', 'nocturne', 'vortex', 'zenith', 'obsidian', 'aurora', 'tachyon', 'helion'].filter(hasCar) as CarId[];

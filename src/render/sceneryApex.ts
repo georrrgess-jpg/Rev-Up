@@ -358,7 +358,7 @@ const caldera = (B: RecipeBuilder) => {
   B.live((L) => {
     // ash drifting down, embers rising
     const { ctx, W, u: uu, t, scroll } = L;
-    const n = L.light ? 14 : 34;
+    const n = L.light ? 10 : 24;
     ctx.fillStyle = 'rgba(150,135,130,0.75)';
     for (let i = 0; i < n; i++) {
       const x = drift(hash(i) * W * 1.2 - scroll * 0.3 + Math.sin(t * 0.9 + i) * 10 * uu - t * 10 * uu, W * 1.2) - W * 0.1;
@@ -367,7 +367,7 @@ const caldera = (B: RecipeBuilder) => {
       ctx.fillRect(x, y, s, s);
     }
     ctx.fillStyle = '#ffb347';
-    for (let i = 0; i < n / 2; i++) {
+    for (let i = 0; i < n * 0.4; i++) {
       const x = drift(hash(i * 1.3 + 7) * W * 1.2 - scroll * 0.25 + Math.sin(t * 2 + i) * 6 * uu, W * 1.2) - W * 0.1;
       const y = L.rt - drift(hash(i * 2.9) * L.span * 2 + t * (22 + hash(i * 6) * 18) * uu, L.span * 2 + 40 * uu);
       ctx.fillRect(x, y, 1.8 * uu, 1.8 * uu);
@@ -736,7 +736,7 @@ const R = (build: (B: RecipeBuilder) => void, pal?: Partial<Pal>, clouds?: numbe
 /** The Apex Frontier's recipes, spread into sceneryTracks.ts RECIPES. */
 export const APEX_RECIPES: Record<string, Recipe> = {
   ironwall: R(ironwall, { sky: ['#2a5c9e', '#86b8de', '#e9eef0'], sunX: 0.3, sunY: 0.3, sunR: 0.05, cloud: 'rgba(255,255,255,0.85)', ground: '#6a6058', haze: '#dfe8ee', rim: 'rgba(255,250,235,0.55)' }, 3),
-  caldera: R(caldera, { sky: ['#1a0d18', '#5a1a26', '#ff6a2a'], sun: '#ffd0a0', sunGlow: 'rgba(255,80,40,0.55)', sunX: 0.8, sunY: 0.86, sunR: 0.06, cloud: 'rgba(70,46,50,0.55)', ground: '#241c1c', haze: '#ff7a3a', rim: 'rgba(255,140,60,0.5)' }, 4),
+  caldera: R(caldera, { sky: ['#1a0d18', '#5a1a26', '#ff6a2a'], sun: '#ffd0a0', sunGlow: 'rgba(255,80,40,0.55)', sunX: 0.8, sunY: 0.86, sunR: 0.06, moon: false, stars: true, cloud: 'rgba(70,46,50,0.55)', ground: '#241c1c', haze: '#ff7a3a', rim: 'rgba(255,140,60,0.5)' }, 4),
   icerun: R(icerun, { sky: ['#020814', '#08203a', '#17505e'], sun: '#eef4ff', sunGlow: 'rgba(150,255,210,0.25)', sunX: 0.18, sunY: 0.22, sunR: 0.03, moon: true, stars: true, cloud: 'rgba(60,90,120,0.2)', ground: '#9fc8d6', haze: '#1d5a6a', rim: 'rgba(150,255,210,0.35)' }, 0),
   gantry: R(gantry, { sky: ['#01030c', '#0b1838', '#2a3d6e'], sun: '#eef0ff', sunX: 0.85, sunY: 0.2, sunR: 0.025, moon: true, stars: true, cloud: 'rgba(60,80,130,0.25)', ground: '#121828', haze: '#2a3d6e', rim: 'rgba(190,220,255,0.35)' }, 2),
   crawler: R(crawler, { sky: ['#02030e', '#121a40', '#4a3a70'], sun: '#eef0ff', sunX: 0.12, sunY: 0.24, sunR: 0.025, moon: true, stars: true, cloud: 'rgba(80,70,130,0.25)', ground: '#121828', haze: '#3a3f70', rim: 'rgba(200,210,255,0.35)' }, 2),

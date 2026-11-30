@@ -609,13 +609,13 @@ export const CARS: CarClass[] = [
   },
   {
     id: 'aurora', name: 'Hydrogen GT', model: 'Aurora H2', district: 'apex', cap: 10,
-    base: { top: 61.5, accel: 9.7, grip: 1.55 }, unlock: { rep: 73000, family: 'tires', tier: 10, event: 'ax-aurora', after: 'obsidian' }, side: true, enabled: true,
+    base: { top: 61.5, accel: 9.7, grip: 1.6 }, unlock: { rep: 73000, family: 'tires', tier: 10, event: 'ax-aurora', after: 'obsidian' }, side: true, enabled: true,
     paint: '#f4f1ea', trim: '#3fe0b0', blurb: 'A hydrogen fuel-cell grand tourer under an open-cell glass canopy, with a light ribbon from nose to tail. Pearl white and polar mint.',
     offlineRate: 21, rev: { base: 125, peak: 430 }, handling: 'Fuel-cell motors: full torque, four smooth speeds and a wide, forgiving band. Calm and quick through fast sweepers; no launch weapon.',
   },
   {
     id: 'tachyon', name: 'Active-aero hybrid', model: 'Tachyon AX-1', district: 'apex', cap: 10,
-    base: { top: 55.5, accel: 8.5, grip: 1.72 }, unlock: { rep: 81000, family: 'tires', tier: 10, event: 'ax-tachyon', after: 'aurora' }, side: true, enabled: true,
+    base: { top: 57, accel: 9.3, grip: 1.76 }, unlock: { rep: 81000, family: 'tires', tier: 10, event: 'ax-tachyon', after: 'aurora' }, side: true, enabled: true,
     paint: '#ffd21a', trim: '#16171a', blurb: 'An active-aero hybrid built round an exposed carbon lattice: moving flaps front and rear, a split tail and a light bar through the lattice.',
     offlineRate: 22, rev: { base: 100, peak: 380 }, handling: 'Active aero: the flaps stand up in the bends and lie flat on the straights, so it carries speed through mid-speed corners and still pulls hard after them.',
   },

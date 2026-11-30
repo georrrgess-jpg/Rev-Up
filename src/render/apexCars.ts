@@ -197,7 +197,7 @@ export const APEX_RACE_RIMS: Record<ApexRim, { n: number; w: number; holes?: boo
 const zenith: SixArt = {
   // a salt-flat streamliner: a tail that tapers to a cone, a bubble canopy set well back, a long falling bonnet to a needle
   def: {
-    L: 5.42, width: 1.94, rx: 1.32, fx: 4.3, r: 0.34, tireW: 0.12, rearTireW: 0.15, sill: 0.12, archGap: 0.02, flare: 0,
+    L: 5.42, width: 1.94, rx: 1.46, fx: 4.3, r: 0.34, tireW: 0.12, rearTireW: 0.15, sill: 0.12, archGap: 0.02, flare: 0,
     profile: [[0.14, 0.15, 0.02], [0, 0.36, 0.05], [0.06, 0.52, 0.08], [0.55, 0.72, 0.3], [1.55, 0.86, 0.3], [2.05, 0.93, 0.12], [2.55, 1.12, 0.14, 'g'],
       [3.15, 0.86, 0.08], [4.4, 0.64, 0.4], [5.3, 0.36, 0.08], [5.42, 0.27, 0.02], [5.34, 0.15, 0.02]],
     glass: [[[2.1, 0.9, 0.03], [2.36, 1.06, 0.08], [2.62, 1.07, 0.04], [3.04, 0.88, 0.02]]],

@@ -255,7 +255,7 @@ describe('the effective cap everywhere', () => {
 });
 
 describe('the Beyond events', () => {
-  const beyond = EVENTS.filter((e) => e.requires.cap);
+  const beyond = EVENTS.filter((e) => e.requires.cap && e.district === 'beyond'); // (1.29: the Apex Frontier's races are cap-gated too, data/apex.ts)
   it('five rungs T11–T15 and a speed trap, each opened by an Uprate to its cap', () => {
     expect(beyond.map((e) => e.id)).toEqual(['beyond-1', 'beyond-2', 'beyond-3', 'beyond-4', 'beyond-5', 'beyond-trap']);
     expect(beyond.filter((e) => !e.speedTrap).map((e) => e.requires.cap)).toEqual([11, 12, 13, 14, 15]);
