@@ -355,7 +355,7 @@ export class RaceView implements View {
         h('span', { class: 'rh-qnow' }, crewHere ? 'Your crew is on this race' : `Starts now · ${cls.model.split(' ')[0]}`),
         h('span', { class: 'rh-qdot', 'aria-hidden': 'true' }, '·'), raceType(qe),
         h('span', { class: `diff ${qd.cls}`, title: qd.why }, qd.label),
-        qTag ? h('span', { class: 'tag mastery' }, '◆ ', qTag) : null));
+        qTag ? h('span', { class: 'tag mastery', title: qTag }, '◆ ', qTag.replace(/^Advances:\s*/i, '')) : null));
     const sortLabel = SORTS.find((o) => o.id === sort)?.label ?? 'Recommended';
     const eventsBtn = h('button', { class: 'ux-row coral rh-row rm-events-go', 'aria-label': `Events: ${open} open, ${toWin} still to win, sorted by ${sortLabel}. Pick a race and sort by cash or Rep`, onclick: () => { this.setPage('events'); } },
       h('span', { class: 'ux-ico' }, icon('race')),

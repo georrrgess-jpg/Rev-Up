@@ -77,7 +77,7 @@ export function rollNumber(chip: HTMLElement, from: number, to: number, reduced:
 /** Screen entry (the first time a screen opens in a visit): its first cards arrive in a short stagger. Web Animations on a handful of elements (no
  *  class on the screen, so no style recalc of its subtree); a quick switch back restarts them. */
 // the cards, not the big surfaces (the bench and the Showroom stage would cost a raster each time)
-const ENTRY = ':scope .garage-body > :is(.goal-row, .carrow, .boardbar, .trayrow), :scope > .actions, :scope > .racehead, :scope .rm-home > *, :scope .rm-evlist > *, :scope > .scroll > :not(.show-hero)';
+const ENTRY = ':scope .garage-body > :is(.goal-row, .carrow, .boardbar, .trayrow, .g28-bench, .g28-dock), :scope > .actions, :scope > .racehead, :scope .rm-home > *, :scope .rm-evlist > *, :scope > .scroll > :not(.show-hero)';
 const entryAnims = new WeakMap<HTMLElement, Animation[]>();
 export function staggerIn(view: HTMLElement) {
   for (const a of entryAnims.get(view) ?? []) a.cancel();
