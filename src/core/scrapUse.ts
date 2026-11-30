@@ -13,6 +13,7 @@ import { computeLoadout, loadoutWith } from './loadout';
 import { allParts, craftedTier, orderMaxTier } from './board';
 import { goalStatus } from './progression';
 import type { GameState } from './state';
+import { partLabel } from './partLabel'; // 1.21 one name per part (signature parts named)
 
 export type ScrapUse =
   | { kind: 'order'; family: Family; tier: number; cost: number; afford: boolean; short: number; text: string; why: string }
@@ -39,7 +40,7 @@ export function scrapUse(s: GameState): ScrapUse {
     }
   }
   // the best polish for the car you drive: the fitted standard part whose polish adds the most to its stat
-  let best: { id: number; f: Family; t: number; gain: number } | null = null;
+  let best: { id: number; f: Family; t: number; gain: number; x?: import('../data/signature').SigId } | null = null;
   const before = computeLoadout(s, s.activeCar).stats;
   for (const f of ACTIVE_FAMILIES) {
     const p = s.installed?.[s.activeCar]?.[f];
@@ -47,13 +48,13 @@ export function scrapUse(s: GameState): ScrapUse {
     const st = FAMILIES[f].stat as 'top' | 'accel' | 'grip';
     const after = loadoutWith(s, s.activeCar, { [f]: { ...p, q: 'polished' } }).stats;
     const gain = (after[st] - before[st]) / Math.max(1e-6, before[st]);
-    if (gain > 0 && (!best || gain > best.gain)) best = { id: p.id, f, t: p.t, gain };
+    if (gain > 0 && (!best || gain > best.gain)) best = { id: p.id, f, t: p.t, gain, x: p.x };
   }
   if (best) {
     const cost = polishCost(best.t);
     return {
       kind: 'polish', partId: best.id, family: best.f, tier: best.t, cost, afford: true, short: 0,
-      text: `Polish your T${best.t} ${FAMILIES[best.f].name}`,
+      text: `Polish your ${partLabel(best)}`,
       why: `+${Math.max(1, Math.round(best.gain * 100))}% ${FAMILIES[best.f].statLabel.toLowerCase()} on the car you drive. ${cost.toLocaleString('en-US')} scrap.`,
     };
   }

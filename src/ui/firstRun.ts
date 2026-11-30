@@ -14,6 +14,7 @@ import type { App } from './app';
 import { currentGoal } from './contracts';
 import { h } from './dom';
 import { runGoalAction } from './goalCard';
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
 
 /** The live race should be coached: the first session, or a practice run asked for from How to play. */
 export function wantsRaceCoach(app: App): boolean {
@@ -150,7 +151,7 @@ export class RaceCoach {
     try { gains = measureParts(s, this.setup); } catch { gains = []; }
     const g0 = gains[0];
     if (g0) {
-      const part = `T${g0.part.t} ${FAMILIES[g0.part.f].name}`;
+      const part = partLabel(g0.part);
       lines.push(h('div', { class: 'fr-gain' }, h('b', {}, `Your ${part}: ${g0.seconds.toFixed(1)} s faster`),
         h('span', {}, g0.whereS >= 0.05 ? ` here, mostly ${g0.where}.` : ' on this course.')));
     } else {

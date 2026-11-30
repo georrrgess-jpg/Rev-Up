@@ -144,7 +144,7 @@ export function runBot(o: BotOpts): BotLog {
     refs.sort((a, b) => (Number(b.f === goal?.family) - Number(a.f === goal?.family)) || a.t - b.t);
     for (let x = 0; x < refs.length; x++) for (let y = x + 1; y < refs.length; y++) {
       const a = refs[x], b = refs[y];
-      if (a.f === b.f && a.t === b.t && a.t < MAX_TIER) {
+      if (a.f === b.f && a.t === b.t && a.t < MAX_TIER && B.canFuse(B.getPart(g.state, a.r), B.getPart(g.state, b.r))) { // 1.21 two different signature parts never merge
         // drop tray parts onto board parts
         return a.r.zone === 'tray' ? [a.r, b.r] : [b.r, a.r];
       }
@@ -160,7 +160,7 @@ export function runBot(o: BotOpts): BotLog {
       for (const f of ACTIVE_FAMILIES) {
         const p = g.state.installed?.[car]?.[f];
         if (!p || p.t >= MAX_TIER) continue;
-        const twins = bench.filter((q) => q.f === f && q.t === p.t).length;
+        const twins = bench.filter((q) => q.f === f && q.t === p.t && B.canFuse(p, q)).length;
         if (twins === 1) { g.removePart(car, f, undefined, now); spend(COST.merge); return true; }
       }
     }

@@ -20,6 +20,7 @@ import { ShowroomView } from './showroom';
 import { maybeOfflineClaim } from './offline';
 import { icon, type IconName } from './icons';
 import { onIdle } from './artCache';
+import { onSigEvents } from './signature'; // 1.21 Signature parts
 import { installTapFx, rollNumber, staggerIn } from './fx';
 // Skill-First UI: the shared design system (type, spacing, buttons, icons, app shell, overscroll), loaded after every
 // screen's own stylesheet so its tokens and states apply app-wide.
@@ -263,6 +264,7 @@ export class App {
   onEvents(ev: GameEvent[]) {
     this.refreshTop(ev);
     for (const v of Object.values(this.views)) v.onEvents(ev);
+    onSigEvents(this, ev); // 1.21 a signature part dropped: the first-find reveal, later a toast
     for (const e of ev) {
       if (e.type === 'unlock' && !this.reveal) setTimeout(() => this.promptReveal(), 450);
       // a tab that slept while visible: the gap became one bounded away claim (Game.tick); offer it when safe
@@ -377,14 +379,14 @@ export class App {
 
   private toastMsg = '';
   private toastCount = 0;
-  toast(msg: string, action?: { label: string; run: () => void }, ms = 3200, ico: IconName = 'nitro', warn = false) {
+  toast(msg: string, action?: { label: string; run: () => void }, ms = 3200, ico: IconName = 'nitro', warn = false, cls = '', style = '') {
     // Repeated notices group into one ("×3") instead of stacking over the bench or the Race button.
     const same = this.toastEl?.isConnected && this.toastMsg === msg && !action;
     this.toastCount = same ? this.toastCount + 1 : 1;
     this.toastMsg = msg;
     this.toastEl?.remove();
     clearTimeout(this.toastTimer);
-    const el = h('div', { class: `toast${action ? ' has-action' : ''}${same ? ' again' : ''}${warn ? ' warn' : ''}`, role: 'status', 'data-route': this.route },
+    const el = h('div', { class: `toast${action ? ' has-action' : ''}${same ? ' again' : ''}${warn ? ' warn' : ''}${cls ? ` ${cls}` : ''}`, role: 'status', 'data-route': this.route, ...(style ? { style } : {}) },
       h('span', { class: 'toast-ico', 'aria-hidden': 'true' }, icon(ico)), h('span', {}, msg),
       this.toastCount > 1 ? h('span', { class: 'toast-count' }, `×${this.toastCount}`) : null,
       action ? h('button', { class: 'btn sm primary', onclick: () => { el.remove(); action.run(); } }, action.label) : null);

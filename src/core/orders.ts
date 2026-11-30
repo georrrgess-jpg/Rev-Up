@@ -71,7 +71,7 @@ export function orderViews(s: GameState): OrderView[] {
   const out: OrderView[] = [];
   for (const family of ACTIVE_FAMILIES) {
     if (family === keyFam) continue;
-    const mine = pool.filter((x) => x.part.f === family && !isFavorite(s, x.part.id));
+    const mine = pool.filter((x) => x.part.f === family && !isFavorite(s, x.part.id) && !x.part.x); // 1.21 never takes a signature part
     // the highest tier under the cap where you hold enough (so what comes back can reach the cap); else `top`, shown
     // with how many you have
     let tier = top;

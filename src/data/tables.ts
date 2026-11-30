@@ -1399,3 +1399,17 @@ export const OFFLINE_MAX_S = 8 * 3600;
 export const OFFLINE_MIN_S = 120;
 
 export const STARTER_CRATES = 3;
+
+// ---------------- 1.21 Signature parts (src/data/signature.ts; rules in src/core/signature.ts) ----------------
+/**
+ * Drops: each crate part whose tier was rolled (not a fixed reward: orders, mastery, catch-up, stage parts) has a
+ * `chance` of arriving as a signature part of its family, once you own a car whose cap reaches that signature's entry
+ * tier. A pity counter makes the `pity`-th eligible crate part in a row a certain one (`firstPity` until the first is
+ * found, so the first comes within the first stretch of play). The part keeps its rolled tier
+ * (at least `minTier`). Unfound signatures are always picked first. `fitEdge`: the small tiebreak a signature adds to
+ * a slot's fit score (core/loadout.fitScore) so the Mechanic never prefers a plain twin of the same tier and quality.
+ * Pacing (the scripted player, tests/bot.ts with normal luck, about 10 eligible crate parts a minute once the printer
+ * is upgraded): the first one within about 15 minutes of owning the Corsa Rojo; the full fifteen is a long-term goal well past the
+ * Sovereign.
+ */
+export const SIG_DROP = { chance: 0.005, pity: 300, firstPity: 120, minTier: 2, fitEdge: 0.2 };

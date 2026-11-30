@@ -29,6 +29,10 @@ import { openShelf, storageCount } from './shelf'; // 1.16 Parts Storage
 import { storageFit } from '../core/shelf';
 import { icon, type IconName } from './icons';
 import { partOnCar } from '../core/overbuilt'; // Parts Progression: what an over-cap part does on this car
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
+import { SIGS } from '../data/signature';
+import { sigText } from './signature';
+import { sigNumbers } from '../core/signature';
 
 const PRESS: SlotRef = { zone: 'tray', i: -1 }; // sentinel for the scrap press
 
@@ -291,9 +295,9 @@ export class GarageView implements View {
   }
 
   private partHtml(p: Part, overCap: boolean, match: boolean, upgrade: boolean): string {
-    const label = `T${p.t} ${FAMILIES[p.f].name}${p.q !== 'std' ? `, ${qualityName(p.q)}` : ''}${overCap ? ', above car cap' : ''}${match ? ', has a match' : ''}${upgrade ? ', better than what your car has fitted' : ''}`;
+    const label = `${partLabel(p)}${p.x ? `, signature part by ${SIGS[p.x].maker}` : ''}${p.q !== 'std' ? `, ${qualityName(p.q)}` : ''}${overCap ? ', above car cap' : ''}${match ? ', has a match' : ''}${upgrade ? ', better than what your car has fitted' : ''}`;
     const extra = `${overCap ? 'over-cap' : ''}${match ? ' has-match' : ''}${upgrade ? ' up' : ''}`.trim();
-    return partTileHtml(p.f, p.t, p.q, extra, label);
+    return partTileHtml(p.f, p.t, p.q, extra, label, p.x);
   }
 
   render(anim: Map<string, string[]> = new Map()) {
@@ -302,13 +306,14 @@ export class GarageView implements View {
     const s = this.s;
     const lo = computeLoadout(s);
     const cap = carById(s.activeCar).cap;
-    // usable matches: any family+tier held twice below the top tier
-    const counts = new Map<string, number>();
-    for (const p of B.allParts(s)) if (p.t < MAX_TIER) counts.set(`${p.f}${p.t}`, (counts.get(`${p.f}${p.t}`) ?? 0) + 1);
+    // usable matches: another part it merges with (any family+tier held twice below the top tier; 1.21 two different
+    // signature parts never merge)
+    const all = B.allParts(s);
+    const matched = new Set(all.filter((p) => all.some((q) => B.canFuse(p, q))).map((p) => p.id));
     // bench parts that would beat what the active car has fitted
     const ups = new Set(Object.values(I.recommendedFit(s, s.activeCar)).filter((r) => r && 'at' in r).map((r) => r!.part.id));
     const paint = (cell: HTMLButtonElement, p: Part | null, key: string) => {
-      const html = p ? this.partHtml(p, p.t > cap, (counts.get(`${p.f}${p.t}`) ?? 0) > 1, ups.has(p.id)) : '';
+      const html = p ? this.partHtml(p, p.t > cap, matched.has(p.id), ups.has(p.id)) : '';
       const fresh = cell.dataset.html !== html;
       if (fresh) {
         cell.innerHTML = html;
@@ -476,7 +481,7 @@ export class GarageView implements View {
       let slot = this.eqSlots[f];
       if (!slot || slot.dataset.k !== key) {
         slot = h('button', { class: `eq ${state}${lo.blocked[f] ? ' capped' : ''}`, 'data-fit': f, 'data-k': key, 'aria-label': label },
-          h('span', { class: 'eqart', html: p ? partTileHtml(p.f, p.t, p.q, 'mini') : `<span class="eqempty">${familyIcon(f)}</span>` }),
+          h('span', { class: 'eqart', html: p ? partTileHtml(p.f, p.t, p.q, 'mini', '', p.x) : `<span class="eqempty">${familyIcon(f)}</span>` }),
           h('span', { class: 'eqt' }, h('b', {}, p ? `T${p.t}` : 'Empty'), h('span', { class: 'eqn' }, fam.name)),
           state === 'better' ? h('span', { class: 'eqbadge up', 'aria-hidden': 'true' }, `↑T${r!.part.t}`)
             : state === 'empty' && r ? h('span', { class: 'eqbadge add', 'aria-hidden': 'true' }, `+T${r.part.t}`) : null);
@@ -591,11 +596,11 @@ export class GarageView implements View {
       const refs: SlotRef[] = [...s.tray.map((_, i) => ({ zone: 'tray' as const, i })), ...s.board.map((_, i) => ({ zone: 'board' as const, i }))];
       const at = refs.find((r) => { const p = B.getPart(s, r); return !!p && isOverCap(s, p); });
       const op = at ? B.getPart(s, at) : null;
-      if (at && op && B.shelfFree(s) > 0) return { label: `Store T${op.t} ${FAMILIES[op.f].name}`, short: `Store T${op.t}`, icon: 'store', aria: `Board full: store the T${op.t} ${FAMILIES[op.f].name} in Parts Storage`, run: () => this.storeAt(at) };
+      if (at && op && B.shelfFree(s) > 0) return { label: `Store ${partLabel(op)}`, short: `Store T${op.t}`, icon: 'store', aria: `Board full: store the ${partLabel(op)} in Parts Storage`, run: () => this.storeAt(at) };
     }
     const junk = this.lowestScrap();
     const jp = junk ? B.getPart(s, junk) : null;
-    if (junk && jp) return { label: `Scrap T${jp.t} ${FAMILIES[jp.f].name} (+${B.scrapValue(jp)})`, short: `Scrap T${jp.t}`, icon: 'recycle', aria: `Board full: scrap a T${jp.t} ${FAMILIES[jp.f].name}`, run: () => { const j = this.lowestScrap(); if (j) this.requestScrap(j); } };
+    if (junk && jp) return { label: `Scrap ${partLabel(jp)} (+${B.scrapValue(jp)})`, short: `Scrap T${jp.t}`, icon: 'recycle', aria: `Board full: scrap a ${partLabel(jp)}`, run: () => { const j = this.lowestScrap(); if (j) this.requestScrap(j); } };
     return null;
   }
 
@@ -607,7 +612,7 @@ export class GarageView implements View {
     const model = carById(s.activeCar).model;
     this.carBtn.classList.toggle('fitnow', !!up);
     if (up) {
-      const label = one ? `Fit T${one.t} ${FAMILIES[one.f].name}` : `Fit ${up.picks.length} better parts`;
+      const label = one ? `Fit ${partLabel(one)}` : `Fit ${up.picks.length} better parts`;
       this.carName.textContent = one ? `↑ Fit T${one.t}` : `↑ Fit ${up.picks.length}`;
       this.carBtn.setAttribute('aria-label', `${label} to your ${model}${up.bits.length ? `: ${up.bits.join(', ')}` : ''}`);
       this.carBtn.title = `${label}${up.bits.length ? ` · ${up.bits.join(' · ')}` : ''}`;
@@ -646,7 +651,9 @@ export class GarageView implements View {
       const part = B.getPart(s, this.sel);
       // Parts Progression: a part above the car's cap says what it does here (runs as the cap + Overbuilt) and where in full
       const ov = part && part.t > carById(s.activeCar).cap ? partOnCar(s, part, s.activeCar) : null;
-      if (part) t = part.t >= MAX_TIER ? `T${part.t} ${FAMILIES[part.f].name}: top tier${ov ? ` · ${ov.short}` : ''}` : B.allParts(s).filter((q) => q.f === part.f && q.t === part.t).length > 1 ? `Craft a T${part.t + 1}: tap a glowing T${part.t}` : ov ? `T${part.t} ${FAMILIES[part.f].name} · ${ov.short}` : `T${part.t} ${FAMILIES[part.f].name} · no match on the bench yet`;
+      if (part) t = part.t >= MAX_TIER ? `${partLabel(part)}: top tier${ov ? ` · ${ov.short}` : ''}` : B.hasMatch(s, part) ? `Craft a T${part.t + 1}${part.x ? ` ${SIGS[part.x].short}` : ''}: tap a glowing T${part.t}` : ov ? `${partLabel(part)} · ${ov.short}` : `${partLabel(part)} · no match on the bench yet`;
+      // 1.21 a signature part says who made it and what it does, in numbers (in place of "no match yet")
+      if (part?.x) t = part.t < MAX_TIER && B.hasMatch(s, part) ? `${t} · ${sigNumbers(part.x)}` : `${partLabel(part)} · ${ov ? `${ov.short} · ` : ''}${sigText(part.x)}`;
     } else if (s.nitro > 0 && !s.tips.nitro) t = 'Nitro ready · in a race, tap NITRO in a boost zone';
     if (this.hintEl.textContent !== t) this.hintEl.textContent = t;
     this.raceBtn.classList.toggle('pulse', !!s.stats.milestones.firstMerge && s.stats.races === 0);
@@ -670,7 +677,7 @@ export class GarageView implements View {
     for (const r of refs) {
       const p = B.getPart(s, r);
       if (!p) continue;
-      const v = p.t * 10 + (goal && !goal.keystoneDone && p.f === goal.family ? 100 : 0) + (I.upgradesFor(s, p).length ? 1000 : 0);
+      const v = p.t * 10 + (goal && !goal.keystoneDone && p.f === goal.family ? 100 : 0) + (I.upgradesFor(s, p).length ? 1000 : 0) + (p.x ? 500 : 0); // 1.21 a signature part is offered last
       if (!best || v < best.v) best = { r, v };
     }
     return best?.r ?? null;
@@ -758,7 +765,7 @@ export class GarageView implements View {
         const p = I.fitted(this.s, e.car)[e.family];
         const fromCell = this.cellFor(e.from);
         const slot = this.eqSlots[e.family];
-        if (p && fromCell && slot && !sheetOpen) flights.push({ html: partTileHtml(p.f, p.t, p.q), from: fromCell.getBoundingClientRect(), to: slot.getBoundingClientRect() });
+        if (p && fromCell && slot && !sheetOpen) flights.push({ html: partTileHtml(p.f, p.t, p.q, '', '', p.x), from: fromCell.getBoundingClientRect(), to: slot.getBoundingClientRect() });
         gsfx.fit(p?.t ?? 1);
         if (e.outgoingId) {
           anim.set(key(e.from), ['land']);
@@ -771,7 +778,7 @@ export class GarageView implements View {
         const slot = this.eqSlots[e.family];
         const cell = this.cellFor(e.to);
         const p = B.getPart(this.s, e.to);
-        if (p && slot && cell && e.car === this.s.activeCar && !sheetOpen) flights.push({ html: partTileHtml(p.f, p.t, p.q), from: slot.getBoundingClientRect(), to: cell.getBoundingClientRect() });
+        if (p && slot && cell && e.car === this.s.activeCar && !sheetOpen) flights.push({ html: partTileHtml(p.f, p.t, p.q, '', '', p.x), from: slot.getBoundingClientRect(), to: cell.getBoundingClientRect() });
         gsfx.unfit();
         this.later(() => this.floater(e.to, 'Off the car', 'msilver'), reduced ? 0 : 380);
       }
@@ -836,7 +843,7 @@ export class GarageView implements View {
       this.storeOffered.add(p.id);
       const car = carById(s.activeCar);
       const later = earliestCarFor(p);
-      this.app.toast(`T${p.t} ${FAMILIES[p.f].name}: above the ${car.model}'s T${car.cap} cap${later ? ` · full power in the ${later}` : ''}`, {
+      this.app.toast(`${partLabel(p)}: above the ${car.model}'s T${car.cap} cap${later ? ` · full power in the ${later}` : ''}`, {
         label: 'Store', run: () => { const loc = I.locatePart(game.state, p.id); if (loc && 'at' in loc) this.storeAt(loc.at); },
       }, 5000);
       return;
@@ -1109,7 +1116,7 @@ export class GarageView implements View {
       if (!b) msg = 'Drop to move here';
       else {
         const pv = B.mergePreview(s, d.from, ref);
-        if (pv) { msg = `Drop: T${pv.fromTier} → T${pv.tier} ${FAMILIES[pv.family].name}${pv.chain > 1 ? ` · cascade ×${pv.chain}` : ''}`; gsfx.hover(); }
+        if (pv) { msg = `Drop: T${pv.fromTier} → ${partLabel({ f: pv.family, t: pv.tier, x: pv.x })}${pv.chain > 1 ? ` · cascade ×${pv.chain}` : ''}`; gsfx.hover(); }
         else msg = B.mergeBlocker(a, b) ?? '';
       }
     }
@@ -1140,6 +1147,8 @@ export class GarageView implements View {
     const from = this.sel;
     const target = B.getPart(this.s, ref);
     const src = B.getPart(this.s, from);
+    // 1.21 two different signature parts of one family and tier: refused with the reason (they never merge)
+    if (target && src && src.f === target.f && src.t === target.t && B.sigClash(src, target)) { this.setSel(null); this.tryMove(from, ref); return; }
     if (target && src && !B.canFuse(src, target)) {
       gsfx.pick(target.t);
       this.setSel(ref); // tapping a non-matching part switches selection
@@ -1184,7 +1193,7 @@ export class GarageView implements View {
     const ev = storePart(game, at) as GameEvent[] | null;
     if (!ev || ev.some((e) => e.type === 'invalid')) return; // the app says why (and nothing moved)
     sfx.place();
-    this.app.toast(`T${p.t} ${FAMILIES[p.f].name} stored · ${storageCount(game.state)}`, { label: 'View', run: () => this.openStorage() }, 3600);
+    this.app.toast(`${partLabel(p)} stored · ${storageCount(game.state)}`, { label: 'View', run: () => this.openStorage() }, 3600);
     this.storageBtn.classList.remove('bump'); void this.storageBtn.offsetWidth; this.storageBtn.classList.add('bump');
   }
 

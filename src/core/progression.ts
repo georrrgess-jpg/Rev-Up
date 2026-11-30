@@ -20,6 +20,7 @@ export const PRINTER_BANK_CAP = 10; // printer pauses with this many unopened pr
 
 /** Districts where rivals shift clean (the reference acceleration): from the Coastal Crown onward. */
 const CLEAN_RIVALS: DistrictId[] = ['coastal', 'downtown', 'desert', 'summit', 'riviera'];
+import { partLabel } from './partLabel'; // 1.21 one name per part (signature parts named)
 /** How well an event's rivals shift: 'ordinary' (a beat late) early on, 'clean' from the Coastal Crown onward.
  *  The race setup passes this as `RaceSetup.rivalShift`; a knockout heat uses its parent's. */
 export function rivalShiftFor(e: RaceEvent): 'ordinary' | 'clean' {
@@ -1042,7 +1043,7 @@ export function heartbeat(s: GameState, now: number) {
 
 // ---------------- Spare parts: keep or recycle (Pit Stop) ----------------
 
-export type PartUseKind = 'fit' | 'craft' | 'pair' | 'spare';
+export type PartUseKind = 'fit' | 'craft' | 'pair' | 'spare' | 'sig'; // 1.21 sig: a signature part (kept by default)
 export interface PartUses {
   part: Part;
   where: 'bench' | 'rack';
@@ -1105,7 +1106,7 @@ function fitText(s: GameState, p: Part, car: CarId): string {
   const cap = carById(car).cap;
   const ob = overSteps(p, cap);
   const capped = p.t > cap ? ` (runs as T${cap}${ob ? ` + Overbuilt +${ob}: ${overbuiltText(p.f, ob)}` : ''})` : '';
-  return `${have ? `Beats the T${have.t} ${FAMILIES[p.f].name}` : `Fills the empty ${FAMILIES[p.f].name} slot`} on your ${carById(car).model}${capped}`;
+  return `${have ? `Beats the ${partLabel(have)}` : `Fills the empty ${FAMILIES[p.f].name} slot`} on your ${carById(car).model}${capped}`;
 }
 
 /** What each unfitted part is good for and what recycling it pays: a better fit for an owned car, an ingredient
@@ -1133,11 +1134,13 @@ export function spareParts(s: GameState): PartUses[] {
     if (fit) uses.push({ kind: 'fit', text: fit });
     const craft = craftUse(s, p.f, p.t);
     if (craft) uses.push({ kind: 'craft', text: craft });
-    const partner = bench.some((o) => o.p.id !== p.id && o.p.f === p.f && o.p.t === p.t) && p.t < MAX_TIER;
-    const merged = { f: p.f, t: p.t + 1, q: 'std' as const };
+    const partner = bench.some((o) => o.p.id !== p.id && o.p.f === p.f && o.p.t === p.t && !(o.p.x && p.x && o.p.x !== p.x)) && p.t < MAX_TIER; // 1.21 two different signatures never merge
+    const merged = { f: p.f, t: p.t + 1, q: 'std' as const, ...(p.x ? { x: p.x } : {}) };
     if (partner && !fit && !craft && (s.owned.some((c) => beatsFitted(s, c, merged)) || craftUse(s, p.f, p.t + 1)))
-      uses.push({ kind: 'pair', text: `Merge it with your other T${p.t} ${FAMILIES[p.f].name}: the T${p.t + 1} is useful` });
+      uses.push({ kind: 'pair', text: `Merge it with your other ${partLabel(p)}: the T${p.t + 1} is useful` });
     if (!uses.length && spareIds.has(p.id)) uses.push({ kind: 'spare', text: `Alternate build: matches your best fitted ${FAMILIES[p.f].name} (T${p.t}) — a swap that needs no unfitting` });
+    // 1.21 a signature part is never suggested for recycling: it keeps its name as it merges up
+    if (p.x && !uses.length) uses.push({ kind: 'sig', text: `Signature part: keep it to merge up — a plain T${p.t} ${FAMILIES[p.f].name} feeds it` });
     const starred = fav.has(p.id);
     return { part: p, where, uses, scrap: SCRAP_VALUE[p.t] ?? 0, starred, verdict: uses.length || starred ? 'keep' : 'recycle' };
   });

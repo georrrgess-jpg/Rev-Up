@@ -4,8 +4,11 @@ import {
 import type { GameState, Part } from './state';
 import { buildMul } from './projects'; // Scrap & surplus
 import { Overbuilt, anyOverbuilt, overSteps, overbuiltOf } from './overbuilt';
+import { SigRace, sigMul, sigRaceOf, sigSideMul } from './signature'; // 1.21 Signature parts
+import { SIG_DROP } from '../data/tables';
 
-export const contribution = (p: Part) => TIER_STAT[p.t] * (p.q === 'std' ? 1 : QUALITY_BONUS);
+/** A part's contribution to its family's stat: tier × quality × a signature part's `mul` (1.21). */
+export const contribution = (p: Part) => TIER_STAT[p.t] * (p.q === 'std' ? 1 : QUALITY_BONUS) * sigMul(p);
 
 export interface Loadout {
   car: CarId;
@@ -14,17 +17,18 @@ export interface Loadout {
   blocked: Partial<Record<Family, Part>>;
   /** `over`: Parts Progression Overbuilt steps of parts above the cap (core/overbuilt.ts; absent when none). The race
    *  sim reads it (top / accel / grip are unchanged by it). */
-  stats: { top: number; accel: number; grip: number; over?: Overbuilt };
+  stats: { top: number; accel: number; grip: number; over?: Overbuilt; sig?: SigRace };
 }
 
 
-/** A part's contribution on a given car: parts above the car's cap fit but run at the cap tier. */
-export const contributionOn = (p: Part, cap: number) => TIER_STAT[Math.min(p.t, cap)] * (p.q === 'std' ? 1 : QUALITY_BONUS);
+/** A part's contribution on a given car: parts above the car's cap fit but run at the cap tier (a signature part keeps
+ *  its `mul` there, as a Polished part keeps its quality). */
+export const contributionOn = (p: Part, cap: number) => TIER_STAT[Math.min(p.t, cap)] * (p.q === 'std' ? 1 : QUALITY_BONUS) * sigMul(p);
 
 /** Parts Progression: how good a part is in a car's slot — its contribution at the cap, plus a small tiebreak per
  *  Overbuilt step (core/overbuilt.ts), so a part above the cap beats the same cap-tier part but never a Polished one
  *  (Polished adds ≥ 3.6 at any cap; the tiebreak is at most 0.9). */
-export const fitScore = (p: Part, cap: number) => contributionOn(p, cap) + 0.3 * overSteps(p, cap);
+export const fitScore = (p: Part, cap: number) => contributionOn(p, cap) + 0.3 * overSteps(p, cap) + (p.x ? SIG_DROP.fitEdge : 0);
 
 /**
  * The car's build: exactly the parts fitted to its slots (core/install.ts); nothing is auto-equipped. Parts above
@@ -61,8 +65,13 @@ function build(s: GameState, car: CarId, equipped: Loadout['equipped'], partCap?
   const bm = partCap ? { top: 1, accel: 1, grip: 1 } : buildMul(s, car);
   // ---- Parts Progression: parts above the cap are Overbuilt on this car (not in stock-class races)
   const over = partCap ? undefined : overbuiltOf(equipped, cap);
-  const stats: Loadout['stats'] = { top: st.top * k * bm.top, accel: st.accel * k * bm.accel, grip: st.grip * k * bm.grip };
+  // ---- 1.21 Signature parts: each fitted one's trade-off or bonus on the final stats, and its race hooks (in stock-class
+  // races too: the part runs at the race's tier limit but keeps its character, like a Polished part's quality)
+  const sm = sigSideMul(equipped);
+  const stats: Loadout['stats'] = { top: st.top * k * bm.top * sm.top, accel: st.accel * k * bm.accel * sm.accel, grip: st.grip * k * bm.grip * sm.grip };
   if (anyOverbuilt(over)) stats.over = over;
+  const sr = sigRaceOf(equipped);
+  if (sr) stats.sig = sr;
   return { car, equipped, blocked, stats };
 }
 

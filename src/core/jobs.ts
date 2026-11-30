@@ -361,7 +361,7 @@ export function deliverables(s: GameState, job: Job): { ref: SlotRef; part: Part
   s.tray.forEach((p, i) => p && out.push({ ref: { zone: 'tray', i }, part: p }));
   const qv = (p: Part) => (p.q === 'std' ? 0 : p.q === 'polished' ? 1 : 2);
   return out
-    .filter(({ part }) => part.f === job.family && part.t === job.tier && !fav.has(part.id) && (!job.polished || part.q !== 'std'))
+    .filter(({ part }) => part.f === job.family && part.t === job.tier && !fav.has(part.id) && !part.x && (!job.polished || part.q !== 'std')) // 1.21 a signature part is never handed in
     .sort((a, b) => qv(a.part) - qv(b.part));
 }
 

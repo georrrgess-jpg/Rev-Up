@@ -8,8 +8,9 @@
 //   Turbo   a poor shift bogs less (it spools back faster); a clean shift gains nothing from it
 // None of it touches a clean shift's pull at the top of the band, so clean shifting still decides races. Off in
 // stock-class races (a race's part cap: it limits parts; Tune-ups still count). A rival never has it.
-import { CarId, ENABLED_CARS, FAMILIES, Family, OVERBUILT, carById } from '../data/tables';
+import { CarId, ENABLED_CARS, Family, OVERBUILT, carById } from '../data/tables';
 import type { GameState, Part } from './state';
+import { partLabel } from './partLabel'; // 1.21 one name per part (signature parts named)
 
 /** Overbuilt steps per family on one car (0 = in-tier or empty slot). */
 export interface Overbuilt { engine: number; tires: number; turbo: number }
@@ -75,10 +76,10 @@ export interface PartOnCar {
 }
 
 /** What a part does on a car, in the player's words (Fit view, picked-up part bar, shelf, spares). */
-export function partOnCar(s: GameState, part: Pick<Part, 'f' | 't'>, car: CarId = s.activeCar, partCap?: number): PartOnCar {
+export function partOnCar(s: GameState, part: Pick<Part, 'f' | 't'> & Partial<Pick<Part, 'x'>>, car: CarId = s.activeCar, partCap?: number): PartOnCar {
   const cls = carById(car);
   const cap = Math.min(cls.cap, partCap ?? Infinity);
-  const name = `T${part.t} ${FAMILIES[part.f].name}`;
+  const name = partLabel(part);
   const short = cls.model;
   if (part.t <= cap) return { runsAs: part.t, full: true, steps: 0, bonus: '', fullOn: { id: car, model: cls.model, owned: s.owned.includes(car) }, line: `${name} · full strength on the ${short}`, short: 'full strength here', why: '' };
   // stock-class races run every part at the race's limit, with no bonus

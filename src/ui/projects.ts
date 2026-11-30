@@ -11,6 +11,7 @@ import { ACTIVE_FAMILIES, CarId, FAMILIES, MAX_TIER, SCRAP_VALUE, carById, polis
 import { partTileHtml } from '../render/parts';
 import type { App } from './app';
 import { h } from './dom';
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
 
 const qName = (p: Part) => (p.q === 'mint' ? ' · Mint' : p.q === 'polished' ? ' · Polished' : '');
 
@@ -53,11 +54,11 @@ export function openBuilds(app: App, car: CarId = app.game.state.activeCar, onDo
         .sort((a, b) => Number(!!useOf.get(a.p.id)) - Number(!!useOf.get(b.p.id)) || (b.d!.stageAfter - b.d!.stageBefore) - (a.d!.stageAfter - a.d!.stageBefore) || b.d!.used - a.d!.used || a.p.t - b.p.t);
       const fav = new Set(s.favorites ?? []);
       const donorRow = ({ p, d }: { p: Part; d: PJ.DonateTarget | null }) => {
-        const name = `T${p.t} ${FAMILIES[p.f].name}${qName(p)}`;
+        const name = `${partLabel(p)}${qName(p)}`;
         const v = PJ.trackView(s, cur, p.f);
         const polish = p.q === 'std' && v.sealNeed === 1 && s.scrap >= polishCost(p.t);
         return h('div', { class: 'spare-row donor', 'data-part': String(p.id) },
-          h('span', { class: 'spare-tile', html: partTileHtml(p.f, p.t, p.q), 'aria-hidden': 'true' }),
+          h('span', { class: 'spare-tile', html: partTileHtml(p.f, p.t, p.q, '', '', p.x), 'aria-hidden': 'true' }),
           h('div', { class: 'grow' },
             h('div', { class: 't' }, name, fav.has(p.id) ? h('span', { class: 'where' }, ' · ★ starred') : null),
             h('div', { class: 'd up' }, d!.text),

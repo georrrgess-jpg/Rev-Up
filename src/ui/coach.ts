@@ -11,6 +11,7 @@ import type { App } from './app';
 import { h } from './dom';
 import { jobsUnlocked } from '../core/jobs';
 import { JOBS_CUE } from './jobs';
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
 
 /**
  * Coach marks: one short instruction anchored beside the control it is about. Steps are derived from game
@@ -336,14 +337,14 @@ export class GuideCoach {
           const c = one(this.find(SEL.fitRecommended), `Fit it: ${what}`);
           return c && { ...c, skipLabel: SKIP_RUN };
         }
-        if (route === 'race') { const c = one(this.find(SEL.raceFit), `Fit your T${part.t} ${FAMILIES[part.f].name} first: ${what}`); return c && { ...c, skipLabel: SKIP_RUN }; }
+        if (route === 'race') { const c = one(this.find(SEL.raceFit), `Fit your ${partLabel(part)} first: ${what}`); return c && { ...c, skipLabel: SKIP_RUN }; }
         if (route !== 'garage') return null;
         // picked up (the Garage picks the merged part up for you): the Fit button; else the part itself
         const fitBtn = this.find('.view.on .selbar .sel-fit');
         if (fitBtn) return { id: step, targets: [fitBtn], skipLabel: SKIP_RUN, text: `Fit it to your ${car.model}. ${what}` };
         const loc = I.locatePart(s, part.id);
         const cell = loc && 'at' in loc ? this.cell(loc.at) : null;
-        return cell ? { id: step, targets: [cell], skipLabel: SKIP_RUN, text: `Tap your T${part.t} ${FAMILIES[part.f].name}, then Fit. ${what}` } : null;
+        return cell ? { id: step, targets: [cell], skipLabel: SKIP_RUN, text: `Tap your ${partLabel(part)}, then Fit. ${what}` } : null;
       }
       case 'race1': {
         if (sheet) return null;

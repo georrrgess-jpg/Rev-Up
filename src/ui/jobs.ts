@@ -13,6 +13,7 @@ import { icon } from './icons';
 import { ordersBody, readyOrders } from './orders'; // 1.16 Workshop Orders (a tab of this sheet)
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
 const fam = (job: J.Job) => (job.family ? FAMILIES[job.family] : null);
 
 /** Glyph per kind: the board reads at a glance. */
@@ -47,7 +48,7 @@ function jobCard(app: App, job: J.Job, close?: () => void): HTMLElement {
     const p = J.deliverPreview(s, job);
     action = h('button', {
       class: `btn sm${p ? ' primary' : ' off'}`, 'data-job-deliver': String(job.id),
-      'aria-label': p ? `Deliver your ${p.q === 'std' ? '' : p.q + ' '}T${p.t} ${FAMILIES[p.f].name} for $${pay}` : 'No matching spare yet',
+      'aria-label': p ? `Deliver your ${p.q === 'std' ? '' : p.q + ' '}${partLabel(p)} for $${pay}` : 'No matching spare yet',
       onclick: () => { app.game.deliverJob(job.id); },
     }, p ? 'Deliver' : J.starredMatch(s, job) ? 'Starred' : 'Need part');
   } else if (job.kind === 'merge') {

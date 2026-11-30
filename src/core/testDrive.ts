@@ -5,6 +5,7 @@
 // bend, top speed, finish time, clean shifts) and compared; a headless estimate with the player's usual shifting is
 // there for anyone who would rather not drive twice. Pure rules over GameState (no DOM); writing the result back
 // (s.testRuns) runs inside Game.transact.
+import { partLabel } from './partLabel'; // 1.21 signature parts named
 import { ACTIVE_FAMILIES, CARS, CarId, EVENTS, FAMILIES, Family, Segment, TRACKS, Track, carById } from '../data/tables';
 import { allParts, orderMaxTier, orderPrice } from './board';
 import { loadoutWith } from './loadout';
@@ -74,6 +75,8 @@ export interface Candidate {
   source: CandidateSource;
   /** Owned parts: the part's id. */
   partId?: number;
+  /** 1.21 an owned signature part's id */
+  x?: import('../data/signature').SigId;
   /** Craft: a pair of the tier below is on the bench; order: the Shop price. */
   pairReady?: boolean;
   price?: number;
@@ -96,13 +99,13 @@ export function candidatesFor(s: GameState, car: CarId, family: Family): Candida
     ...allParts(s).filter((p) => p.f === family).map((p) => ({ p, src: 'bench' as const })),
     ...((s.shelf ?? []).filter((p): p is Part => !!p && p.f === family).map((p) => ({ p, src: 'shelf' as const }))),
   ];
-  owned.sort((a, b) => b.p.t - a.p.t || qualityRank(b.p.q) - qualityRank(a.p.q));
+  owned.sort((a, b) => b.p.t - a.p.t || qualityRank(b.p.q) - qualityRank(a.p.q) || (b.p.x ? 1 : 0) - (a.p.x ? 1 : 0));
   for (const { p, src } of owned) {
-    const key = `${Math.min(p.t, cap)}:${p.q}`;
-    if (fittedPart && Math.min(fittedPart.t, cap) === Math.min(p.t, cap) && fittedPart.q === p.q) continue;
+    const key = `${Math.min(p.t, cap)}:${p.q}:${p.x ?? ''}`; // 1.21 a signature part is its own candidate
+    if (fittedPart && Math.min(fittedPart.t, cap) === Math.min(p.t, cap) && fittedPart.q === p.q && fittedPart.x === p.x) continue;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ family, tier: p.t, quality: p.q, source: src, partId: p.id, label: `T${p.t} ${famName(family)}${p.q !== 'std' ? ` (${p.q === 'mint' ? 'Mint' : 'Polished'})` : ''} · ${src === 'shelf' ? 'in Parts Storage' : 'on the bench'}` });
+    out.push({ family, tier: p.t, quality: p.q, source: src, partId: p.id, ...(p.x ? { x: p.x } : {}), label: `${partLabel(p, 'paren')} · ${src === 'shelf' ? 'in Parts Storage' : 'on the bench'}` });
   }
   const have = Math.max(fittedPart ? Math.min(fittedPart.t, cap) : 0, ...owned.map((o) => Math.min(o.p.t, cap)));
   const maxOrder = orderMaxTier(s);
@@ -251,7 +254,7 @@ export function compareRows(course: TestCourse, a: TestMetrics, b: TestMetrics):
 /** One plain sentence on what the part did, from the same-shifting comparison (so the driving does not hide it). */
 export function verdict(c: Candidate, part: { a: TestMetrics; b: TestMetrics }, course: TestCourse): string {
   const dt = part.b.time - part.a.time;
-  const name = `T${c.tier} ${famName(c.family)}`;
+  const name = partLabel({ f: c.family, t: c.tier, x: c.x });
   if (Math.abs(dt) < 0.005) return `With the ${name}: no measurable change on this course.`;
   const where: string[] = [];
   if (Math.abs(part.b.launch - part.a.launch) >= 0.01) where.push(`${sgn(part.b.launch - part.a.launch)} s off the line`);

@@ -25,10 +25,11 @@ import { fitted, upgradesFor } from './install';
 import { partOnCar } from './overbuilt'; // Parts Progression
 import { goalStatus, upgradeCost, upgradeCreditOf, upgradeListCost, upgradeLock } from './progression';
 import type { GameState, Part } from './state';
+import { partLabel } from './partLabel'; // 1.21 one name per part (signature parts named)
 
 export { shelfCap, shelfFree, shelfParts, autoShelfOn } from './board';
 
-const name = (p: Pick<Part, 'f' | 't'>) => `T${p.t} ${FAMILIES[p.f].name}`;
+const name = (p: Pick<Part, 'f' | 't'>) => partLabel(p);
 
 // ---------------- Moves ----------------
 
@@ -250,7 +251,7 @@ export function autoTradePick(s: GameState, family: Family, tier: number, surplu
   const cost = scrapOrderCost(tier);
   const g = goalStatus(s);
   // never offered: starred parts, parts as good as the target, and the goal keystone's own ingredients
-  const keep = (p: Part) => isFavorite(s, p.id) || (p.f === family && p.t >= tier) || (!!g && !g.keystoneDone && p.f === g.family && p.t < g.tier);
+  const keep = (p: Part) => isFavorite(s, p.id) || !!p.x || (p.f === family && p.t >= tier) || (!!g && !g.keystoneDone && p.f === g.family && p.t < g.tier);
   const benchSet = new Set(surplusBench);
   const pool = [...shelfParts(s), ...allParts(s).filter((p) => benchSet.has(p.id))].filter((p) => !keep(p));
   // largest first while it fits under the cost, then the smallest that tops it up

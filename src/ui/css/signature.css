@@ -1,0 +1,88 @@
+/* 1.21 Signature parts: the first-find reveal, the drop toast, inspect lines and the collection. Each element carries
+   its maker's colours as --sc (main), --sa (accent), --sg (glow). Part tiles themselves are styled in parts.css. */
+
+/* ---------------------------------------------------------------- inspect: maker and numbers under a part's name */
+.sig-line { display: block; font-size: var(--fs-xs); color: var(--muted); line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
+.sig-line .sig-maker { color: color-mix(in srgb, var(--sg) 70%, #fff); font-weight: var(--w-strong, 600); letter-spacing: .02em; }
+.sig-line .sig-trait { display: block; color: var(--dim); font-style: italic; }
+.sig-card { margin: 8px 0; padding: 9px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--sg) 45%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sc) 30%, #0c1018) 0%, #0f141c 70%); box-shadow: inset 0 0 18px color-mix(in srgb, var(--sg) 14%, transparent); }
+.sig-card .sig-kick { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .12em; font-weight: 800; color: color-mix(in srgb, var(--sg) 75%, #fff); }
+.sig-card .sig-kick span { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 600; }
+.sig-card .sig-trait { font-size: var(--fs-sm); color: var(--text); margin-top: 2px; }
+.sig-card .sig-nums { font-size: var(--fs-xs); color: var(--amber2); font-weight: 700; margin-top: 2px; }
+
+/* ---------------------------------------------------------------- the drop toast: the maker's colours and a sheen */
+.toast.sig-toast { border-color: color-mix(in srgb, var(--sg) 70%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--sc) 55%, #0c1018) 0%, #101720f5 55%, color-mix(in srgb, var(--sa) 25%, #101720) 100%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sg) 25%, transparent), 0 6px 22px color-mix(in srgb, var(--sg) 30%, transparent); overflow: hidden; }
+.toast.sig-toast .toast-ico { color: var(--sg); }
+.toast.sig-toast::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.28) 48%, transparent 62%);
+  transform: translateX(-110%); animation: sigsheen 1.1s .15s ease-out forwards; pointer-events: none; }
+.toast.sig-toast.fresh { font-weight: 800; }
+@keyframes sigsheen { to { transform: translateX(110%); } }
+
+/* ---------------------------------------------------------------- the first-find reveal */
+.sig-reveal { position: absolute; inset: 0; z-index: 95; display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 16px);
+  background: radial-gradient(80% 55% at 50% 38%, color-mix(in srgb, var(--sc) 55%, #05070c) 0%, #05070cf2 70%); overflow: hidden; cursor: pointer;
+  animation: srfade .28s ease-out both; }
+.sig-reveal.out { animation: srout .24s ease-in forwards; }
+.sig-reveal .sr-rays { position: absolute; left: 50%; top: 36%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax; pointer-events: none; opacity: .5;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--sg) 34%, transparent) 0deg 5deg, transparent 5deg 18deg);
+  -webkit-mask: radial-gradient(closest-side, #000 8%, transparent 72%); mask: radial-gradient(closest-side, #000 8%, transparent 72%);
+  animation: srspin 26s linear infinite; }
+.sig-reveal .sr-card { position: relative; width: min(360px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; text-align: center; padding: 16px 18px 16px;
+  border-radius: 20px; border: 1px solid color-mix(in srgb, var(--sg) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sc) 38%, #0b0f17) 0%, #0b0f17f2 58%);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.04) inset, 0 0 46px color-mix(in srgb, var(--sg) 32%, transparent), 0 18px 50px rgba(0,0,0,.6);
+  animation: srcard .5s cubic-bezier(.2,1.3,.4,1) .08s both; }
+.sig-reveal .sr-kick { display: flex; gap: 8px; justify-content: center; align-items: center; font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .2em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--sg) 70%, #fff); }
+.sig-reveal .sr-star { color: var(--sa); font-size: 1rem; letter-spacing: 0; }
+.sig-reveal .sr-art { position: relative; width: min(176px, 46vw, 26vh); aspect-ratio: 1; margin: 6px auto 2px; }
+.sig-reveal .sr-art img { position: relative; width: 100%; height: 100%; display: block; filter: drop-shadow(0 8px 14px rgba(0,0,0,.55)) drop-shadow(0 0 14px color-mix(in srgb, var(--sg) 45%, transparent));
+  animation: srpop .7s cubic-bezier(.2,1.5,.4,1) .2s both, srfloat 3.2s ease-in-out 1s infinite; }
+.sig-reveal .sr-halo { position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--sg) 55%, transparent), transparent 72%);
+  animation: srhalo 2.6s ease-in-out .4s infinite; }
+.sig-reveal .sr-shine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: 16px;
+  background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.5) 50%, transparent 64%); background-size: 300% 100%; background-position: 120% 0;
+  -webkit-mask: var(--none, none); mix-blend-mode: overlay; animation: srshine 1.3s ease-out .75s both; }
+.sig-reveal .sr-tier { font-size: var(--fs-xs); color: var(--muted); font-weight: 700; letter-spacing: .04em; }
+.sig-reveal .sr-name { margin: 2px 0 0; font-size: var(--fs-xl); line-height: 1.15; font-weight: 800;
+  background: linear-gradient(90deg, #fff, color-mix(in srgb, var(--sg) 60%, #fff), #fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sig-reveal .sr-maker { font-size: var(--fs-sm); color: color-mix(in srgb, var(--sa) 65%, #fff); font-weight: 600; }
+.sig-reveal .sr-trait { margin: 8px 0 2px; font-size: var(--fs-md); color: var(--text); line-height: 1.3; }
+.sig-reveal .sr-nums { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--amber2); font-weight: 700; }
+.sig-reveal .sr-note { margin: 0 0 12px; font-size: var(--fs-xs); color: var(--dim); line-height: 1.35; }
+.sig-reveal .sr-go { min-height: 48px; }
+.sig-reveal.calm, .sig-reveal.calm *, .reduced .sig-reveal, .reduced .sig-reveal * { animation: none !important; }
+.sig-reveal.calm .sr-shine, .reduced .sig-reveal .sr-shine { display: none; }
+.reduced .toast.sig-toast::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .sig-reveal, .sig-reveal * { animation: none !important; } .sig-reveal .sr-shine, .toast.sig-toast::after { display: none; } }
+@media (max-height: 600px) { .sig-reveal .sr-art { width: min(120px, 22vh); } .sig-reveal .sr-trait { font-size: var(--fs-sm); margin-top: 4px; } .sig-reveal .sr-note { display: none; } }
+@keyframes srfade { from { opacity: 0; } }
+@keyframes srout { to { opacity: 0; } }
+@keyframes srspin { to { transform: rotate(360deg); } }
+@keyframes srcard { from { opacity: 0; transform: translateY(26px) scale(.9); } }
+@keyframes srpop { from { opacity: 0; transform: scale(.35) rotate(-12deg); } }
+@keyframes srfloat { 50% { transform: translateY(-5px); } }
+@keyframes srhalo { 50% { opacity: .55; transform: scale(1.08); } }
+@keyframes srshine { from { background-position: 120% 0; } to { background-position: -40% 0; } }
+
+/* ---------------------------------------------------------------- the collection (Parts Storage) */
+.sig-coll { margin: 14px 0 6px; }
+.sig-coll h3 { display: flex; align-items: baseline; gap: 6px; }
+.sig-coll .sc-count { color: var(--amber2); font-weight: 800; }
+.sig-coll .sig-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
+.sig-slot { min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 3px 7px; border-radius: 12px; border: 1px solid var(--line); background: #121821; }
+.sig-slot.found { border-color: color-mix(in srgb, var(--sg) 55%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--sc) 40%, #0e131b) 0%, #10151d 75%);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--sg) 16%, transparent); }
+.sig-slot .ss-art { width: 100%; max-width: 54px; aspect-ratio: 1; display: block; }
+.sig-slot .ss-art img { width: 100%; height: 100%; display: block; }
+.sig-slot.unfound .ss-art img { filter: brightness(0) opacity(.42); }
+.sig-slot .ss-name { font-size: var(--fs-2xs); font-weight: 800; line-height: 1.1; margin-top: 3px; color: var(--text); overflow-wrap: anywhere; }
+.sig-slot.unfound .ss-name { color: var(--dim); letter-spacing: .1em; }
+.sig-slot .ss-sub { font-size: 0.6875rem; line-height: 1.15; color: var(--dim); margin-top: 1px; overflow-wrap: anywhere; }
+.sig-slot.found .ss-sub { color: color-mix(in srgb, var(--sg) 60%, #fff); }
+.sig-slot .ss-trait { font-size: 0.625rem; line-height: 1.15; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
+@media (max-width: 359px) { .sig-coll .sig-row { gap: 4px; } .sig-slot { padding: 5px 2px 6px; } .sig-slot .ss-trait { display: none; } }

@@ -18,6 +18,8 @@ import { partTileHtml } from '../render/parts';
 import type { App } from './app';
 import { fmt, h } from './dom';
 import { icon } from './icons';
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
+import { sigCollection, sigLine } from './signature';
 
 export interface ShelfOpts {
   /** Open on a surplus use: 'trade', 'contribute' (with `upgrade`), 'recycle'. Opens the spare-parts section. */
@@ -29,7 +31,7 @@ export interface ShelfOpts {
   onChange?: () => void;
 }
 
-const nameOf = (p: Pick<Part, 'f' | 't'>) => `T${p.t} ${FAMILIES[p.f].name}`;
+const nameOf = (p: Pick<Part, 'f' | 't'>) => partLabel(p);
 const FIT_WORD: Record<SH.StorageFit, string> = { up: 'Upgrade', fits: 'Fits', down: 'Spare', over: 'Over cap', no: 'No slot' };
 
 /** The Parts Storage count for buttons: "2/4". */
@@ -89,10 +91,10 @@ export function openShelf(app: App, opts: ShelfOpts = {}): () => void {
         const p = it.part;
         const fit = SH.storageFit(s, p);
         return h('div', { class: `spare-row shelf-row fit-${fit.kind}${it.starred ? ' starred' : ''}`, 'data-part': String(p.id), style: `--fc:${FAMILIES[p.f].color}` },
-          h('span', { class: 'spare-tile', html: partTileHtml(p.f, p.t, p.q), 'aria-hidden': 'true' }),
+          h('span', { class: 'spare-tile', html: partTileHtml(p.f, p.t, p.q, '', '', p.x), 'aria-hidden': 'true' }),
           h('div', { class: 'grow' },
             h('div', { class: 't' }, nameOf(p), it.starred ? h('span', { class: 'where', 'aria-label': 'Starred: kept out of trades and recycling' }, ' ★') : null, fitTag(p)),
-            h('div', { class: 'd' }, fit.text)),
+            h('div', { class: 'd' }, fit.text), sigLine(p)),
           h('div', { class: 'spare-btns' },
             pickBox(p),
             fit.kind !== 'no' ? h('button', {
@@ -116,8 +118,8 @@ export function openShelf(app: App, opts: ShelfOpts = {}): () => void {
       };
 
       const benchRow = (p: Part, why: string) => h('div', { class: 'spare-row bench-row', 'data-part': String(p.id) },
-        h('span', { class: 'spare-tile', html: partTileHtml(p.f, p.t, p.q), 'aria-hidden': 'true' }),
-        h('div', { class: 'grow' }, h('div', { class: 't' }, nameOf(p)), meta(p), h('div', { class: 'd' }, why)),
+        h('span', { class: 'spare-tile', html: partTileHtml(p.f, p.t, p.q, '', '', p.x), 'aria-hidden': 'true' }),
+        h('div', { class: 'grow' }, h('div', { class: 't' }, nameOf(p)), meta(p), h('div', { class: 'd' }, why), sigLine(p)),
         h('div', { class: 'spare-btns' },
           unusedBench.some((q) => q.id === p.id) ? pickBox(p) : null,
           h('button', { class: `btn sm primary${view.free ? '' : ' off'}`, 'aria-label': `Store the ${nameOf(p)} in Parts Storage`, onclick: () => store(p) }, 'Store')));
@@ -125,8 +127,8 @@ export function openShelf(app: App, opts: ShelfOpts = {}): () => void {
       // ---- the picked-up part (from the Garage), while it is still on the board
       const held = fromId !== null ? B.allParts(s).find((p) => p.id === fromId) ?? null : null;
       const heldCard = held ? h('div', { class: 'held' },
-        h('span', { class: 'spare-tile', html: partTileHtml(held.f, held.t, held.q), 'aria-hidden': 'true' }),
-        h('div', { class: 'grow' }, h('div', { class: 't' }, `Picked up: ${nameOf(held)}`), meta(held), h('div', { class: 'd' }, SH.storageFit(s, held).text)),
+        h('span', { class: 'spare-tile', html: partTileHtml(held.f, held.t, held.q, '', '', held.x), 'aria-hidden': 'true' }),
+        h('div', { class: 'grow' }, h('div', { class: 't' }, `Picked up: ${nameOf(held)}`), meta(held), h('div', { class: 'd' }, SH.storageFit(s, held).text), sigLine(held, true)),
         h('button', { class: `btn primary${view.free ? '' : ' off'}`, 'aria-label': `Store the ${nameOf(held)} in Parts Storage`, onclick: () => store(held) }, icon('store'), 'Store it')) : null;
 
       // ---- surplus uses
@@ -215,6 +217,7 @@ export function openShelf(app: App, opts: ShelfOpts = {}): () => void {
         ...overList.slice(0, 8).map((p) => benchRow(p, SH.earliestCarText(s, p))),
         otherUnused.length ? h('h3', {}, 'Unused on the board') : null,
         ...otherUnused.slice(0, 8).map((p) => benchRow(p, `No fit or craft now · recycles for ${B.scrapValue(p)} scrap`)),
+        sigCollection(s), // 1.21 the fifteen signature parts: found ones with art and trait, the rest as silhouettes
         surplus,
         h('details', { class: 'st-more how' }, h('summary', {}, 'How Parts Storage works'),
           h('p', { class: 'd' }, 'Store a part from the board: pick it up and tap Store, or use Store here. Stored parts never merge or count as ingredients.'),

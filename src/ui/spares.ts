@@ -12,8 +12,9 @@ import { fmt, h } from './dom';
 import * as PJ from '../core/projects';
 import * as F from '../core/fabrication';
 import { openBuilds } from './projects';
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
 
-const USE_LABEL = { fit: 'Upgrade', craft: 'Craft', pair: 'Merge', spare: 'Alt build' } as const;
+const USE_LABEL = { fit: 'Upgrade', craft: 'Craft', pair: 'Merge', spare: 'Alt build', sig: 'Signature' } as const;
 
 /** Open the Keep / Recycle sheet. `onChange` runs after each change (e.g. to refresh the Shop underneath). */
 export function openSpares(app: App, onChange?: () => void): () => void {
@@ -37,10 +38,10 @@ export function openSpares(app: App, onChange?: () => void): () => void {
       const after = () => { build(); onChange?.(); };
       const row = (u: P.PartUses) => {
         const p = u.part;
-        const name = `T${p.t} ${FAMILIES[p.f].name}`;
+        const name = partLabel(p);
         const d = don.get(p.id) ?? null;
         return h('div', { class: `spare-row ${u.verdict}${u.starred ? ' starred' : ''}`, 'data-part': String(p.id) },
-          h('span', { class: 'spare-tile', html: partTileHtml(p.f, p.t, p.q), 'aria-hidden': 'true' }),
+          h('span', { class: 'spare-tile', html: partTileHtml(p.f, p.t, p.q, '', '', p.x), 'aria-hidden': 'true' }),
           h('div', { class: 'grow' },
             h('div', { class: 't' }, name, h('span', { class: 'where' }, u.where === 'rack' ? ' · rack' : ' · bench')),
             u.uses.length || d

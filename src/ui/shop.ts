@@ -32,6 +32,7 @@ import { openBuilds } from './projects'; // Scrap & surplus
 import { fabBench } from './fabrication'; // Scrap & surplus
 import * as PJ from '../core/projects'; // Scrap & surplus
 import { fmt, h } from './dom';
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
 
 export type ShopTab = 'parts' | 'crates' | 'garage' | 'style' | 'scrap';
 
@@ -232,9 +233,9 @@ export function openShop(app: App, focusFamily?: Family, opts: ShopTab | ShopOpt
           const after = computeLoadout(trial, car).stats;
           const d = statDelta(c.part.f, before, after);
           return h('div', { class: 'row polish-row' }, h('span', { class: 'up-ico', html: familyIcon(c.part.f), 'aria-hidden': 'true' }),
-            h('div', { class: 'grow' }, h('div', { class: 't' }, `T${c.part.t} ${FAMILIES[c.part.f].name} → Polished`),
+            h('div', { class: 'grow' }, h('div', { class: 't' }, `${partLabel(c.part)} → Polished`),
               h('div', { class: 'd' }, `${c.label}${c.car && d && !d.startsWith('no') ? ` · ${d}` : ''}`)),
-            scrapBtn(pc, `${fmt(pc)} scrap`, () => { const ev = game.polishPart(c.part.id); if (ev.some((e) => e.type === 'polish')) app.toast(`T${c.part.t} ${FAMILIES[c.part.f].name} polished · −${pc} scrap`); }, `Polish the T${c.part.t} ${FAMILIES[c.part.f].name} for ${pc} scrap`));
+            scrapBtn(pc, `${fmt(pc)} scrap`, () => { const ev = game.polishPart(c.part.id); if (ev.some((e) => e.type === 'polish')) app.toast(`${partLabel(c.part)} polished · −${pc} scrap`); }, `Polish the ${partLabel(c.part)} for ${pc} scrap`));
         };
         const toRecycle = spares.filter((u) => u.verdict === 'recycle');
         // 1.17: the one clear use for scrap now (core/scrapUse.ts), first and one tap

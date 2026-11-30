@@ -1,4 +1,5 @@
 import type { CarId, Family, Quality } from '../data/tables';
+import type { SigId } from '../data/signature';
 
 export interface SlotRef {
   zone: 'board' | 'tray';
@@ -12,13 +13,15 @@ export type GameEvent =
   | { type: 'sorted'; moved: number }
   /** A car-unlock stage was paid (once): `reward` is the player-facing text. */
   | { type: 'stage'; car: CarId; key: string; label: string; reward: string }
-  | { type: 'fuse'; at: SlotRef; consumed: SlotRef; family: Family; fromTier: number; tier: number; q: Quality; chain: number; skipped: boolean }
+  | { type: 'fuse'; at: SlotRef; consumed: SlotRef; family: Family; fromTier: number; tier: number; q: Quality; chain: number; skipped: boolean; x?: SigId }
   | { type: 'combo'; count: number }
   | { type: 'nitro'; total: number; source: 'combo' | 'mergeAll' }
   | { type: 'nitroFull' }
   | { type: 'cash'; amount: number; reason: string }
   | { type: 'keystone'; family: Family; tier: number }
-  | { type: 'place'; at: SlotRef; family: Family; tier: number; source: string }
+  | { type: 'place'; at: SlotRef; family: Family; tier: number; source: string; x?: SigId }
+  /** 1.21 A crate part arrived as a signature part: `first` the first one ever, `fresh` new to the collection. */
+  | { type: 'sigDrop'; x: SigId; tier: number; q: Quality; first: boolean; fresh: boolean }
   | { type: 'crateBlocked' }
   | { type: 'scrap'; at: SlotRef; value: number }
   | { type: 'favorite'; id: number; on: boolean }

@@ -55,21 +55,21 @@ export const SIGS: Record<SigId, SigDef> = {
     trait: 'Revs to the sky: strong top end, soft below the power band',
     colors: ['#1d3f8a', '#e8eef7', '#6fc3ff'],
     art: 'A compact twin-rotor rotary: two stacked rounded-triangle rotor housings in deep blue with a white "13" in a circle, a short ram-air trumpet, a slim exhaust, a visible triangular rotor through a window',
-    mul: 1.12, side: { accel: 0.01 }, race: { lowPull: 0.95 },
+    mul: 1.18, side: { accel: 0.015 }, race: { lowPull: 0.99 },
   },
   bastion8: {
     id: 'bastion8', f: 'engine', name: 'Bastion Big-Block V8', maker: 'Bastion Iron', short: 'Big-Block V8', entry: 5,
     trait: 'Brute power, heavy nose: huge top speed, a touch less grip',
     colors: ['#121417', '#d4262c', '#ff4a3d'],
     art: 'A massive black V8 with a polished blower-style scoop on top, red crinkle valve covers with "BASTION" lettering, eight chrome stub stacks, a red ignition coil and braided red leads',
-    mul: 1.15, side: { grip: -0.025 },
+    mul: 1.22, side: { grip: -0.005 },
   },
   halo6: {
     id: 'halo6', f: 'engine', name: 'Halo Boxer Six', maker: 'Halo Engineering', short: 'Boxer 6', entry: 6,
     trait: 'Flat and low: balanced power that also steadies the car in bends',
     colors: ['#c9ccd1', '#1f8f7a', '#7ef0d4'],
     art: 'A wide flat-six seen from above-front: two horizontally opposed cylinder banks with fine silver fins, a central teal cooling fan shroud with a ring-shaped Halo emblem, twin teal intake runners',
-    mul: 1.08, side: { grip: 0.025 },
+    mul: 1.08, side: { grip: 0.018 },
   },
   aurora12: {
     id: 'aurora12', f: 'engine', name: 'Aurora Hybrid W12', maker: 'Aurora', short: 'Hybrid W12', entry: 8,
@@ -84,7 +84,7 @@ export const SIGS: Record<SigId, SigDef> = {
     trait: 'Sticky street compound: more grip and a cleaner launch',
     colors: ['#2a2d33', '#f2c230', '#ffd75a'],
     art: 'A tyre with a yellow-lettered sidewall ("GRAPHITE" in an arc) on a matt gunmetal 6-spoke wheel with a yellow pinstripe on the lip, a deep directional tread',
-    mul: 1.08, race: { launch: 1.03 },
+    mul: 1.1, race: { launch: 1.03 },
   },
   mistral: {
     id: 'mistral', f: 'tires', name: 'Mistral All-Weather', maker: 'Mistral', short: 'All-Weather', entry: 4,
@@ -127,7 +127,7 @@ export const SIGS: Record<SigId, SigDef> = {
     trait: 'One huge turbo: a massive surge once it spools, more lag first',
     colors: ['#3a4250', '#36c2f0', '#7fe2ff'],
     art: 'An oversized single turbo with a huge cyan-anodised compressor inlet, a swirling spiral housing in brushed gunmetal, a big blow-off valve, a thick cyan charge pipe',
-    mul: 1.17, race: { bog: 1.35 },
+    mul: 1.2, race: { bog: 1.1 },
   },
   gemini: {
     id: 'gemini', f: 'turbo', name: 'Gemini Twin-Scroll', maker: 'Gemini', short: 'Twin-Scroll', entry: 5,

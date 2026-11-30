@@ -4,7 +4,8 @@ import { expandBoard } from './core/board';
 import type { Game } from './core/game';
 import { fitRecommended } from './core/install';
 import type { GameState, Part } from './core/state';
-import { ENABLED_CARS, EVENTS, type Family } from './data/tables';
+import { ENABLED_CARS, EVENTS, PRINTER_INTERVAL_S, SIG_DROP, type Family } from './data/tables';
+import { SIGS, SIG_IDS, type SigId } from './data/signature';
 import { carStages } from './core/progression';
 
 function fill(s: GameState, list: [Family, number][]) {
@@ -19,6 +20,7 @@ function fill(s: GameState, list: [Family, number][]) {
 
 export function applyPreset(game: Game, preset: string) {
   if (preset === 'partsmix') applyPreset(game, 'shelf'); // builds on the 'shelf' save
+  if (preset === 'sigs') applyPreset(game, 'shelf'); // 1.21 builds on the 'shelf' save
   game.transact((s) => {
     switch (preset) {
       case 'beater-ready':
@@ -208,6 +210,37 @@ export function applyPreset(game: Game, preset: string) {
         }
         s.shelf = (s.shelf ?? []).map((p, i) => p && { ...p, q: qs[i % 3] });
         s.installed = { muscle: { engine: { id: s.nextPartId++, f: 'engine', t: 5, q: 'mint' }, tires: { id: s.nextPartId++, f: 'tires', t: 5, q: 'polished' }, turbo: { id: s.nextPartId++, f: 'turbo', t: 4, q: 'std' } } };
+        break;
+      }
+      // 1.21 Signature parts: all fifteen on the board at mixed tiers and qualities (a same-signature pair, a plain part
+      // that feeds one, two different signatures of one tier side by side), more in the rack and Parts Storage, three
+      // fitted to the Corvo Rally (cap T8), and the collection complete.
+      case 'sigs': {
+        s.owned = ['junker', 'beater', 'hothatch', 'muscle', 'tourer', 'tuner', 'super', 'rally']; s.activeCar = 'rally'; s.revealed = [...s.owned];
+        s.crafted = [...new Set([...s.crafted, 'engine:6', 'tires:6', 'turbo:7', 'tires:8', 'engine:8'])];
+        s.stagesPaid = ENABLED_CARS.filter((c) => s.owned.includes(c.id)).flatMap((c) => carStages(c).map((d) => d.key));
+        const qs = ['std', 'polished', 'mint'] as const;
+        const sig = (x: SigId, t: number, q: Part['q'] = 'std'): Part => ({ id: s.nextPartId++, f: SIGS[x].f, t, q, x });
+        const plain = (f: Family, t: number, q: Part['q'] = 'std'): Part => ({ id: s.nextPartId++, f, t, q });
+        s.board = s.board.map(() => null); s.tray = s.tray.map(() => null);
+        const list: Part[] = SIG_IDS.map((x, i) => sig(x, Math.max(SIGS[x].entry, 3 + (i % 5)), qs[i % 3]));
+        list.push(sig('kiln6', 4, 'polished'), plain('engine', 4), sig('vesper13', 5), sig('bastion8', 5), plain('tires', 5), plain('turbo', 3), plain('engine', 6, 'mint'));
+        list.forEach((p, i) => { if (i < s.board.length) s.board[i] = p; });
+        s.tray[0] = sig('graphite', 3); s.tray[1] = sig('hornet', 3, 'polished');
+        s.shelf = [sig('silica', 6, 'mint'), sig('nova', 8), ...(s.shelf ?? []).slice(0, 4)];
+        s.installed = { ...s.installed, rally: { engine: sig('bastion8', 8, 'polished'), tires: sig('mistral', 8), turbo: sig('lumina', 8, 'mint') } };
+        s.sig = { found: [...SIG_IDS], pity: 0, rng: 7 };
+        break;
+      }
+      // 1.21 the first signature drop: the Corsa Rojo owned, the pity counter one short, a printer crate seconds away
+      case 'sigfirst': {
+        s.owned = ['junker', 'beater']; s.activeCar = 'beater'; s.revealed = [...s.owned];
+        s.rep = 120; s.crafted = ['tires:2', 'tires:3']; s.cash = 400; s.stats.milestones.firstMerge = 1; s.stats.races = 8; s.activeS = 600;
+        s.tips = { ...s.tips, nitro: true };
+        fill(s, [['engine', 3], ['tires', 3], ['turbo', 2], ['engine', 1], ['turbo', 1]]);
+        s.crates = [];
+        s.printerS = PRINTER_INTERVAL_S[0] - 3;
+        s.sig = { found: [], pity: SIG_DROP.pity - 1, rng: 7 };
         break;
       }
       case 'offline':

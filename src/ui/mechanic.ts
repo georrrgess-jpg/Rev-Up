@@ -35,6 +35,8 @@ import { overSteps, partOnCar } from '../core/overbuilt'; // Parts Progression: 
 import { capGoal } from '../core/shelf';
 import { goalOptions } from '../core/goals';
 import * as P from '../core/progression';
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
+import { sigCard, sigLine } from './signature';
 
 export type MechArea = 'engine' | 'wheels' | 'body' | 'tuning';
 type Stats = { top: number; accel: number; grip: number; over?: import('../core/overbuilt').Overbuilt };
@@ -91,7 +93,7 @@ export function statSummary(a: Stats, b: Stats) {
   return out.join(' · ');
 }
 const STAT_OF: Record<Family, 'top' | 'accel' | 'grip'> = { engine: 'top', turbo: 'accel', tires: 'grip', transmission: 'accel', aero: 'grip' };
-export const partName = (p: Pick<Part, 'f' | 't' | 'q'>) => `T${p.t} ${FAMILIES[p.f].name}${p.q !== 'std' ? ` · ${qualityName(p.q)}` : ''}`;
+export const partName = (p: Pick<Part, 'f' | 't' | 'q'>) => `${partLabel(p)}${p.q !== 'std' ? ` · ${qualityName(p.q)}` : ''}`;
 const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const ordinalWord = (n: number) => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][n] ?? `${n}th`;
 
@@ -103,7 +105,7 @@ export function describeFitEvents(app: App, ev: GameEvent[]): string {
     const loc = I.locatePart(s, id);
     if (!loc) return 'part';
     const p = 'at' in loc ? s.board.concat(s.tray).find((x) => x?.id === id) : I.fitted(s, loc.car)[loc.family];
-    return p ? `T${p.t} ${FAMILIES[p.f].name}` : 'part';
+    return p ? partLabel(p) : 'part';
   };
   const lines: string[] = [];
   for (const e of ev) {
@@ -361,10 +363,11 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       if (pending?.k === 'part' && !I.fitCandidates(s, car, fam).some((c) => c.part.id === (pending as { src: I.PartSource }).src.part.id)) pending = null;
       // fitted now
       const fittedRow = h('div', { class: 'mech-fitted' },
-        h('span', { class: 'tile', html: cur ? partTileHtml(cur.f, cur.t, cur.q, 'mini') : `<span class="eqempty">${familyIcon(fam)}</span>`, 'aria-hidden': 'true' }),
+        h('span', { class: 'tile', html: cur ? partTileHtml(cur.f, cur.t, cur.q, 'mini', '', cur.x) : `<span class="eqempty">${familyIcon(fam)}</span>`, 'aria-hidden': 'true' }),
         h('div', { class: 'grow' },
           h('div', { class: 't' }, cur ? `${partName(cur)} fitted` : `No ${FAMILIES[fam].name} fitted`),
-          h('div', { class: 'd' }, cur ? `On the car, off the merge board${cur.t > cls.cap ? ` · ${partOnCar(s, cur, car).short}` : ''}` : `Fit one for more ${FAMILIES[fam].statLabel.toLowerCase()}.`)),
+          h('div', { class: 'd' }, cur ? `On the car, off the merge board${cur.t > cls.cap ? ` · ${partOnCar(s, cur, car).short}` : ''}` : `Fit one for more ${FAMILIES[fam].statLabel.toLowerCase()}.`),
+          sigLine(cur)), // 1.21 a signature part: its maker and numbers
         h('div', { class: 'btns' }, fam === 'engine' || fam === 'turbo' ? h('button', { class: 'btn sm hear', 'aria-label': 'Hear this engine, with the part you are previewing', onclick: () => hear() }, '▶ Hear') : null,
         cur ? h('button', {
           class: `btn sm${room ? '' : ' off'}`, 'aria-disabled': String(!room),
@@ -377,7 +380,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       const dupes = new Map<string, number>();
       const cands = I.fitCandidates(s, car, fam).filter((c) => {
         if (!('at' in c)) return true;
-        const key = `${c.part.t}:${c.part.q}`;
+        const key = `${c.part.t}:${c.part.q}:${c.part.x ?? ''}`; // 1.21 a signature part never folds into a plain twin
         const n = dupes.get(key) ?? 0;
         dupes.set(key, n + 1);
         return n === 0 || (pending?.k === 'part' && pending.src.part.id === c.part.id);
@@ -387,15 +390,16 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
         const d = statChange(k, lo.stats[k], loadoutWith(s, car, { [fam]: c.part }).stats[k]);
         const ob = overSteps(c.part, cls.cap) - overSteps(cur, cls.cap); // Overbuilt steps gained over the fitted part
         const on = pending?.k === 'part' && pending.src.part.id === c.part.id;
-        const n = 'at' in c ? dupes.get(`${c.part.t}:${c.part.q}`) ?? 1 : 1;
+        const n = 'at' in c ? dupes.get(`${c.part.t}:${c.part.q}:${c.part.x ?? ''}`) ?? 1 : 1;
         return h('button', {
           class: `mech-opt${on ? ' on' : ''}${'car' in c ? ' other' : ''}`, role: 'option', 'aria-selected': String(on),
           onclick: () => { pending = on ? null : { k: 'part', src: c }; note = ''; build(); draw(); },
         },
-        h('span', { class: 'tile', html: partTileHtml(c.part.f, c.part.t, c.part.q, 'mini'), 'aria-hidden': 'true' }),
+        h('span', { class: 'tile', html: partTileHtml(c.part.f, c.part.t, c.part.q, 'mini', '', c.part.x), 'aria-hidden': 'true' }),
         h('span', { class: 'grow' },
           h('span', { class: 't' }, partName(c.part), n > 1 ? h('small', {}, ` ×${n}`) : null),
-          h('span', { class: 'd' }, `${cap1('at' in c ? I.describeCell(s, c.at) : `on the ${carById(c.car).model}`)}${c.part.t > cls.cap ? ` · runs as T${cls.cap}${overSteps(c.part, cls.cap) ? ` + Overbuilt +${overSteps(c.part, cls.cap)}` : ''}` : ''} · free`)),
+          h('span', { class: 'd' }, `${cap1('at' in c ? I.describeCell(s, c.at) : `on the ${carById(c.car).model}`)}${c.part.t > cls.cap ? ` · runs as T${cls.cap}${overSteps(c.part, cls.cap) ? ` + Overbuilt +${overSteps(c.part, cls.cap)}` : ''}` : ''} · free`),
+          sigLine(c.part)),
         // Parts Progression: an over-cap part at the same stat still changes the build (its Overbuilt bonus)
         h('span', { class: `delta ${d > 0 || (!d && ob > 0) ? 'up' : d < 0 ? 'down' : 'same'}` }, d ? changeText(k, d) : ob > 0 ? `Overbuilt +${overSteps(c.part, cls.cap)}` : cur && contributionOn(c.part, cls.cap) === curScore ? 'same' : '±0'));
       })) : h('p', { class: 'd' }, `No spare ${FAMILIES[fam].plural.toLowerCase()} on the bench or rack. Order one below, or merge one on the bench.`);
@@ -425,9 +429,12 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
         // the goal that opens its full potential, one tap away (when it is a goal you can chase now)
         goal && goalOptions(s).some((o) => o.key === goal.car.id) && s.goalPick !== goal.car.id && P.nextCar(s)?.id !== goal.car.id
           ? h('button', { class: 'btn sm', onclick: () => { game.pickGoal(goal.car.id); app.toast(`Goal: the ${goal.car.model}`); build(); } }, `Make the ${goal.car.model} my goal`) : null) : null;
+      // 1.21 the previewed signature part (or the fitted one): its maker, trait and numbers
+      const sigLook = pending?.k === 'part' ? pending.src.part : cur;
       return [
         famTabs(),
         fittedRow,
+        sigLook?.x ? sigCard(sigLook) : null,
         overNote,
         h('h3', {}, `${FAMILIES[fam].plural} you own`),
         owned,

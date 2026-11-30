@@ -6,6 +6,7 @@
 // A quick estimate (both runs simulated with your usual shifting) is there for anyone who would rather not drive.
 //
 // Entry point other screens call: openTestDrive(app, { car?, family?, partId?, tier? }).
+import { partLabel } from '../core/partLabel';
 import './css/test-drive.css';
 import * as TD from '../core/testDrive';
 import type { RaceOutcome, RaceSim } from '../core/race';
@@ -94,7 +95,7 @@ function runLive(app: App, car: CarId, side: TD.BuildSide, c: TD.Candidate, labe
 
 /** The two live runs with a short card between them, then the comparison. */
 function driveTest(app: App, car: CarId, c: TD.Candidate) {
-  const name = `T${c.tier} ${FAMILIES[c.family].name}`;
+  const name = partLabel({ f: c.family, t: c.tier, x: c.x }); // 1.21
   runLive(app, car, 'current', c, 'Run 1 of 2 · Current build', (a) => {
     if (!a) { app.views[app.route].show(); return; }
     app.sheet((close) => h('div', { class: 'td' },
@@ -120,7 +121,7 @@ function showCompare(app: App, car: CarId, c: TD.Candidate, a: TD.TestMetrics, b
   // (an estimate is already two runs with the same shifting: its verdict reads the same numbers as its table)
   const same = how.live ? { a: TD.simulateSide(app.game.state, car, 'current', null, 'clean'), b: TD.simulateSide(app.game.state, car, 'candidate', c, 'clean') } : { a, b };
   const rows = TD.compareRows(course, a, b);
-  const name = `T${c.tier} ${FAMILIES[c.family].name}`;
+  const name = partLabel({ f: c.family, t: c.tier, x: c.x }); // 1.21
   const dLive = b.time - a.time, dPart = same.b.time - same.a.time;
   const driving = how.live && Math.abs(dLive - dPart) >= 0.1
     ? `Your two runs differ by ${Math.abs(dLive).toFixed(2)} s; with identical shifting the part is worth ${dPart <= 0 ? '−' : '+'}${Math.abs(dPart).toFixed(2)} s — the rest was the driving (${a.clean}/${a.shifts} vs ${b.clean}/${b.shifts} clean shifts).`
@@ -146,7 +147,7 @@ function showCompare(app: App, car: CarId, c: TD.Candidate, a: TD.TestMetrics, b
 
 /** Fit (owned part, existing install rules), craft (route to the merge) or order (the Shop, preselected). */
 function actionFor(app: App, car: CarId, c: TD.Candidate, close: () => void): { label: string; sub?: string; run: () => void } | null {
-  const name = `T${c.tier} ${FAMILIES[c.family].name}`;
+  const name = partLabel({ f: c.family, t: c.tier, x: c.x }); // 1.21
   const model = carById(car).model;
   if (c.source === 'bench' || c.source === 'shelf') return {
     label: `Fit the ${name}`, sub: `to the ${model} · the old part goes to its place`,

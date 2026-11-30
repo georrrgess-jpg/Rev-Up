@@ -19,6 +19,7 @@ import type { App } from './app';
 import { h } from './dom';
 import { describeFitEvents } from './fit';
 import { areaOf, openMechanic } from './mechanic';
+import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
 
 export interface PitOpts {
   /** Start the event (the Race menu's live start: it handles class-meet car switches). */
@@ -40,7 +41,7 @@ function raced(app: App, e: RaceEvent): { ev: RaceEvent; cap?: number } {
   return { ev, cap: ev.partCap ?? (ev.heatOf ? eventById(ev.heatOf).partCap : undefined) ?? e.partCap };
 }
 
-const partName = (p: Part) => `T${p.t} ${FAMILIES[p.f].name}${p.q !== 'std' ? ` (${p.q === 'mint' ? 'Mint' : 'Polished'})` : ''}`;
+const partName = (p: Part) => `${partLabel(p)}${p.q !== 'std' ? ` (${p.q === 'mint' ? 'Mint' : 'Polished'})` : ''}`;
 
 export function openPitSetup(app: App, eventId: string, o: PitOpts) {
   const e = eventById(eventId);

@@ -4,7 +4,8 @@ import { cleanGhosts } from './circuit'; // 1.9 Circuit ghosts
 import { cleanKit } from './style'; // 1.15 Sound & Style body kit
 import { cleanWeekends } from './weekend'; // 1.16 Race Weekends
 import { cleanMastery } from './mastery'; // 1.17 Car Mastery
-import type { SigId } from '../data/signature'; // 1.21 Signature parts
+import { SIGS, type SigId, isSigId } from '../data/signature'; // 1.21 Signature parts
+import { cleanPartSig, cleanSig } from './signature';
 import {
   ACTIVE_FAMILIES, BOARD_BASE, CarId, Family, NITRO_CAP, Quality, STARTER_CRATES, TRAY_SLOTS,
 } from '../data/tables';
@@ -214,6 +215,9 @@ export interface GameState {
   /** 1.17 Car Mastery (core/mastery.ts): progress per car and step, steps done (each reward paid once, in the same
    *  transaction), and the one pinned goal. Optional: an older save starts every path at 0. */
   masteryPath?: MasteryPathState;
+  /** 1.21 Signature parts (core/signature.ts): the collection found so far, the drop pity counter and the drop roll's
+   *  own stream. Optional: an older save starts with none found. */
+  sig?: import('./signature').SigState;
   // ---- end Scrap & surplus
   settings: { muted: boolean; reducedMotion: boolean; nitroCue: boolean; /** 0..1, default 0.7 */ musicVol?: number; /** 0..1, default 1 */ sfxVol?: number; /** the intro has been seen once (repeat launches are quick) */ introSeen?: boolean; /** 1.13 the id of the last intro film watched (a new film plays once for every player) */ filmSeen?: string; /** 1.10 lighter race effects (fewer particles, no heat shimmer or streaks) */ lightFx?: boolean };
   stats: { fusions: number; races: number; wins: number; mints: number; polished: number; scrapped: number; milestones: Record<string, number>; earned?: number; spent?: number };
@@ -310,7 +314,8 @@ const isPart = (p: unknown): p is Part => {
   if (p === null) return true;
   if (typeof p !== 'object') return false;
   const q = p as Part;
-  return isNum(q.id) && ACTIVE_FAMILIES.includes(q.f) && isNum(q.t) && q.t >= 1 && q.t <= 10 && Number.isInteger(q.t) && ['std', 'polished', 'mint'].includes(q.q);
+  return isNum(q.id) && ACTIVE_FAMILIES.includes(q.f) && isNum(q.t) && q.t >= 1 && q.t <= 10 && Number.isInteger(q.t) && ['std', 'polished', 'mint'].includes(q.q)
+    && (q.x === undefined || (isSigId(q.x) && SIGS[q.x].f === q.f)); // 1.21 a signature part's id, when present
 };
 
 /** Returns a list of problems; empty means valid. */
@@ -362,7 +367,7 @@ function sanitizeCircuit(m: GameState, g: Partial<GameState>) {
     for (const p of g.shelf) {
       if (!p || !isPart(p) || used.has(p.id)) continue;
       used.add(p.id);
-      shelf.push({ id: p.id, f: p.f, t: p.t, q: p.q });
+      shelf.push({ id: p.id, f: p.f, t: p.t, q: p.q, ...(p.x ? { x: p.x } : {}) }); // 1.21 keeps a signature's id
     }
     m.shelf = shelf;
     if (shelf.length && shelf.some((p) => p.id >= m.nextPartId)) m.nextPartId = Math.max(...shelf.map((p) => p.id)) + 1;
@@ -459,6 +464,11 @@ export function migrate(raw: unknown): GameState | null {
   else delete merged.rivalRuns;
   // ---- Job Board: keep an object (core/jobs.readJobs repairs each field), drop anything else
   if (!g.jobs || typeof g.jobs !== 'object' || Array.isArray(g.jobs)) delete merged.jobs;
+  // ---- 1.21 Signature parts: an unknown or mismatched signature id is stripped (the part stays, plain), never fatal
+  for (const p of [...(Array.isArray(merged.board) ? merged.board : []), ...(Array.isArray(merged.tray) ? merged.tray : []), ...(Array.isArray(g.shelf) ? g.shelf : [])]) cleanPartSig(p);
+  for (const sl of Object.values(merged.installed)) for (const p of Object.values(sl ?? {})) cleanPartSig(p);
+  const sg = cleanSig(g.sig);
+  if (sg) merged.sig = sg; else delete merged.sig;
   sanitizeSurplus(merged); // ---- Scrap & surplus: well-formed builds and kits, or none
   sanitizeCircuit(merged, g); // ---- 1.9 Circuit: shelf, goal pick, paid stages, upgrade credit
   cleanGhosts(merged); // ---- 1.9 Circuit time-trial ghosts (core/circuit.ts): malformed ones dropped

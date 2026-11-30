@@ -14,6 +14,7 @@ import { upgradeCost, upgradeEffect, upgradeLock, upgradeShown } from './progres
 import { restoreInfo } from './projects';
 import type { GameState, Part } from './state';
 import { owned as styleOwned, shopItems } from './style';
+import { partLabel } from './partLabel'; // 1.21 one name per part (signature parts named)
 
 export type PurchaseKind = 'upgrade' | 'order' | 'scrapOrder' | 'polish' | 'crate' | 'tune' | 'style' | 'kit' | 'restore';
 
@@ -91,7 +92,7 @@ export function purchaseInfo(s: GameState, id: string): PurchaseInfo | null {
       const all = [...s.board, ...s.tray, ...Object.values(s.installed ?? {}).flatMap((sl) => Object.values(sl ?? {}))].filter(Boolean) as Part[];
       const p = all.find((x) => x.id === pid);
       if (!p) return null;
-      return finish(s, { id, kind: 'polish', name: `Polish T${p.t} ${FAMILIES[p.f].name}`, price: p.q === 'std' ? polishCost(p.t) : 0, currency: 'scrap', maxed: p.q !== 'std',
+      return finish(s, { id, kind: 'polish', name: `Polish ${partLabel(p)}`, price: p.q === 'std' ? polishCost(p.t) : 0, currency: 'scrap', maxed: p.q !== 'std',
         benefit: p.q === 'std' ? `+15% to this part's ${FAMILIES[p.f].statLabel.toLowerCase()} (Polished); lost if it is merged` : `Already ${p.q === 'mint' ? 'Mint' : 'Polished'}`, locked: null });
     }
     case 'crate': {

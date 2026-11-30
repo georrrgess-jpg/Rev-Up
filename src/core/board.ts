@@ -7,6 +7,9 @@ import {
 import { nextRandom, pickWeighted } from './rng';
 import type { Crate, GameState, Part } from './state';
 import { GameEvent, SlotRef, sameRef } from './events';
+import { SIGS, type SigId } from '../data/signature'; // 1.21 Signature parts
+import { rollSigDrop } from './signature';
+import { partLabel } from './partLabel';
 
 export const getPart = (s: GameState, r: SlotRef): Part | null =>
   (r.zone === 'board' ? s.board[r.i] : s.tray[r.i]) ?? null;
@@ -16,8 +19,18 @@ export const setPart = (s: GameState, r: SlotRef, p: Part | null) => {
   else s.tray[r.i] = p;
 };
 
+/** Two parts merge when they are the same family and tier below the top. 1.21: a signature part keeps its identity, so
+ *  it merges with the same signature or a plain part (which feeds it), never with a different signature. */
 export const canFuse = (a: Part | null, b: Part | null): boolean =>
-  !!a && !!b && a.id !== b.id && a.f === b.f && a.t === b.t && a.t < MAX_TIER;
+  !!a && !!b && a.id !== b.id && a.f === b.f && a.t === b.t && a.t < MAX_TIER && !sigClash(a, b);
+
+/** 1.21: two different signature parts (each keeps its own identity, so they never merge). */
+export const sigClash = (a: Pick<Part, 'x'>, b: Pick<Part, 'x'>) => !!a.x && !!b.x && a.x !== b.x;
+/** The signature a merge of these two makes (the one carried, if any). */
+export const mergedSig = (a: Pick<Part, 'x'>, b: Pick<Part, 'x'>): SigId | undefined => b.x ?? a.x;
+
+/** 1.21: true when another bench / rack part merges with this one. */
+export const hasMatch = (s: GameState, p: Part) => allParts(s).some((q) => canFuse(p, q));
 
 export function allParts(s: GameState): Part[] {
   return [...s.board, ...s.tray].filter((p): p is Part => !!p);
@@ -71,7 +84,8 @@ function fuseOnce(s: GameState, src: SlotRef, dst: SlotRef, chain: number, event
     tier += 1;
     skipped = true;
   }
-  const np: Part = { id: s.nextPartId++, f: b.f, t: tier, q };
+  const x = mergedSig(a, b); // 1.21 a signature part keeps its identity up the ladder (a plain part feeds it)
+  const np: Part = { id: s.nextPartId++, f: b.f, t: tier, q, ...(x ? { x } : {}) };
   setPart(s, src, null);
   setPart(s, dst, np);
   s.stats.fusions++;
@@ -80,7 +94,7 @@ function fuseOnce(s: GameState, src: SlotRef, dst: SlotRef, chain: number, event
   addCrafted(s, np.f, a.t, tier, events);
   const cash = MERGE_CASH(tier);
   s.cash += cash;
-  events.push({ type: 'fuse', at: dst, consumed: src, family: np.f, fromTier: a.t, tier, q, chain, skipped });
+  events.push({ type: 'fuse', at: dst, consumed: src, family: np.f, fromTier: a.t, tier, q, chain, skipped, ...(x ? { x } : {}) });
   events.push({ type: 'cash', amount: cash, reason: 'fusion' });
   return np;
 }
@@ -146,6 +160,7 @@ export function moveOrFuse(s: GameState, from: SlotRef, to: SlotRef, now: number
   }
   if (!canFuse(a, b)) {
     if (a.f === b.f && a.t === b.t && a.t >= MAX_TIER) return [{ type: 'invalid', reason: `T${MAX_TIER} is the top tier for now` }];
+    if (a.f === b.f && a.t === b.t && sigClash(a, b)) return [{ type: 'invalid', reason: mergeBlocker(a, b)! }];
     return [{ type: 'invalid', reason: a.f !== b.f ? 'Different family' : 'Different tier' }];
   }
   const before = events.length;
@@ -161,6 +176,7 @@ export function mergeBlocker(a: Part | null, b: Part | null): string | null {
   if (canFuse(a, b)) return null;
   if (a.f !== b.f) return `${FAMILIES[a.f].plural} only merge with ${FAMILIES[a.f].plural}`;
   if (a.t !== b.t) return `T${a.t} only merges with another T${a.t}`;
+  if (sigClash(a, b)) return `Two different signature parts never merge: the ${SIGS[a.x!].short} and ${SIGS[b.x!].short} each keep their identity`;
   return `T${MAX_TIER} is the top tier for now`;
 }
 
@@ -168,13 +184,15 @@ export function mergeBlocker(a: Part | null, b: Part | null): string | null {
  * What dropping `from` onto `to` would make, assuming standard quality rolls (a Mint can jump one tier more):
  * the merged tier and the full cascade through orthogonal neighbours of `to`. Null when it is not a merge.
  */
-export function mergePreview(s: GameState, from: SlotRef, to: SlotRef): { family: Family; fromTier: number; tier: number; chain: number } | null {
+export function mergePreview(s: GameState, from: SlotRef, to: SlotRef): { family: Family; fromTier: number; tier: number; chain: number; x?: SigId } | null {
   const a = getPart(s, from);
   const b = getPart(s, to);
   if (sameRef(from, to) || !canFuse(a, b)) return null;
   let tier = b!.t + 1;
   let chain = 1;
-  if (to.zone !== 'board') return { family: b!.f, fromTier: b!.t, tier, chain };
+  let x = mergedSig(a!, b!); // 1.21 the signature the result carries (a cascade can pick one up from a plain start)
+  const out = () => ({ family: b!.f, fromTier: b!.t, tier, chain, ...(x ? { x } : {}) });
+  if (to.zone !== 'board') return out();
   const used = new Set<number>([a!.id, b!.id]);
   const r = Math.floor(to.i / s.cols);
   const c = to.i % s.cols;
@@ -187,11 +205,11 @@ export function mergePreview(s: GameState, from: SlotRef, to: SlotRef): { family
       const i = nr * s.cols + nc;
       if (from.zone === 'board' && from.i === i) continue; // the source cell is empty after the merge
       const p = s.board[i];
-      if (p && !used.has(p.id) && p.f === b!.f && p.t === tier) { used.add(p.id); tier++; chain++; found = true; break; }
+      if (p && !used.has(p.id) && p.f === b!.f && p.t === tier && !(p.x && x && p.x !== x)) { used.add(p.id); x = x ?? p.x; tier++; chain++; found = true; break; }
     }
     if (!found) break;
   }
-  return { family: b!.f, fromTier: b!.t, tier, chain };
+  return out();
 }
 
 // ---------------- Merge All ----------------
@@ -212,9 +230,14 @@ export function mergeAll(s: GameState, only?: Family): GameEvent[] {
         const refs: SlotRef[] = [];
         s.board.forEach((p, i) => { if (p && p.f === f && p.t === t) refs.push({ zone: 'board', i }); });
         s.tray.forEach((p, i) => { if (p && p.f === f && p.t === t) refs.push({ zone: 'tray', i }); });
-        if (refs.length >= 2) {
-          // Destination: first board slot (stable), source: next one in order.
-          const chain = fuseChain(s, refs[1], refs[0], events);
+        // Destination: first board slot (stable), source: the next one in order that merges with it. 1.21: two different
+        // signature parts never merge, so the pair is the first compatible one (a plain part can feed a signature)
+        let pair: [SlotRef, SlotRef] | null = null;
+        for (let i = 0; i < refs.length && !pair; i++) for (let j = i + 1; j < refs.length; j++) {
+          if (canFuse(getPart(s, refs[i]), getPart(s, refs[j]))) { pair = [refs[j], refs[i]]; break; }
+        }
+        if (pair) {
+          const chain = fuseChain(s, pair[0], pair[1], events);
           fusions += chain;
           longest = Math.max(longest, chain);
           if (chain >= MERGE_ALL_NITRO_MIN_CHAIN) longChains++;
@@ -239,12 +262,16 @@ export function mergeAll(s: GameState, only?: Family): GameEvent[] {
 }
 
 export function hasAnyPair(s: GameState): boolean {
-  const seen = new Set<string>();
+  // 1.21: per family and tier, the signature each part carries ('' plain); a pair is two plain, a plain and a
+  // signature, or the same signature twice (two different signatures never merge)
+  const seen = new Map<string, Set<string>>();
   for (const p of allParts(s)) {
     if (p.t >= MAX_TIER) continue;
     const k = `${p.f}:${p.t}`;
-    if (seen.has(k)) return true;
-    seen.add(k);
+    const id = p.x ?? '';
+    const have = seen.get(k);
+    if (have && (id === '' || have.has('') || have.has(id))) return true;
+    if (have) have.add(id); else seen.set(k, new Set([id]));
   }
   return false;
 }
@@ -257,7 +284,8 @@ const Q_RANK: Record<Quality, number> = { mint: 0, polished: 1, std: 2 };
 /** The order Auto sort uses: family (Engine, Tires, Turbo, Gearbox, Aero), then highest tier, then quality, then oldest. */
 export function sortKey(a: Part, b: Part): number {
   const fo = Object.keys(FAMILIES) as Family[];
-  return fo.indexOf(a.f) - fo.indexOf(b.f) || b.t - a.t || Q_RANK[a.q] - Q_RANK[b.q] || a.id - b.id;
+  // 1.21: same family and tier, signature parts first, grouped by signature (so the same signature sits together)
+  return fo.indexOf(a.f) - fo.indexOf(b.f) || b.t - a.t || (b.x ? 1 : 0) - (a.x ? 1 : 0) || (a.x ?? '').localeCompare(b.x ?? '') || Q_RANK[a.q] - Q_RANK[b.q] || a.id - b.id;
 }
 
 /** True when the board is already in Auto sort order (packed from the top-left, nothing out of place). */
@@ -296,12 +324,21 @@ export function crateContents(s: GameState, c: Crate): { f: Family; t: number } 
   return { f, t: Math.min(t, MAX_TIER) };
 }
 
-export function placeNew(s: GameState, f: Family, t: number, source: string, events: GameEvent[], q: Quality = 'std'): boolean {
+export function placeNew(s: GameState, f: Family, t: number, source: string, events: GameEvent[], q: Quality = 'std', x?: SigId): boolean {
   const at = firstFree(s);
   if (!at) return false;
-  setPart(s, at, { id: s.nextPartId++, f, t, q });
-  events.push({ type: 'place', at, family: f, tier: t, source });
+  setPart(s, at, { id: s.nextPartId++, f, t, q, ...(x ? { x } : {}) });
+  events.push({ type: 'place', at, family: f, tier: t, source, ...(x ? { x } : {}) });
   return true;
+}
+
+/** 1.21 A crate's part, rolled for a signature drop (randomly rolled crate parts only; core/signature.rollSigDrop). */
+function crateRoll(s: GameState, c: Crate, events: GameEvent[]): { f: Family; t: number; x?: SigId } {
+  const { f, t } = crateContents(s, c);
+  const d = rollSigDrop(s, c, f, t, luck.force === 'std');
+  if (!d) return { f, t };
+  events.push({ type: 'sigDrop', x: d.x, tier: d.t, q: c.q ?? 'std', first: d.first, fresh: d.fresh });
+  return { f, t: d.t, x: d.x };
 }
 
 /** Open banked crates while capacity exists. Crates stay banked when full. */
@@ -315,8 +352,8 @@ export function openCrates(s: GameState, max = Infinity): GameEvent[] {
       const c0 = s.crates[0];
       if (autoShelfOn(s) && shelfFree(s) > 0 && c0.source !== 'printer' && c0.source !== 'starter') {
         const c = s.crates.shift()!;
-        const { f, t } = crateContents(s, c);
-        const p: Part = { id: s.nextPartId++, f, t, q: c.q ?? 'std' };
+        const { f, t, x } = crateRoll(s, c, events);
+        const p: Part = { id: s.nextPartId++, f, t, q: c.q ?? 'std', ...(x ? { x } : {}) };
         (s.shelf ??= []).push(p);
         opened++;
         continue;
@@ -325,8 +362,8 @@ export function openCrates(s: GameState, max = Infinity): GameEvent[] {
       break;
     }
     const c = s.crates.shift()!;
-    const { f, t } = crateContents(s, c);
-    placeNew(s, f, t, c.source, events, c.q);
+    const { f, t, x } = crateRoll(s, c, events);
+    placeNew(s, f, t, c.source, events, c.q, x);
     opened++;
   }
   return events;
@@ -341,7 +378,7 @@ export const isFavorite = (s: GameState, id: number) => (s.favorites ?? []).incl
 export function scrapPart(s: GameState, at: SlotRef): GameEvent[] {
   const p = getPart(s, at);
   if (!p) return [{ type: 'invalid', reason: 'empty' }];
-  if (isFavorite(s, p.id)) return [{ type: 'invalid', reason: `Your T${p.t} ${FAMILIES[p.f].name} is starred to keep — unstar it to recycle it` }];
+  if (isFavorite(s, p.id)) return [{ type: 'invalid', reason: `Your ${partLabel(p)} is starred to keep — unstar it to recycle it` }];
   const value = scrapValue(p);
   setPart(s, at, null);
   s.scrap += value;
