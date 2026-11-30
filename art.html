@@ -41,7 +41,7 @@
     const { Gauge } = await import('/src/ui/raceGauge.ts');
     const { DRIVETRAINS } = await import('/src/data/drivetrain.ts');
     const { TIER_METAL } = await import('/src/data/masteryTiers.ts');
-    const fonts = [[400, import('/src/assets/fonts/barlow-latin-400-normal.woff2?url')], [600, import('/src/assets/fonts/barlow-latin-600-normal.woff2?url')], [800, import('/src/assets/fonts/barlow-latin-800-normal.woff2?url')]];
+    const fonts = [[400, import('/src/assets/fonts/saira-semi-condensed-latin-400-normal.woff2?url')], [600, import('/src/assets/fonts/saira-semi-condensed-latin-600-normal.woff2?url')], [800, import('/src/assets/fonts/saira-semi-condensed-latin-800-normal.woff2?url')]];
     for (const [w, mod] of fonts) { const ff = new FontFace('Barlow', `url(${(await mod).default})`, { weight: String(w) }); document.fonts.add(ff); await ff.load(); }
     c.remove();
     const root = document.createElement('div'); root.style.cssText = 'padding:8px 12px;display:grid;gap:14px'; document.body.append(root);
