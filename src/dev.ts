@@ -43,6 +43,7 @@ export function applyPreset(game: Game, preset: string) {
         s.chapters = { picks: { 'ch-bolt': 'tires', 'ch-zoe': 'turbo' }, seen: ['ch-bolt-1', 'ch-bolt-2', 'ch-bolt-3', 'ch-zoe-1', 'ch-zoe-2', 'ch-hank-1'] };
         s.tune = { ...s.tune, beater: 1 };
         s.spec = { 'spec-scamp': { tries: 3, best: 26.61, medal: 1, paid: 1 } };
+        s.stats.races = Math.max(s.stats.races, 40);
         break;
       }
       case 'beater-ready':

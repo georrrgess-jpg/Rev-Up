@@ -38,3 +38,4 @@
 .sp-res p { margin: 4px 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .sp-res .sp-paid { color: var(--gold); font-weight: var(--w-strong); }
 .sp-res .sp-target { color: var(--muted); }
+.sp-sheet .sp-rewards li b { white-space: nowrap; flex: none; }
