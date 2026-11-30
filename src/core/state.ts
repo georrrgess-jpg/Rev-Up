@@ -4,6 +4,7 @@ import { cleanGhosts } from './circuit'; // 1.9 Circuit ghosts
 import { cleanKit } from './style'; // 1.15 Sound & Style body kit
 import { cleanWeekends } from './weekend'; // 1.16 Race Weekends
 import { cleanMastery } from './mastery'; // 1.17 Car Mastery
+import type { SigId } from '../data/signature'; // 1.21 Signature parts
 import {
   ACTIVE_FAMILIES, BOARD_BASE, CarId, Family, NITRO_CAP, Quality, STARTER_CRATES, TRAY_SLOTS,
 } from '../data/tables';
@@ -40,6 +41,8 @@ export interface Part {
   f: Family;
   t: number;
   q: Quality;
+  /** 1.21 a signature part's id (src/data/signature.ts); absent on ordinary ladder parts */
+  x?: SigId;
 }
 
 export type CrateKind = 'std' | 'targeted' | 'catchup';
