@@ -367,7 +367,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
         h('div', { class: 'grow' },
           h('div', { class: 't' }, cur ? `${partName(cur)} fitted` : `No ${FAMILIES[fam].name} fitted`),
           h('div', { class: 'd' }, cur ? `On the car, off the merge board${cur.t > cls.cap ? ` · ${partOnCar(s, cur, car).short}` : ''}` : `Fit one for more ${FAMILIES[fam].statLabel.toLowerCase()}.`),
-          sigLine(cur)), // 1.21 a signature part: its maker and numbers
+          sigLine(cur, true)), // 1.21 a signature part: its maker, numbers and trait
         h('div', { class: 'btns' }, fam === 'engine' || fam === 'turbo' ? h('button', { class: 'btn sm hear', 'aria-label': 'Hear this engine, with the part you are previewing', onclick: () => hear() }, '▶ Hear') : null,
         cur ? h('button', {
           class: `btn sm${room ? '' : ' off'}`, 'aria-disabled': String(!room),
@@ -429,8 +429,8 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
         // the goal that opens its full potential, one tap away (when it is a goal you can chase now)
         goal && goalOptions(s).some((o) => o.key === goal.car.id) && s.goalPick !== goal.car.id && P.nextCar(s)?.id !== goal.car.id
           ? h('button', { class: 'btn sm', onclick: () => { game.pickGoal(goal.car.id); app.toast(`Goal: the ${goal.car.model}`); build(); } }, `Make the ${goal.car.model} my goal`) : null) : null;
-      // 1.21 the previewed signature part (or the fitted one): its maker, trait and numbers
-      const sigLook = pending?.k === 'part' ? pending.src.part : cur;
+      // 1.21 the previewed signature part: its maker, trait and numbers (the fitted one says it in its row)
+      const sigLook = pending?.k === 'part' ? pending.src.part : null;
       return [
         famTabs(),
         fittedRow,

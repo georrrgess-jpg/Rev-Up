@@ -13,10 +13,12 @@
 .sig-card .sig-nums { font-size: var(--fs-xs); color: var(--amber2); font-weight: 700; margin-top: 2px; }
 
 /* ---------------------------------------------------------------- the drop toast: the maker's colours and a sheen */
-.toast.sig-toast { border-color: color-mix(in srgb, var(--sg) 70%, transparent);
-  background: linear-gradient(100deg, color-mix(in srgb, var(--sc) 55%, #0c1018) 0%, #101720f5 55%, color-mix(in srgb, var(--sa) 25%, #101720) 100%);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sg) 25%, transparent), 0 6px 22px color-mix(in srgb, var(--sg) 30%, transparent); overflow: hidden; }
-.toast.sig-toast .toast-ico { color: var(--sg); }
+.toast.sig-toast { border: 1.5px solid transparent; overflow: hidden;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--sc) 62%, #0c1018) 0%, #121730 58%, color-mix(in srgb, var(--sa) 28%, #121730) 100%) padding-box,
+    linear-gradient(120deg, var(--sg), color-mix(in srgb, var(--sa) 80%, #fff) 50%, var(--sg)) border-box;
+  box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 26px color-mix(in srgb, var(--sg) 45%, transparent); }
+.toast.sig-toast .toast-ico { color: var(--sg); width: 38px; height: 38px; flex: 0 0 38px; background: radial-gradient(closest-side, color-mix(in srgb, var(--sg) 55%, transparent), transparent); border-radius: 50%; box-shadow: none; }
+.toast.sig-toast .toast-ico img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
 .toast.sig-toast::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.28) 48%, transparent 62%);
   transform: translateX(-110%); animation: sigsheen 1.1s .15s ease-out forwards; pointer-events: none; }
 .toast.sig-toast.fresh { font-weight: 800; }
@@ -80,9 +82,9 @@
 .sig-slot .ss-art { width: 100%; max-width: 54px; aspect-ratio: 1; display: block; }
 .sig-slot .ss-art img { width: 100%; height: 100%; display: block; }
 .sig-slot.unfound .ss-art img { filter: brightness(0) opacity(.42); }
-.sig-slot .ss-name { font-size: var(--fs-2xs); font-weight: 800; line-height: 1.1; margin-top: 3px; color: var(--text); overflow-wrap: anywhere; }
+.sig-slot .ss-name { font-size: var(--fs-2xs); font-weight: 800; line-height: 1.1; margin-top: 3px; color: var(--text); overflow-wrap: break-word; hyphens: manual; max-width: 100%; }
 .sig-slot.unfound .ss-name { color: var(--dim); letter-spacing: .1em; }
-.sig-slot .ss-sub { font-size: 0.6875rem; line-height: 1.15; color: var(--dim); margin-top: 1px; overflow-wrap: anywhere; }
+.sig-slot .ss-sub { font-size: 0.6875rem; line-height: 1.15; color: var(--dim); margin-top: 1px; overflow-wrap: break-word; hyphens: manual; max-width: 100%; }
 .sig-slot.found .ss-sub { color: color-mix(in srgb, var(--sg) 60%, #fff); }
 .sig-slot .ss-trait { font-size: 0.625rem; line-height: 1.15; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
-@media (max-width: 359px) { .sig-coll .sig-row { gap: 4px; } .sig-slot { padding: 5px 2px 6px; } .sig-slot .ss-trait { display: none; } }
+@media (max-width: 359px) { .sig-coll .sig-row { gap: 4px; } .sig-slot { padding: 5px 1px 6px; } .sig-slot .ss-name { font-size: 0.6875rem; } .sig-slot .ss-sub { font-size: 0.625rem; } .sig-slot .ss-trait { display: none; } }

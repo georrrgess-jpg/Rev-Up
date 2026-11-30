@@ -6,12 +6,14 @@ import type { GameState, Part } from '../core/state';
 import { SIGS, SIG_IDS, type SigId } from '../data/signature';
 import { FAMILIES } from '../data/tables';
 import { foundSigs, sigNumbers } from '../core/signature';
-import { partLabel } from '../core/partLabel';
 import { partArtUrl, qualityName } from '../render/parts';
 import { sfx } from '../audio';
 import { h } from './dom';
 import './css/signature.css';
 
+/** Soft hyphens in the long maker / part words, so a narrow collection slot breaks them where a reader would. */
+const SOFT: Record<string, string> = { Supercharger: 'Super\u00adcharger', Monoblock: 'Mono\u00adblock', Engineering: 'Engin\u00adeering', Motorworks: 'Motor\u00adworks', 'Big-Block': 'Big-\u200bBlock' };
+const soft = (t: string) => t.replace(/[A-Za-z-]{9,}/g, (w) => SOFT[w] ?? w);
 const vars = (x: SigId) => { const [a, b, c] = SIGS[x].colors; return `--sc:${a};--sa:${b};--sg:${c}`; };
 const reduced = (app: App) => app.game.state.settings.reducedMotion || document.documentElement.classList.contains('reduced') || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -57,9 +59,12 @@ function nextReveal(app: App) {
 }
 
 /** A later drop: a short toast in the maker's colours. */
-export function sigDropToast(app: App, e: { x: SigId; tier: number; fresh: boolean }) {
+export function sigDropToast(app: App, e: { x: SigId; tier: number; fresh: boolean; q?: Part['q'] }) {
   const d = SIGS[e.x];
   app.toast(`${e.fresh ? 'New signature' : 'Signature'}: T${e.tier} ${d.name}${e.fresh ? ` · ${foundSigs(app.game.state).length}/${SIG_IDS.length}` : ''}`, undefined, 3800, 'trophy', false, `sig-toast ${e.fresh ? 'fresh' : ''}`, vars(e.x));
+  // the part itself in place of the icon
+  const ico = app.root.querySelector<HTMLElement>('.toast.sig-toast .toast-ico');
+  if (ico) ico.replaceChildren(h('img', { src: partArtUrl(d.f, e.tier, e.q ?? 'std', e.x), alt: '', draggable: 'false' }));
   try { sfx.mint(); } catch { /* audio optional */ }
 }
 
@@ -110,8 +115,8 @@ export function sigCollection(s: GameState): HTMLElement {
     return h('div', { class: `sig-slot${have ? ' found' : ' unfound'}`, style: vars(x), role: 'listitem',
       'aria-label': have ? `${d.name} by ${d.maker}: ${d.trait}. ${sigNumbers(x)}` : `Not found yet: a signature ${FAMILIES[d.f].name}, drops once a car of cap T${d.entry} is yours` },
     h('span', { class: 'ss-art', 'aria-hidden': 'true' }, h('img', { src: partArtUrl(d.f, Math.max(d.entry, 3), 'std', x), alt: '', loading: 'lazy', draggable: 'false' })),
-    h('span', { class: 'ss-name' }, have ? d.short : '???'),
-    h('span', { class: 'ss-sub' }, have ? d.maker : `${FAMILIES[d.f].name} · T${d.entry}+ car`),
+    h('span', { class: 'ss-name' }, have ? soft(d.short) : '???'),
+    h('span', { class: 'ss-sub' }, have ? soft(d.maker) : `${FAMILIES[d.f].name} · T${d.entry}+ car`),
     have ? h('span', { class: 'ss-trait' }, sigNumbers(x)) : null);
   };
   const fams = (['engine', 'tires', 'turbo'] as const);
@@ -122,6 +127,3 @@ export function sigCollection(s: GameState): HTMLElement {
       : 'Fifteen named parts, five per family, each with its own trait. They turn up rarely in crates once you own a car that fits T3 or more.'),
     ...fams.map((f) => h('div', { class: 'sig-row', role: 'list', 'aria-label': FAMILIES[f].plural }, ...SIG_IDS.filter((x) => SIGS[x].f === f).map(slot))));
 }
-
-/** For partLabel callers that want the signature words for aria: "T6 Bastion Big-Block V8, Bastion Iron, +15%…". */
-export const sigAria = (p: Pick<Part, 'f' | 't' | 'x'>) => (p.x ? `${partLabel(p)}, signature part by ${SIGS[p.x].maker}` : partLabel(p));
