@@ -499,6 +499,7 @@ export class Gauge {
         ctx.fillStyle = txt[i] === ' ' ? 'rgba(232,217,168,0.3)' : st.ink;
         ctx.fillText(ch, cx, d.y);
       }
+      this.paintUnit(g); // 1.26: every design keeps its MPH label (the drum face used to skip it)
       return;
     }
     ctx.save();
@@ -512,9 +513,15 @@ export class Gauge {
     ctx.fillStyle = ink;
     for (let i = 0; i < 3; i++) if (txt[i] !== ' ') ctx.fillText(txt[i], x0 + (i + 0.5) * dw, d.y);
     ctx.restore();
-    const u = g.unit;
+    this.paintUnit(g);
+  }
+
+  /** The speed readout's unit: always MPH, on every cluster design. */
+  private paintUnit(g: Geo) {
+    const ctx = this.ctx, st = this.style, u = g.unit;
     ctx.font = `700 ${u.size}px ${FONT}`; ctx.textAlign = u.align;
-    ctx.fillStyle = st.light && g.layout === 'dial' ? 'rgba(20,18,30,0.7)' : 'rgba(255,255,255,0.66)';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = st.light && g.layout === 'dial' ? 'rgba(20,18,30,0.78)' : st.digits === 'drum' ? 'rgba(232,217,168,0.8)' : 'rgba(255,255,255,0.72)';
     ctx.fillText('MPH', u.x, u.y);
   }
 

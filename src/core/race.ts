@@ -15,8 +15,9 @@ export interface RacerStats { top: number; accel: number; grip: number; over?: O
  * - `manual`: the player's SHIFT input (live races). Without a tap the box shifts itself on the limiter (`missed`).
  * - `clean`: always in the green band. `ordinary`: a beat late, on the limiter (Quick Race, bots, the default).
  * - `early`: short-shifts below the band. `missed`: never taps; every shift is the automatic fallback.
+ * - `replay` (1.26 Run It Back): repeats a recorded run's shifts (setup.replay), optionally with one of them clean.
  */
-export type ShiftPolicy = 'manual' | 'clean' | 'ordinary' | 'early' | 'missed';
+export type ShiftPolicy = 'manual' | 'clean' | 'ordinary' | 'early' | 'missed' | 'replay';
 /** How one upshift landed. `assist`: the practice race shifted for you inside a boost zone (not counted). */
 export type ShiftGrade = 'clean' | 'early' | 'late' | 'missed' | 'assist';
 
@@ -42,6 +43,8 @@ export interface RaceSetup {
   track?: Track;
   /** Test & Compare: no rivals on the road (the event still names the scenery). */
   solo?: boolean;
+  /** 1.26 Run It Back: the `replay` policy's recorded shifts, and the one (index) to take clean instead. */
+  replay?: { shifts: ShiftRecord[]; fix?: number; fixAge?: number };
 }
 
 export interface Racer {
@@ -185,11 +188,21 @@ export interface ShiftAttempt {
    *  (SHIFT.latencyS), and when its "soon" cue began (-1: not showing), for the cue's hysteresis. */
   greenT?: number;
   soonT?: number;
+  /** 1.26: sim time this attempt first showed green (-1: not yet), for a replay of the run (ShiftRecord.age). */
+  greenOn?: number;
 }
 
 export interface ShiftRecord { t: number; into: number; grade: ShiftGrade; rpm: number; cost: number;
   /** 1.17 Car Mastery telemetry (additive): road speed at the shift, m/s. */
-  v?: number }
+  v?: number;
+  /** 1.26 Run It Back: milliseconds outside the green window (negative: before it opened, positive: after it closed,
+   *  0: inside it); absent when it cannot be measured. */
+  ms?: number;
+  /** 1.26: seconds on the limiter before the shift, seconds in the gear, and seconds since the attempt's green first
+   *  showed (absent: it never did) — for an exact replay of the run. */
+  lim?: number;
+  inGear?: number;
+  age?: number }
 
 export interface Coach { kind: 'shift' | 'boost' | 'build'; text: string; lost: number }
 
@@ -228,8 +241,11 @@ export interface RaceOutcome {
   /** 1.17 Car Mastery telemetry (additive, read only by src/core/mastery.ts): each nitro tap's speed (m/s) and grade. */
   boosts?: { t: number; v: number; perfect: boolean }[];
   /** 1.17 telemetry (additive, for finish reasons): each nitro tap, the boost zone's segment it was in (or just
-   *  passed), Perfect or not, and late (tapped within 25 m after a zone closed). */
-  boostLog?: { t: number; seg?: number; perfect: boolean; late?: boolean }[];
+   *  passed), Perfect or not, and late (tapped within 25 m after a zone closed). 1.26: `ms`, how far outside the zone
+   *  (negative: before the next zone opened, within 40 m; positive: after one closed, within 25 m). */
+  boostLog?: { t: number; seg?: number; perfect: boolean; late?: boolean; ms?: number }[];
+  /** 1.26 Run It Back: seconds from GO to 60 mph (null: never reached). */
+  t60?: number | null;
 }
 
 /** Sim steps between ghost samples (0.25 s at 60 Hz). */
@@ -403,7 +419,13 @@ export class RaceSim {
   /** Step indices of the player's nitro taps (replayed by the counterfactual runs). */
   nitroTaps: number[] = [];
   /** 1.17 Car Mastery telemetry: speed and grade of each nitro tap (no effect on the race). */
-  boostLog: { t: number; v: number; perfect: boolean; seg?: number; late?: boolean }[] = [];
+  boostLog: { t: number; v: number; perfect: boolean; seg?: number; late?: boolean; ms?: number }[] = [];
+  /** 1.26: race time the player reached 60 mph (null until then). */
+  t60: number | null = null;
+  /** 1.26: the needle's last reading and its speed (fractions of the redline per second), for an early shift's ms. */
+  private lastF = 0;
+  private lastFT = -1;
+  private fRate = 0;
   private pendingCost = 0;
   private lastShiftT = -1;
   /** The last tap made before the green window (a fumble: no gear change). */
@@ -620,6 +642,8 @@ export class RaceSim {
     // and stays put from its first frame to the shift (nitro firing does not move it: see maxAccel).
     if (p.gear !== a.gear || a.id === 0) this.openAttempt(hold && a.id !== 0 ? a.band : undefined);
     else if (a.cue === 'hold' && !hold) this.openAttempt();
+    // 1.26: the needle's speed over the last step (for how early an early shift was)
+    if (this.t > this.lastFT + 1e-9) { this.fRate = this.lastFT >= 0 ? (f - this.lastF) / (this.t - this.lastFT) : 0; this.lastF = f; this.lastFT = this.t; }
     a.f = f;
     const [lo, hi] = a.band;
     if (grace) a.cue = 'green';
@@ -631,7 +655,7 @@ export class RaceSim {
       const keepSoon = raw === 'off' && a.cue === 'soon' && (a.soonT ?? -1) >= 0 && (f >= lo - 0.12 - SHIFT.soonHyst || this.t - a.soonT! < SHIFT.soonMinS);
       a.cue = keepSoon ? 'soon' : raw;
     }
-    if (a.cue === 'green') a.greenT = this.t;
+    if (a.cue === 'green') { a.greenT = this.t; if ((a.greenOn ?? -1) < 0) a.greenOn = this.t; }
     if (a.cue !== 'soon') a.soonT = -1;
     else if ((a.soonT ?? -1) < 0) a.soonT = this.t;
   }
@@ -644,6 +668,7 @@ export class RaceSim {
     a.band = keepBand ? [keepBand[0], keepBand[1]] : this.shiftWindow(this.player);
     a.graceUntil = -1;
     a.greenT = -1;
+    a.greenOn = -1;
     a.soonT = -1;
     a.boost = this.charges > 0 || this.player.nitroLeft > 0;
   }
@@ -664,7 +689,9 @@ export class RaceSim {
     if (perfect) this.perfects++;
     this.boostStart = { gap: p.x - this.ghost.x, perfect };
     const lateW = active ? undefined : this.windows.find((w) => p.x > w.end && p.x < w.end + 25); // 1.17 telemetry
-    this.boostLog.push({ t: this.t, v: p.v, perfect, ...(active ? { seg: active.segIndex } : lateW ? { seg: lateW.segIndex, late: true } : {}) }); // 1.17 telemetry
+    const earlyW = active || lateW ? undefined : this.windows.find((w) => p.x < w.start && p.x > w.start - 40); // 1.26
+    const off = p.v > 1 ? (lateW ? (p.x - lateW.end) / p.v : earlyW ? -(earlyW.start - p.x) / p.v : null) : null;
+    this.boostLog.push({ t: this.t, v: p.v, perfect, ...(active ? { seg: active.segIndex } : lateW ? { seg: lateW.segIndex, late: true } : {}), ...(active ? { ms: 0 } : off !== null ? { ms: Math.round(off * 1000) } : {}) }); // 1.17 telemetry (+ 1.26 ms)
     this.lastBoostGain = null;
     return perfect ? 'perfect' : 'boost';
   }
@@ -702,6 +729,9 @@ export class RaceSim {
   private upshift(r: Racer, grade: ShiftGrade) {
     const d = drivetrainFor(r.car);
     const f = this.rpmFrac(r);
+    const lim = r.limiterT, inGear = this.t - r.gearT; // 1.26 (read before the shift resets them)
+    const age = r.isPlayer && this.attempt.gear === r.gear && (this.attempt.greenOn ?? -1) >= 0 ? this.t - this.attempt.greenOn! : undefined;
+    const ms = r.isPlayer ? this.shiftMs(r, grade, f) : undefined;
     r.gear = Math.min(d.gears.length - 1, r.gear + 1);
     const gb = r.isPlayer ? this.gearbox : GEARBOX_SETUPS.standard;
     const harsh = (d.poorShift ?? 1) * gb.poor;
@@ -721,11 +751,22 @@ export class RaceSim {
     if (!r.isPlayer) return;
     // the double-tap guard follows the player's own taps only: after an automatic shift the next green is live at once
     if (grade !== 'missed' && grade !== 'assist') this.lastShiftT = this.t;
-    const rec: ShiftRecord = { t: this.t, into: r.gear, grade, rpm: f, cost: this.pendingCost + r.cut - cleanS, v: r.v }; // v: 1.17 telemetry
+    const rec: ShiftRecord = { t: this.t, into: r.gear, grade, rpm: f, cost: this.pendingCost + r.cut - cleanS, v: r.v, lim, inGear, ...(age !== undefined ? { age } : {}), ...(ms !== undefined ? { ms } : {}) }; // v: 1.17 telemetry; ms, lim, inGear: 1.26
     this.pendingCost = 0;
     this.shiftLog.push(rec);
     this.lastShift = rec;
     this.gearEvent('up', r.gear - 1, r.gear, grade, grade === 'missed' || grade === 'assist');
+  }
+
+  /** 1.26 Run It Back: how far outside the green window a player's shift landed, in ms (see ShiftRecord.ms). Early:
+   *  the time the needle still needed to reach the window, at its current speed. Late or missed: the time since the
+   *  window last showed green (or, when it never did, the time on the limiter). */
+  private shiftMs(r: Racer, grade: ShiftGrade, f: number): number | undefined {
+    const a = this.attempt;
+    if (grade === 'clean' || grade === 'assist') return 0;
+    if (grade === 'early') return this.fRate > 1e-3 && a.band[0] > f ? -Math.round(((a.band[0] - f) / this.fRate) * 1000) : undefined;
+    if (a.gear === r.gear && (a.greenT ?? -1) >= 0) return Math.max(1, Math.round((this.t - a.greenT!) * 1000));
+    return r.limiterT > 0 ? Math.max(1, Math.round(r.limiterT * 1000)) : undefined;
   }
 
   /** The gear a braking zone ends in: walk down from the current gear while the bend's speed would leave the higher
@@ -805,6 +846,30 @@ export class RaceSim {
       case 'clean': if (f >= lo + (hi - lo) * 0.8) this.upshift(r, 'clean'); break;
       case 'early': if (f >= lo - 0.1) this.upshift(r, 'early'); break;
       case 'ordinary': if (r.limiterT >= SHIFT.ordinaryDelay) this.upshift(r, 'late'); break;
+      case 'replay': {
+        // 1.26: the recorded run's own shifts, each at the same moment relative to what the driver saw: the same
+        // time after the green first showed (or on the limiter, or — before any green — at the same revs and time in
+        // gear); the one being fixed is taken clean, like the `clean` policy
+        const rp = this.setup.replay;
+        const k = this.shiftLog.length;
+        const rec = rp?.shifts[k];
+        // (a shift recorded out of another gear waits: the driver did not shift in this one, so only the box's own
+        // limiter fallback can, as in a live race)
+        if (!rec || rec.into !== r.gear + 1) { if (r.limiterT >= (d.autoS ?? SHIFT.autoDelay)) this.upshift(r, 'missed'); }
+        else if (k === rp!.fix) {
+          // the fixed shift: on the green, as quickly after it shows as this driver's own clean shifts (else, with no
+          // green showing, where the `clean` policy would)
+          const a = this.attempt;
+          if (a.gear === r.gear && (a.greenOn ?? -1) >= 0) { if (this.t - a.greenOn! >= (rp!.fixAge ?? 0) - 1e-9 && a.cue === 'green') this.upshift(r, 'clean'); }
+          else if (f >= lo + (hi - lo) * 0.8) this.upshift(r, 'clean');
+        }
+        else if ((rec.lim ?? 0) > 0) { if (r.limiterT >= rec.lim! - 1e-9) this.upshift(r, rec.grade); }
+        else if (rec.age !== undefined) {
+          const a = this.attempt;
+          if (a.gear === r.gear && (a.greenOn ?? -1) >= 0 && this.t - a.greenOn! >= rec.age - 1e-9) this.upshift(r, rec.grade);
+        } else if (f >= rec.rpm - 1e-9 && this.t - r.gearT >= (rec.inGear ?? 0) - 1e-9) this.upshift(r, rec.grade);
+        break;
+      }
       default: if (r.limiterT >= (d.autoS ?? SHIFT.autoDelay)) this.upshift(r, 'missed');
     }
   }
@@ -947,6 +1012,7 @@ export class RaceSim {
         (r.splitV ??= []).push(r.v);
       }
     }
+    if (r.isPlayer && this.t60 === null && r.v >= 26.8224) this.t60 = this.t + dt; // 1.26: 0-60 mph
     if (r.x >= this.length) {
       const frac = (this.length - prevX) / Math.max(1e-9, r.x - prevX);
       r.finishTime = this.t + dt * frac;
@@ -1016,7 +1082,8 @@ export class RaceSim {
       topSpeed: p.peak, shiftLoss: null, boostLoss: null, coach: null,
       eventId: this.setup.eventId, perfectLaunch: this.perfectLaunch(), launchControl: !!p.lc, trace: [...this.trace],
       boosts: this.boostLog.map((b) => ({ t: b.t, v: b.v, perfect: b.perfect })), // 1.17 Car Mastery telemetry
-      boostLog: this.boostLog.map((b) => ({ t: b.t, perfect: b.perfect, ...(b.seg !== undefined ? { seg: b.seg } : {}), ...(b.late ? { late: true } : {}) })), // 1.17 telemetry (finish reasons)
+      boostLog: this.boostLog.map((b) => ({ t: b.t, perfect: b.perfect, ...(b.seg !== undefined ? { seg: b.seg } : {}), ...(b.late ? { late: true } : {}), ...(b.ms !== undefined ? { ms: b.ms } : {}) })), // 1.17 telemetry (finish reasons; + 1.26 ms)
+      t60: this.t60,
     };
     if (this.setup.analysis !== false && p.finishTime !== null) this.analyse(out, place > 1 ? st[place - 2] : null);
     return out;
@@ -1047,6 +1114,37 @@ export class RaceSim {
       sim.step();
     }
     return sim.player.finishTime;
+  }
+
+  /**
+   * 1.26 Run It Back: a controlled comparison. Replays this run's own inputs (each shift at the same point, each nitro
+   * tap on the same step, same seed, rivals and build) twice: as driven, and with shift `fix` (its index in the shift
+   * log) taken clean. Both are replays, so the difference is that one change. `exact`: the as-driven replay finished
+   * within 5 ms of the real run (only then may a caller trust the replay's standings).
+   */
+  whatIfShift(fix: number): WhatIf | null {
+    if (this.player.finishTime === null || fix < 0 || fix >= this.shiftLog.length) return null;
+    // the fix: as quickly after the green as this run's own clean shifts (their median), else a frame after it shows
+    const ages = this.shiftLog.filter((s) => s.grade === 'clean' && s.age !== undefined).map((s) => s.age!).sort((a, b) => a - b);
+    const fixAge = ages.length ? ages[Math.floor(ages.length / 2)] : RACE.dt;
+    const base = this.replayRun();
+    const fixed = this.replayRun(fix, fixAge);
+    if (!base || !fixed) return null;
+    return { fix, base: base.t, fixed: fixed.t, gain: base.t - fixed.t, exact: Math.abs(base.t - this.player.finishTime) < 0.005, place: fixed.place, field: fixed.field };
+  }
+
+  private replayRun(fix?: number, fixAge?: number): { t: number; place: number; field: { id: string; t: number | null }[] } | null {
+    const shifts = this.shiftLog.map((s) => ({ ...s }));
+    const sim = new RaceSim({ ...this.setup, shift: 'replay', replay: { shifts, fix, fixAge }, analysis: false, launch: this.player.lc ? 'perfect' : 'none' });
+    let k = 0;
+    while (!sim.done) {
+      while (k < this.nitroTaps.length && this.nitroTaps[k] <= sim.steps) { sim.tapNitro(); k++; }
+      sim.step();
+    }
+    const t = sim.player.finishTime;
+    if (t === null) return null;
+    const st = sim.standings();
+    return { t, place: st.indexOf(sim.player) + 1, field: st.map((r) => ({ id: r.id, t: r.finishTime })) };
   }
 
   private analyse(out: RaceOutcome, ahead: Racer | null) {
@@ -1088,6 +1186,10 @@ export class RaceSim {
 
 const GEAR_NAME = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 const PART_NAME = { engine: 'Engine', tires: 'Tires', turbo: 'Turbo' } as const;
+
+/** 1.26 Run It Back: one controlled comparison (RaceSim.whatIfShift). Times in seconds; `gain` > 0: the clean shift
+ *  was quicker. `place` and `field`: the fixed replay's finishing order (player id 'player'). */
+export interface WhatIf { fix: number; base: number; fixed: number; gain: number; exact: boolean; place: number; field: { id: string; t: number | null }[] }
 
 /** One actionable reason: the biggest of shifting, boost timing, or the build (when skill would not have closed it). */
 export function coachFor(o: RaceOutcome, behind: number | null, worst: ShiftRecord | null): Coach | null {

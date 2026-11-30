@@ -22,6 +22,8 @@ import { openFitParts } from './fit';
 import { RaceScreen } from './raceScreen';
 import { openPitSetup } from './pitSetup';
 import { rivalRunsSection } from './rivalRuns';
+import { needsIntro, nextRivalCard, openChapterIntro } from './chapters'; // 1.26 Rival Chapters
+import { specCard } from './spec'; // 1.26 Spec Challenge
 import { jobBoardSection } from './jobs';
 import type { CarId } from '../data/tables';
 import { competitionSummary, currentGoal, type GoalAction } from './contracts';
@@ -51,11 +53,8 @@ function competitionStrip(s: GameState, jump: (eventId: string) => void): HTMLEl
   if (c.ladder) items.push(h('div', { class: 'cs-item ladder' }, h('small', {}, c.ladder.label ?? 'Rival ladder'),
     h('b', { class: 'num' }, `${c.ladder.position}/${c.ladder.total}`),
     h('span', { class: 'cs-pips', 'aria-hidden': 'true' }, ...Array.from({ length: Math.min(12, c.ladder.total) }, (_, i) => h('i', { class: i < c.ladder!.position ? 'on' : '' })))));
-  if (c.nextRival) {
-    const nr = c.nextRival;
-    items.push(h(nr.eventId ? 'button' : 'div', { class: `cs-item next${nr.ready ? ' ready' : ''}`, ...(nr.eventId ? { onclick: () => jump(nr.eventId!), 'aria-label': `Next rival ${nr.name}${nr.prize ? `, prize ${nr.prize}` : ''}. Show the race` } : {}) },
-      h('small', {}, nr.ready ? 'Next rival · ready' : 'Next rival'), h('b', {}, nr.name), nr.prize ? h('span', { class: 'cs-prize' }, nr.prize) : null));
-  }
+  // 1.26: the next rival (and its prize) moved to the Next rival card at the top of the page (src/ui/chapters.ts)
+  void jump;
   if (c.series) items.push(h('div', { class: 'cs-item series' }, h('small', {}, c.series.name), h('b', { class: 'num' }, `Round ${c.series.round}/${c.series.of}`),
     c.series.points !== undefined ? h('span', {}, `${c.series.points} pts${c.series.leader ? ` · leader ${c.series.leader}` : ''}`) : null));
   if (c.ghost && (c.ghost.text || c.ghost.best)) items.push(h('div', { class: 'cs-item cs-ghost' }, h('small', {}, 'Best vs ghost'),
@@ -349,7 +348,12 @@ export class RaceView implements View {
     const eventsBtn = h('button', { class: 'btn rm-events-go', 'aria-label': `Events: ${open} open, ${toWin} still to win. Pick a race and sort by cash or Rep`, onclick: () => { this.setPage('events'); } },
       icon('race'), h('span', { class: 'stack' }, 'Events', h('small', {}, `${open} open · ${toWin} to win${forGoal ? ` · ◆ ${forGoal} for your goal` : ''}`)),
       h('span', { class: 'rm-chev', 'aria-hidden': 'true' }));
-    const homeOut: HTMLElement[] = [h('div', { class: 'rm-choices' }, quickCard, eventsBtn)];
+    const homeOut: HTMLElement[] = [];
+    // 1.26 one clear entry point for rivals, at the top: the next Rival Chapter race (Practice / Race) or the route's next rival
+    try { const nr = nextRivalCard(this.app); if (nr) { nr.dataset.jump = 'rival'; homeOut.push(nr); } } catch (err) { console.warn('nextRivalCard failed', err); }
+    homeOut.push(h('div', { class: 'rm-choices' }, quickCard, eventsBtn));
+    // 1.26 Spec Challenge: this week's loaner challenge, right under the two choices (Quick Race stays one tap)
+    try { homeOut.push(specCard(this.app)); } catch (err) { console.warn('specCard failed', err); }
     // 1.16 Race Weekends (feature UI): right under the two choices
     try { const wk = weekendCard(this.app); if (wk) homeOut.push(wk); } catch (err) { console.warn('weekendCard failed', err); }
     const goalStrip = this.goalStrip(qe.id);
@@ -543,10 +547,36 @@ export class RaceView implements View {
     });
   }
 
-  /** A Rival Run: the run's car rule, cap and nitro are applied by the game; the result card offers a fast retry. */
-  startRivalRun(runId: string, car: CarId) {
+  /** 1.26 Rival Chapters: a chapter race, with its intro card first the first time (Practice: wider boost zones, nothing
+   *  counted). */
+  startChapter(runId: string, car: CarId, opts: { practice?: boolean; skipIntro?: boolean } = {}) {
     if (this.app.busy) return;
-    const setup = this.app.game.startRivalRun(runId, car);
+    if (!opts.skipIntro && !opts.practice && needsIntro(this.app.game.state, runId)) {
+      openChapterIntro(this.app, runId, car, (practice) => this.startRivalRun(runId, car, { practice }));
+      return;
+    }
+    this.startRivalRun(runId, car, { practice: opts.practice });
+  }
+
+  /** 1.26 Spec Challenge: the loaner run (same car and setup for every save); its result card retries in one tap. */
+  startSpec(id: string) {
+    if (this.app.busy) return;
+    const setup = this.app.game.startSpec(id);
+    if (!setup) return;
+    this.app.busy = true;
+    const rs = new RaceScreen(this.app, setup, this.app.game.pendingRaceId!, () => {
+      this.app.busy = false;
+      fadeRemove(rs.el);
+      this.app.views[this.app.route].show();
+      this.app.guide?.update();
+    });
+    this.app.root.append(rs.el);
+  }
+
+  /** A Rival Run: the run's car rule, cap and nitro are applied by the game; the result card offers a fast retry. */
+  startRivalRun(runId: string, car: CarId, opts: { practice?: boolean } = {}) {
+    if (this.app.busy) return;
+    const setup = this.app.game.startRivalRun(runId, car, undefined, opts);
     if (!setup) return;
     this.app.busy = true;
     const rs = new RaceScreen(this.app, setup, this.app.game.pendingRaceId!, () => {
@@ -571,9 +601,10 @@ export class RaceView implements View {
   startQuickRace() { this.startLive(this.quickEvent().id, { quick: true }); }
 
   /** Race the same event again in the same mode (the result card's Rematch, the pause menu's Restart). */
-  rematch(id: string) { this.startLive(id, { quick: this.lastStart?.id === id && this.lastStart.quick }); }
+  /** [runback 1.26] `same`: a same-conditions rematch (the given seed again when `sameAs` comes up). */
+  rematch(id: string, same?: { sameSeed: number; sameAs: string }) { this.startLive(id, { quick: this.lastStart?.id === id && this.lastStart.quick, ...same }); }
 
-  startLive(id: string, opts: { quick?: boolean } = {}) {
+  startLive(id: string, opts: { quick?: boolean; sameSeed?: number; sameAs?: string } = {}) {
     if (this.app.busy) return;
     // A class meet recommended for an earlier car switches to that car first (never for a Quick Race: it picks a race
     // the car you drive can enter).
@@ -582,7 +613,7 @@ export class RaceView implements View {
       this.app.game.setActiveCar(u.switchCar);
       this.app.toast(`Racing the ${carById(u.switchCar).model} for ${eventById(id).name}`);
     }
-    const setup = this.app.game.startRace(id);
+    const setup = this.app.game.startRace(id, undefined, { sameSeed: opts.sameSeed, sameAs: opts.sameAs }); // [runback]
     if (!setup) return;
     const base = eventById(id).heatOf ?? id;
     this.lastStart = { id: base, quick: !!opts.quick };

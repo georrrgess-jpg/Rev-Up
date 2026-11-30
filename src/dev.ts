@@ -8,6 +8,8 @@ import { ENABLED_CARS, EVENTS, PRINTER_INTERVAL_S, SIG_DROP, type Family } from 
 import { SIGS, SIG_IDS, type SigId } from './data/signature';
 import { carStages } from './core/progression';
 import { MORE_EVENTS } from './data/moreRaces'; // 1.23 ?dev=sxraces
+import { MASTERY } from './data/mastery'; // 1.26 ?dev=looks
+import { tierReward } from './core/mastery';
 
 function fill(s: GameState, list: [Family, number][]) {
   s.board = s.board.map(() => null);
@@ -21,12 +23,28 @@ function fill(s: GameState, list: [Family, number][]) {
 
 export function applyPreset(game: Game, preset: string) {
   if (preset === 'partsmix') applyPreset(game, 'shelf'); // builds on the 'shelf' save
+  if (preset === 'parts26') applyPreset(game, 't8ironhorse'); // 1.26 Parts Counter: builds on the 't8ironhorse' save
   if (preset === 'sigs') applyPreset(game, 'shelf'); // 1.21 builds on the 'shelf' save
   if (preset === 'beyond') applyPreset(game, 'tempest'); // 1.22 builds on the 'tempest' save
   if (preset === 'sx') applyPreset(game, 'tempest'); // 1.23 builds on the 'tempest' save
   if (preset === 'sxraces') applyPreset(game, 'tempest'); // 1.23 more races: the 'tempest' save with every side race still to win
+  if (preset === 'looks') applyPreset(game, 'tempest'); // 1.26 Custom Garage: builds on the 'tempest' save
+  if (preset === 'runback') applyPreset(game, 'late'); // 1.26 Run It Back: builds on the 'late' save
+  if (preset === 'chapters') applyPreset(game, 'late'); // 1.26 Rival Chapters + Spec Challenge: builds on the 'late' save
   game.transact((s) => {
     switch (preset) {
+      // 1.26 Rival Chapters + Spec Challenge (RACEFLOW): the 'late' Ironhorse save with the Scrapyard chapter won, the
+      // Suburbs chapter at its finale (race-2 part picked) and the Coast chapter on race 2 (lost twice: the help shows),
+      // its intro card still to see; a bronze on this week's Spec Challenge
+      case 'chapters': {
+        const won = { tries: 2, best: 20, bestGap: 0.25, done: true, claimed: true };
+        s.rivalRuns = { 'ch-bolt-1': won, 'ch-bolt-2': won, 'ch-bolt-3': won, 'ch-zoe-1': won, 'ch-zoe-2': won, 'ch-hank-1': won,
+          'ch-hank-2': { tries: 2, best: 24.1, bestGap: -0.31, done: false, claimed: false } };
+        s.chapters = { picks: { 'ch-bolt': 'tires', 'ch-zoe': 'turbo' }, seen: ['ch-bolt-1', 'ch-bolt-2', 'ch-bolt-3', 'ch-zoe-1', 'ch-zoe-2', 'ch-hank-1'] };
+        s.tune = { ...s.tune, beater: 1 };
+        s.spec = { 'spec-scamp': { tries: 3, best: 26.61, medal: 1, paid: 1 } };
+        break;
+      }
       case 'beater-ready':
         s.rep = 44;
         fill(s, [['tires', 2], ['tires', 2], ['engine', 2], ['turbo', 1]]);
@@ -235,6 +253,26 @@ export function applyPreset(game: Game, preset: string) {
       // 1.21 Signature parts: all fifteen on the board at mixed tiers and qualities (a same-signature pair, a plain part
       // that feeds one, two different signatures of one tier side by side), more in the rack and Parts Storage, three
       // fitted to the Corvo Rally (cap T8), and the collection complete.
+      // 1.26 Parts Counter: a midgame save with T8 parts its cars can't run in full — the Altamar GT (cap T6) just bought,
+      // on a T5 Engine / T4 Turbo / T4 Tires build; Storage holds a T8 Engine, a T8 Tires and a T7 Turbo (kept for later
+      // cars), a T6 Engine that fits, and low-tier parts; a T8 Engine on the bench too. The counter sells up to T5 here
+      // (T6 is the next car's keystone tier, merged), so a swap gives T5: "T8 Engine → T5 Turbo for the Altamar GT".
+      // 40 scrap and $900: a T5 catalog part (64 scrap / $1,200 list) is a race or two away, so a pin has a purpose.
+      case 'parts26': {
+        s.owned = ['junker', 'beater', 'hothatch', 'muscle', 'tourer']; s.activeCar = 'tourer'; s.revealed = [...s.owned];
+        s.rep = 2600; s.cash = 900; s.scrap = 40;
+        s.events['coast-crown'] = { wins: 1, starts: 2, bestPlace: 1, bestTime: 24 };
+        s.stagesPaid = ENABLED_CARS.filter((c) => s.owned.includes(c.id)).flatMap((c) => carStages(c).map((d) => d.key));
+        s.upgrades = { ...s.upgrades, storage: 2 };
+        s.shelf = ([['engine', 8], ['tires', 8], ['turbo', 7], ['engine', 6], ['tires', 5], ['turbo', 3], ['engine', 2], ['tires', 2]] as [Family, number][])
+          .map(([f, t]) => ({ id: s.nextPartId++, f, t, q: 'std' as const }));
+        const mk = (f: Family, t: number): Part => ({ id: s.nextPartId++, f, t, q: 'std' });
+        const all = (t: number) => ({ engine: mk('engine', t), turbo: mk('turbo', t), tires: mk('tires', t) });
+        s.installed = { ...s.installed, junker: all(2), beater: all(3), hothatch: all(4), tourer: { engine: mk('engine', 5), turbo: mk('turbo', 4), tires: mk('tires', 4) } };
+        s.favorites = [];
+        s.partPin = null;
+        break;
+      }
       case 'sigs': {
         s.owned = ['junker', 'beater', 'hothatch', 'muscle', 'tourer', 'tuner', 'super', 'rally']; s.activeCar = 'rally'; s.revealed = [...s.owned];
         s.crafted = [...new Set([...s.crafted, 'engine:6', 'tires:6', 'turbo:7', 'tires:8', 'engine:8'])];
@@ -313,6 +351,22 @@ export function applyPreset(game: Game, preset: string) {
         s.stagesPaid = [...new Set([...(s.stagesPaid ?? []), ...ENABLED_CARS.filter((c) => s.owned.includes(c.id)).flatMap((c) => carStages(c).map((d) => d.key))])];
         break;
       }
+      // 1.26 Custom Garage: the 'tempest' save with a few colours, rims, a livery and wings owned; the Tempest at Silver
+      // mastery (Bronze and Silver pieces earned, Gold up still to earn) wearing Look A, and a second look ("Night Run")
+      // saved with a different paint, rims, accent and wing
+      case 'looks': {
+        s.pendingReveal = null; s.revealed = [...s.owned]; s.cash = 12000; s.activeCar = 'tempest';
+        for (const id of ['paint:signal', 'paint:midnight', 'paint:safety', 'wheel:fivespoke', 'wheel:dish', 'livery:stripes', 'material:metallic:tempest', 'kit:spoiler:gt', 'kit:spoiler:ducktail', 'kit:skirts:street'])
+          if (!(s.owns ??= []).includes(id)) s.owns.push(id);
+        const mp = MASTERY.tempest!;
+        const tiers = ['bronze', 'silver'] as const;
+        s.masteryPath = { cars: { ...(s.masteryPath?.cars ?? {}), tempest: { p: {}, done: mp.steps.filter((st) => (tiers as readonly string[]).includes(st.tier)).map((st) => st.id), tiers: [...tiers] } } };
+        for (const t of tiers) for (const it of tierReward('tempest', t).items) if (!s.owns.includes(it.id)) s.owns.push(it.id);
+        s.paints.tempest = '#c8231f';
+        s.style.tempest = { wheel: 'fivespoke', livery: 'stripes', kit: { spoiler: 'gt', badge: 'm-tempest' } };
+        s.looks = { tempest: { active: 0, names: ['Street', 'Night Run'], saved: [null, { paint: '#1b2b57', style: { wheel: 'dish', material: 'metallic', accent: '#36f0d0', kit: { spoiler: 'ducktail', skirts: 'street' } } }] } };
+        break;
+      }
       // 1.21 the first signature drop: the Corsa Rojo owned, the pity counter one short, a printer crate seconds away
       case 'sigfirst': {
         s.owned = ['junker', 'beater']; s.activeCar = 'beater'; s.revealed = [...s.owned];
@@ -322,6 +376,13 @@ export function applyPreset(game: Game, preset: string) {
         s.crates = [];
         s.printerS = PRINTER_INTERVAL_S[0] - 3;
         s.sig = { found: [], pity: SIG_DROP.pity - 1, rng: 7 };
+        break;
+      }
+      // 1.26 Run It Back: a midgame player past the first races, every Suburbs sprint open (race one, lose it, read the
+      // observation, open the timing slip, rematch with the same rivals)
+      case 'runback': {
+        s.stats.races = Math.max(s.stats.races, 24); s.stats.milestones.firstMerge ??= 1; s.tips = { ...s.tips, nitro: true };
+        s.splitBest = {};
         break;
       }
       case 'offline':

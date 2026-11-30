@@ -13,7 +13,8 @@ import { DownshiftRecord, GearEvent, RaceOutcome, RaceSetup, RaceSim, ShiftRecor
 import { drivetrainFor } from '../data/drivetrain';
 import { mph } from '../core/units';
 import type { TestProbe } from '../core/testDrive';
-import { RunChanges, RunSummary, compareRuns, summarize } from '../core/runReport';
+import { RunChanges, RunSummary, SplitBest, compareRuns, observeRun, readSplitBest, summarize, timingSlip } from '../core/runReport';
+import { slipBlock } from './runBack'; // 1.26 Run It Back
 import { competitionSummary } from '../core/circuit';
 import { Gauge, ShiftCue, gaugeRange } from './raceGauge';
 import { raceDelta } from './clusterModel';
@@ -192,6 +193,10 @@ export class RaceScreen {
   private assistTold = false;
   private missTold = false;
   private outcome: RaceOutcome | null = null;
+  /** 1.26 Run It Back: the finished copy of the race (for the controlled what-if replays) and your best splits here
+   *  in this car from before this race (the timing slip's "vs best"). */
+  private finSim: RaceSim | null = null;
+  private bestSplits: SplitBest | null = null;
   private lastFrameDt = 0;
   private closed = false;
   private look: Look;
@@ -233,7 +238,7 @@ export class RaceScreen {
     const teachLaunch = this.sim.hasLaunchControl && !app.game.state.stats.milestones['cx:launch-control'];
     this.countdown = this.reduced ? 1.2 : quick && !teachLaunch ? 1.6 : 2.4;
     const ev0 = eventById(setup.eventId);
-    this.ghost = keepsGhost(ev0) && !app.game.rivalRunName && !this.test ? readGhost(app.game.state, ev0.id) : null;
+    this.ghost = app.game.specGhost ?? (keepsGhost(ev0) && !app.game.rivalRunName && !this.test ? readGhost(app.game.state, ev0.id) : null); // [raceflow 1.26] a Spec Challenge races its gold ghost
     this.rivalsAudio = new RivalAudio(this.sim);
     this.countdown0 = this.countdown;
     this.look = sceneLook(this.sim.track.theme, this.sim.track.id);
@@ -686,8 +691,10 @@ export class RaceScreen {
     this.shiftBtn.classList.remove('soon', 'green', 'late');
     // Finish an off-screen copy for the real result, and commit now so closing the page cannot lose or
     // double the payout. The visible race keeps running so the crossing and the rivals' arrival are seen.
-    const outcome = this.sim.clone().finish();
+    const fin = this.sim.clone();
+    const outcome = fin.finish();
     this.outcome = outcome;
+    this.finSim = fin;
     if (this.test) {
       // a test run: nothing is committed or paid; the run's own time is the result
       this.rivalsAudio.stop();
@@ -703,6 +710,7 @@ export class RaceScreen {
     const bestBefore = this.app.game.state.events[this.setup.eventId]?.bestTime ?? null;
     this.changes = rival ? null : compareRuns(sum, lastRuns.get(`${this.setup.eventId}:${sum.car}`) ?? null, bestBefore);
     if (!rival) lastRuns.set(`${this.setup.eventId}:${sum.car}`, sum);
+    this.bestSplits = readSplitBest(this.app.game.state, this.setup.eventId, this.setup.player.car);
     const committed = this.app.game.commitRace(this.raceId, outcome);
     this.result = committed ?? this.app.game.state.lastResult;
     // the Circuit side (ghost, ladder, series and milestone prizes), once per race, right after its commit
@@ -723,10 +731,31 @@ export class RaceScreen {
     this.hum.stop();
     music.play('results', { won: this.outcome?.place === 1 });
     if (!r) { this.close(); return; }
-    const card = resultCard(this.app, r, { onClose: () => this.close(), onRetry: (id) => this.retry(id), extras: this.resultExtras(), outcome: this.outcome ?? undefined /* [raceflow] finish reason */ });
+    const card = resultCard(this.app, r, { onClose: () => this.close(), onRetry: (id) => this.retry(id), extras: this.resultExtras(), outcome: this.outcome ?? undefined /* [raceflow] finish reason */, runBack: this.runBack() });
     const wrap = h('div', { class: 'result' }, card);
     this.el.append(wrap);
     (card.querySelector('.btn.primary') as HTMLButtonElement).focus({ preventScroll: true });
+  }
+
+  /** 1.26 Run It Back: the observation (telemetry, and time only from a controlled replay), the timing slip, and the
+   *  same-conditions rematch (this race's seed again). Never breaks the result card. */
+  private runBack(): NonNullable<Parameters<typeof resultCard>[2]['runBack']> | undefined {
+    const o = this.outcome;
+    if (!o || o.playerTime === null) return undefined;
+    let observation: string | null = null;
+    let slip: HTMLElement | null = null;
+    try { observation = observeRun(o, this.finSim)?.text ?? null; } catch (err) { console.warn('observeRun failed', err); }
+    try {
+      const car = this.setup.player.car;
+      const ghost = this.ghost ? `Ghost: your best ${this.ghost.t.toFixed(2)} s runs beside you on this time trial.`
+        : this.circuit?.newGhost ? 'Ghost saved: race it next time — it runs beside you.' : null;
+      slip = slipBlock(timingSlip(o, this.bestSplits, this.sim.track.segments), {
+        ghost,
+        onTest: this.app.game.state.owned.includes(car) ? () => { this.close(); void import('./testDrive').then((m) => m.openTestDrive(this.app, { car })); } : undefined,
+      });
+    } catch (err) { console.warn('timing slip failed', err); }
+    const seed = this.setup.seed, eventId = this.setup.eventId;
+    return { observation, slip, onRematchSame: this.app.game.rivalRunName ? undefined : () => this.retry(eventId, seed) };
   }
 
   /** Rows the race screen adds to the result card (owned by the race workstream). */
@@ -755,11 +784,12 @@ export class RaceScreen {
     }
   }
 
-  private retry(eventId: string) {
+  /** `sameSeed` (1.26): a same-conditions rematch — this race's seed again, so the same rivals and the same start. */
+  private retry(eventId: string, sameSeed?: number) {
     const app = this.app;
     this.close();
     if (app.game.state.pendingReveal) return; // reveal takes priority
-    (app.views.race as RaceView).rematch(eventById(eventId).heatOf ?? eventId); // a knockout heat restarts through its event; [raceflow] same mode (Quick Race stays Quick Race)
+    (app.views.race as RaceView).rematch(eventById(eventId).heatOf ?? eventId, sameSeed !== undefined ? { sameSeed, sameAs: eventId } : undefined); // a knockout heat restarts through its event; [raceflow] same mode (Quick Race stays Quick Race)
   }
 
   private updateHud(force = false) {
@@ -1011,11 +1041,11 @@ export class RaceScreen {
       const gy = roadTop + (lane + 0.85) * laneH;
       const sx = (gx - camX) * ppm - len;
       if (sx < W + 10 && sx + len > -10) {
-        ctx.globalAlpha = 0.36;
+        ctx.globalAlpha = 0.26; // 1.26: faint, so it never competes with the cars or the shift cue
         drawCar(ctx, g.car, sx, gy, len, { paint: '#bfefff', trim: '#4fb8d8', wheelAngle: gx / 0.31, detail: false, cache: true });
         ctx.globalAlpha = 1;
         ctx.font = `800 ${Math.round(12 * this.dpr)}px Barlow, system-ui`;
-        ctx.fillStyle = 'rgba(191,239,255,0.9)';
+        ctx.fillStyle = 'rgba(191,239,255,0.7)';
         ctx.fillText('BEST', sx + len * 0.4, gy - (len / carLengthM(g.car)) * 1.7);
       }
     }

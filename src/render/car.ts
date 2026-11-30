@@ -594,6 +594,8 @@ export interface CarStyle {
   kit?: Kit;
   /** 1.18 Mastery Tiers: the car's highest mastery tier reached (the badge's metal, the showroom's Legend aura). */
   tier?: Tier;
+  /** 1.26 Custom Garage: the accent colour, drawn in place of the car's trim colour (stripes, wheel centres, details). */
+  accent?: string;
 }
 
 /** Liveries: graphics drawn over any car's paint, coloured to contrast with it. Catalogue/prices live in STYLE_ITEMS. */
@@ -3860,7 +3862,7 @@ export function drawCar(ctx: CanvasRenderingContext2D, id: CarId | string, x: nu
   const d = styledDef(id, o.style);
   const g = geometry(id);
   const paint = hexOf(o.paint);
-  const trim = hexOf(o.trim ?? lit(paint, -0.4));
+  const trim = hexOf(o.style?.accent ?? o.trim ?? lit(paint, -0.4)); // 1.26 the look's accent colour
   const detail = o.detail ?? w >= 140;
   if (o.cache && !o.silhouette && !o.cover) return drawCached(ctx, id, x, y, w, o, paint, trim);
   ctx.save();

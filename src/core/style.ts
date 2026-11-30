@@ -10,6 +10,7 @@ export function carStyle(s: GameState, car: CarId): CarStyle {
   const st = s.style?.[car];
   const out: CarStyle = st ? { wheel: st.wheel as WheelSetId | undefined, material: st.material as PaintMaterial | undefined, restore: st.restore, livery: st.livery } : {};
   if (st?.kit && Object.keys(st.kit).length) out.kit = { ...st.kit }; // 1.15 body kit
+  if (st?.accent) out.accent = st.accent; // 1.26 Custom Garage: the accent colour
   const mt = s.masteryPath?.cars?.[car]?.tiers; // 1.18 Mastery Tiers: the badge's metal, the Legend aura
   if (mt?.length) out.tier = mt[mt.length - 1];
   const cc = s.concours?.[car];
@@ -135,7 +136,7 @@ export function applyKit(s: GameState, car: CarId, slot: KitSlot, value: string 
 export function resetLook(s: GameState, car: CarId): GameEvent[] {
   if (!s.owned.includes(car)) return [{ type: 'invalid', reason: 'Not available' }];
   const st = s.style[car];
-  if (st) for (const k of ['kit', 'wheel', 'livery', 'material'] as const) Reflect.deleteProperty(st, k);
+  if (st) for (const k of ['kit', 'wheel', 'livery', 'material', 'accent'] as const) Reflect.deleteProperty(st, k);
   Reflect.deleteProperty(s.paints, car);
   return [];
 }

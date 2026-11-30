@@ -33,7 +33,9 @@ import { openTestDrive, type TestDriveOpts } from './testDrive'; // 1.10 Test & 
 import { openBuilds } from './projects';
 import { openCustomize } from './customize'; // 1.15 Sound & Style
 import { overSteps, partOnCar } from '../core/overbuilt'; // Parts Progression: over-cap parts are Overbuilt
-import { capGoal } from '../core/shelf';
+import { capGoal, filterCounts } from '../core/shelf';
+import { partPinView } from '../core/scrapUse'; // 1.26 Parts Counter
+import { openShelf } from './shelf'; // 1.26 Parts Counter: Storage seen from this car
 import { goalOptions } from '../core/goals';
 import * as P from '../core/progression';
 import { partLabel } from '../core/partLabel'; // 1.21 one name per part (signature parts named)
@@ -355,6 +357,21 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       previewEngine(car, eng?.t ?? 0, { quality: eng?.q ?? 'std', turboTier: tur?.t ?? 0, turboQuality: tur?.q, transTier: (pv?.f === 'transmission' ? pv : fit.transmission)?.t ?? 0, tune: s.tune?.[car] ?? 0 });
     };
 
+    /** 1.26 Parts Counter: Storage seen from this car, one tap away (opens on "Fits this car"), and the pinned part. */
+    const storageStrip = (s: GameState): HTMLElement => {
+      const n = filterCounts(s, car);
+      const pin = partPinView(s);
+      const mine = pin && pin.car === car && !pin.done ? pin : null;
+      const model = carById(car).model;
+      return h('div', { class: 'pc-strip' },
+        h('div', { class: 'grow' },
+          h('div', { class: 't' }, mine ? h('span', { class: 'pc-pin-k' }, 'Pinned') : null, mine ? mine.title : `Parts Storage · ${n.fits} fit this car`),
+          h('div', { class: 'd' }, mine ? mine.progress : n.all ? `${n.all} stored${n.higher ? ` · ${n.higher} above the ${model}'s cap: swap one for a part it can use` : ''}` : 'Nothing stored · the scrap catalog sells one part per slot')),
+        h('div', { class: 'pc-acts' }, h('button', {
+          class: 'btn sm', 'aria-label': `Open Parts Storage on the parts that fit your ${model}`,
+          onclick: () => openShelf(app, { car, filter: 'fits', onChange: () => { if (body.isConnected) { build(); draw(); } } }),
+        }, mine ? 'Storage' : 'Fits this car')));
+    };
     const partsPanel = (s: GameState): (HTMLElement | null)[] => {
       const cls = carWithCap(s, car);
       const lo = computeLoadout(s, car);
@@ -435,6 +452,7 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       return [
         famTabs(),
         fittedRow,
+        storageStrip(s),
         sigLook?.x ? sigCard(sigLook) : null,
         overNote,
         h('h3', {}, `${FAMILIES[fam].plural} you own`),

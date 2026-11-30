@@ -8,7 +8,7 @@ import { sfx } from '../audio';
 import { previewFitted } from '../audio-api'; // hear the Tune-up
 import * as B from '../core/board';
 import { computeLoadout } from '../core/loadout';
-import { scrapUse } from '../core/scrapUse'; // 1.17 the main use of scrap
+import { partPinView, scrapCatalog, scrapUse } from '../core/scrapUse'; // 1.17 the main use of scrap · 1.26 the scrap catalog
 import * as P from '../core/progression';
 import type { GameState, Part } from '../core/state';
 import { mph } from '../core/units';
@@ -244,8 +244,16 @@ export function openShop(app: App, focusFamily?: Family, opts: ShopTab | ShopOpt
           h('div', { class: 'grow' }, h('div', { class: 't' }, `Best use · ${use.text}`), h('div', { class: 'd' }, use.why)),
           use.kind === 'order' ? scrapBtn(use.cost, use.afford ? 'Order' : `${fmt(use.cost)}`, () => { const ev = game.scrapOrder(use.family, use.tier); if (ev.some((e) => e.type === 'place')) app.toast(`T${use.tier} ${FAMILIES[use.family].name} is on your bench · −${use.cost} scrap`); else if (!ev.some((e) => e.type === 'invalid')) app.toast(`T${use.tier} ${FAMILIES[use.family].name} is first in the crate queue — make room on the bench`); }, `${use.text} for ${use.cost} scrap`)
             : use.kind === 'polish' ? scrapBtn(use.cost, 'Polish', () => { const ev = game.polishPart(use.partId); if (ev.some((e) => e.type === 'polish')) app.toast(`T${use.tier} ${FAMILIES[use.family].name} polished · −${use.cost} scrap`); }, `${use.text} for ${use.cost} scrap`) : null);
+        // 1.26 Parts Counter: the scrap catalog (fixed prices, fitted at once, one part pinned) lives in Parts Storage
+        const cat = scrapCatalog(s, s.activeCar).filter((c) => c.better);
+        const pin = partPinView(s);
+        const catRow = h('div', { class: 'row up-row scrap-catalog' }, h('span', { class: 'up-ico', 'aria-hidden': 'true' }, '▤'),
+          h('div', { class: 'grow' }, h('div', { class: 't' }, `Scrap catalog · ${carById(s.activeCar).model}`),
+            h('div', { class: 'd' }, pin && !pin.done ? `Pinned: ${pin.title} · ${pin.progress}` : cat.length ? `${cat.map((c) => `T${c.tier} ${FAMILIES[c.family].name}`).join(' · ')} at ${fmt(cat[0].scrap)} scrap each, fitted at once` : 'Your car already runs every catalog part')),
+          h('button', { class: 'btn sm', onclick: () => openShelf(app, { catalog: true, onChange: build }) }, 'Open'));
         return [
           useRow,
+          catRow,
           h('p', { class: 'd' }, `Scrap comes from recycling spare parts (you have ${fmt(s.scrap)}). It never turns into cash.`),
           // ---- Scrap & surplus: Build Sheets (spare parts → permanent car builds) and the Fab bench (scrap → race kits)
           h('div', { class: 'uses-strip' },

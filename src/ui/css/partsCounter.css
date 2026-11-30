@@ -1,0 +1,69 @@
+/* 1.26 Parts Counter: Storage seen from a car — filter chips, numbers vs fitted, lock reasons, the 1-for-1 swap, the
+   scrap catalog and the pinned part (also on the result card and in the Mechanic). No animation is added here. */
+.storage-sheet .pc-for { margin: 2px 0 6px; font-size: var(--fs-2xs); color: var(--muted); overflow-wrap: anywhere; }
+.storage-sheet .pc-for b { color: var(--text); }
+
+/* rows: info on top, the actions on their own line (fits 320 px with 44 px targets) */
+.storage-sheet .spare-row.pc-row { flex-wrap: wrap; row-gap: 6px; align-items: flex-start; }
+.storage-sheet .spare-row.pc-row > .grow { flex: 1 1 calc(100% - 60px); }
+.storage-sheet .spare-row.pc-row > .spare-btns.pc-acts { flex: 1 1 100%; max-width: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn { min-height: 44px; min-width: 52px; flex: 0 1 auto; }
+.storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn.star { min-width: 44px; }
+@media (max-width: 359px) {
+  .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts { justify-content: stretch; }
+  .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn { flex: 1 1 0; min-width: 0; padding: 2px 6px; }
+  .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn.star, .storage-sheet .spare-row.pc-row > .spare-btns.pc-acts .btn.pick { flex: 0 0 44px; }
+}
+.storage-sheet .pc-cmp { font-weight: var(--w-strong, 600); }
+.storage-sheet .pc-cmp.up { color: var(--green, #7ed37a); }
+.storage-sheet .pc-cmp.down { color: #e7b9a2; }
+.storage-sheet .pc-lock b, .storage-sheet .pc-opens b { color: var(--amber2, #f2b33d); text-transform: uppercase; letter-spacing: .04em; font-size: .92em; }
+
+/* filter chips */
+.storage-sheet .pc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.storage-sheet .pc-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--bg2); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: var(--w-heavy); cursor: pointer; white-space: nowrap; }
+.storage-sheet .pc-chip b { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #0006; font-size: var(--fs-2xs); line-height: 1.6; text-align: center; }
+.storage-sheet .pc-chip.on { background: var(--amber2, #f2b33d); border-color: var(--amber2, #f2b33d); color: var(--amber-ink, #1b1d21); }
+.storage-sheet .pc-chip.on b { background: #0002; }
+.storage-sheet .pc-chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 359px) {
+  .storage-sheet .pc-chips { display: grid; grid-template-columns: 1fr 1fr; }
+  .storage-sheet .pc-chip { justify-content: space-between; padding: 0 10px; font-size: var(--fs-2xs); }
+}
+.storage-sheet .pc-about { margin: 4px 0 0; }
+.storage-sheet .pc-prot { margin: 8px 0 0; padding: 6px 10px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); }
+
+/* the 1-for-1 swap panel (under its row) */
+.storage-sheet .pc-swap { flex: 1 1 100%; min-width: 0; margin: 2px 0 4px; padding: 10px; border-radius: 12px; border: 1.5px solid var(--amber2, #f2b33d); background: var(--bg2); }
+.storage-sheet .pc-swap-h { font-size: var(--fs-2xs); font-weight: var(--w-heavy); text-transform: uppercase; letter-spacing: .05em; color: var(--amber2, #f2b33d); }
+.storage-sheet .pc-fams { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; margin: 6px 0; }
+.storage-sheet .pc-fams .btn { min-height: 44px; }
+.storage-sheet .pc-fams small.up { color: var(--green, #7ed37a); }
+.storage-sheet .pc-line { margin: 6px 0 4px; font-size: var(--fs-md, 1.05rem); font-weight: var(--w-heavy); color: var(--text); overflow-wrap: anywhere; }
+.storage-sheet .pc-swap p { margin: 3px 0; }
+.storage-sheet .pc-why { color: #ffd2c6; }
+.storage-sheet .pc-toggle { min-height: 44px; margin: 4px 0; }
+.storage-sheet .pc-toggle.on { background: #1f3320; border-color: var(--green, #7ed37a); color: var(--green, #7ed37a); }
+.storage-sheet .pc-swap-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+.storage-sheet .pc-swap-btns .btn { min-height: 44px; }
+.storage-sheet .pc-swap-btns .btn.primary { flex: 1 1 auto; }
+
+/* the pinned part and the catalog */
+.storage-sheet .pc-pin, .pc-result, .mech .pc-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; padding: 8px 10px; border-radius: 12px;
+  border: 1.5px solid #8a6a3a; background: #2a2218; }
+.storage-sheet .pc-pin.ready, .pc-result.ready { border-color: var(--green, #7ed37a); }
+.storage-sheet .pc-pin.done { border-color: var(--line); background: var(--bg2); }
+.storage-sheet .pc-pin .grow, .pc-result .grow, .mech .pc-strip .grow { flex: 1 1 160px; min-width: 0; }
+.storage-sheet .pc-pin .t, .pc-result .t, .mech .pc-strip .t { font-weight: var(--w-heavy); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.storage-sheet .pc-pin .d, .pc-result .d, .mech .pc-strip .d { font-size: var(--fs-2xs); color: var(--muted); overflow-wrap: anywhere; }
+.storage-sheet .pc-pin .pc-acts, .mech .pc-strip .pc-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.storage-sheet .pc-pin .btn, .pc-result .btn, .mech .pc-strip .btn { min-height: 44px; }
+.pc-pin-k { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); line-height: 1.6;
+  background: var(--amber2, #f2b33d); color: var(--amber-ink, #1b1d21); vertical-align: 1px; }
+.storage-sheet .pc-catalog { margin-top: 6px; }
+.storage-sheet .pc-cat.owned { opacity: .7; }
+.storage-sheet .pc-cat.pinned { box-shadow: inset 3px 0 0 var(--amber2, #f2b33d); padding-left: 6px; }
+.storage-sheet .fit-tag.pin { margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); line-height: 1.6;
+  border: 1px solid var(--amber2, #f2b33d); color: var(--amber2, #f2b33d); }
+.pc-result { margin: 8px 0; }

@@ -1,0 +1,35 @@
+/* 1.26 Run It Back: the observation under the result's headline, the same-conditions Rematch tag, and the compact
+   timing slip (fits 320 px: every row wraps, the splits table is four narrow columns). */
+.result .res-obs { margin: -4px 0 10px; padding: 7px 10px; border-left: 3px solid var(--amber); border-radius: 0 10px 10px 0; background: rgba(255, 196, 64, .08);
+  font-size: var(--fs-sm); line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
+.result .res-btns .res-rematch .rb-same { font-weight: var(--w-heavy); opacity: 1; letter-spacing: .02em; }
+
+.result .rb-slip { margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; }
+.result .rb-slip > summary { min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; font-weight: var(--w-heavy); font-size: var(--fs-sm); cursor: pointer; list-style: none; }
+.result .rb-slip > summary::-webkit-details-marker { display: none; }
+.result .rb-slip > summary small { font-weight: var(--w-body); color: var(--muted); font-size: var(--fs-2xs); }
+.result .rb-slip > summary::after { content: ''; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); transition: transform .15s; }
+.result .rb-slip[open] > summary::after { transform: rotate(225deg); }
+.reduced .result .rb-slip > summary::after { transition: none; }
+.result .rb-slip[open] { padding-bottom: 10px; }
+.result .rb-sec { display: grid; gap: 4px; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--fs-xs); }
+.result .rb-sec > b { font-size: var(--fs-2xs); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.result .rb-line { display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; }
+.result .rb-line > span { min-width: 0; overflow-wrap: anywhere; }
+.result .rb-slip .up { color: var(--green); }
+.result .rb-slip .down { color: var(--amber); }
+.result .rb-shifts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.result .rb-sh { display: grid; grid-template-columns: minmax(64px, auto) 1fr auto; gap: 8px; align-items: baseline; }
+.result .rb-sh .rb-ms { min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
+.result .rb-sh.late .rb-ms, .result .rb-sh.missed .rb-ms, .result .rb-sh.early .rb-ms { color: var(--amber); font-weight: var(--w-strong); }
+.result .rb-g { font-style: normal; font-size: var(--fs-2xs); font-weight: var(--w-heavy); padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.07); }
+.result .rb-g.clean { color: var(--green); }
+.result .rb-g.late, .result .rb-g.missed, .result .rb-g.early { color: var(--amber); }
+.result .rb-splits { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-xs); }
+.result .rb-splits th, .result .rb-splits td { padding: 2px 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result .rb-splits th[scope='row'], .result .rb-splits thead th:first-child { text-align: left; font-weight: var(--w-strong); color: var(--muted); width: 34%; }
+.result .rb-splits thead th { font-size: var(--fs-2xs); color: var(--muted); font-weight: var(--w-strong); }
+.result .rb-note { display: block; margin: 2px 0 0; font-size: var(--fs-2xs); color: var(--muted); }
+.result .rb-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.result .rb-links .btn { min-height: 40px; }
+.result .rb-links small { flex: 1 1 140px; font-size: var(--fs-2xs); color: var(--muted); }

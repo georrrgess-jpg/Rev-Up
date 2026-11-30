@@ -401,9 +401,10 @@ export function scrapPart(s: GameState, at: SlotRef): GameEvent[] {
   return [{ type: 'scrap', at, value }];
 }
 
-/** Star / unstar a part to keep. Fitted parts can be starred too (they are never recycled anyway). Stale ids drop. */
+/** Star / unstar a part to keep (bench, rack, Parts Storage or fitted). Fitted parts can be starred too (they are never recycled anyway). Stale ids drop. */
 export function toggleFavorite(s: GameState, id: number): GameEvent[] {
-  const live = new Set([...allParts(s), ...Object.values(s.installed ?? {}).flatMap((sl) => Object.values(sl ?? {}))].filter(Boolean).map((p) => (p as Part).id));
+  // 1.26 Parts Counter: stored parts can be starred too (they were missed here, so a Storage star was refused)
+  const live = new Set([...allParts(s), ...shelfParts(s), ...Object.values(s.installed ?? {}).flatMap((sl) => Object.values(sl ?? {}))].filter(Boolean).map((p) => (p as Part).id));
   if (!live.has(id)) return [{ type: 'invalid', reason: 'That part is gone' }];
   const fav = (s.favorites ?? []).filter((x) => live.has(x));
   s.favorites = fav.includes(id) ? fav.filter((x) => x !== id) : [...fav, id];

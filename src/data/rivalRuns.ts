@@ -12,7 +12,9 @@ export type RivalObjective =
   /** Finish ahead of the rival with at least `clean` clean shifts and no missed shift. */
   | { kind: 'shift'; clean: number }
   /** 1.10: finish ahead of the rival with at least `perfects` Perfect boosts. */
-  | { kind: 'boost'; perfects: number };
+  | { kind: 'boost'; perfects: number }
+  /** 1.26 Rival Chapters: finish ahead of the rival with a Perfect boost in the course's last boost zone. */
+  | { kind: 'lateBoost' };
 
 export type RivalPrize =
   | { kind: 'part'; family: Family; tier: number; why: string }
@@ -21,7 +23,11 @@ export type RivalPrize =
   /** 1.10: a free Tune-up stage for the car you raced (its cash price when it is fully tuned). */
   | { kind: 'tune' }
   /** 1.10: a car of your own (the Redline Series' Kestrel 1600 R). */
-  | { kind: 'car'; car: CarId };
+  | { kind: 'car'; car: CarId }
+  /** 1.26 Rival Chapters: a part of this tier for the car you raced — Engine, Tires or Turbo, your pick. */
+  | { kind: 'pick'; tier: number }
+  /** 1.26 Rival Chapters: nothing but the next race of the chapter. */
+  | { kind: 'none' };
 
 export interface RivalRun {
   id: string;
@@ -49,7 +55,7 @@ export interface RivalRun {
   /** The rival's challenge line. */
   taunt: string;
   /** 1.10: a step of a challenge chain (the Redline Series): shown as one connected card, not with the Rival Runs. */
-  series?: { id: 'redline'; step: number; of: number };
+  series?: { id: string; step: number; of: number }; // 1.26: or a Rival Chapter's id (src/data/chapters.ts)
   /** 1.10: this run opens once that run's prize is won (the chain's previous step). */
   after?: string;
 }

@@ -1,12 +1,17 @@
 import { installLegacyLoadout } from './install';
 import { sanitizeSurplus } from './projects'; // Scrap & surplus
 import { cleanGhosts } from './circuit'; // 1.9 Circuit ghosts
+import { cleanSplitBest } from './runReport'; // 1.26 Run It Back
 import { cleanKit } from './style'; // 1.15 Sound & Style body kit
 import { cleanWeekends } from './weekend'; // 1.16 Race Weekends
 import { cleanMastery } from './mastery'; // 1.17 Car Mastery
 import { SIGS, type SigId, isSigId } from '../data/signature'; // 1.21 Signature parts
 import { cleanPartSig, cleanSig } from './signature';
 import { cleanUprate } from './uprate'; // 1.22 Beyond Ten
+import { cleanChapters } from './chapters'; // 1.26 Rival Chapters
+import { cleanSpec } from './spec'; // 1.26 Spec Challenge
+import { cleanPartPin } from './scrapUse'; // 1.26 Parts Counter
+import { sanitizeLooks, type LooksState } from './looks'; // 1.26 Custom Garage
 import {
   ACTIVE_FAMILIES, BOARD_BASE, CarId, DATA_MAX_TIER, Family, NITRO_CAP, Quality, STARTER_CRATES, TRAY_SLOTS,
 } from '../data/tables';
@@ -174,7 +179,9 @@ export interface GameState {
   knockout: { heat: number } | null;
   style: Partial<Record<CarId, { wheel?: string; material?: string; restore?: number; livery?: string;
     /** 1.15 Sound & Style: body kit parts fitted to this car, by slot (src/data/kit.ts). Optional. */
-    kit?: Partial<Record<import('../data/kit').KitSlot, string>> }>>;
+    kit?: Partial<Record<import('../data/kit').KitSlot, string>>;
+    /** 1.26 Custom Garage: the accent (trim) colour, from core/looks.ts ACCENTS. Optional. */
+    accent?: string }>>;
   livePodiums: CarId[];
   /** last two events raced (live or quick), for the Fresh route Rep bonus */
   recentEvents: string[];
@@ -209,6 +216,8 @@ export interface GameState {
   upgradeCredit?: Partial<Record<string, number>>;
   /** 1.9 Time trials: personal-best ghost per event (compact samples of distance over time). */
   ghosts?: Record<string, { t: number; car: CarId; d: number[] }>;
+  /** 1.26 Run It Back: best splits per event and car (key `${eventId}|${car}`; ms per segment), for the timing slip. */
+  splitBest?: Record<string, import('./runReport').SplitBest>;
   /** 1.16 Race Weekends: each weekend's run (rounds raced, points, the gearing picked, reward paid). Optional. */
   weekends?: Record<string, import('./weekend').WeekendRun>;
   /** 1.16 Workshop Orders filled (a count, for the board). Optional. */
@@ -216,12 +225,21 @@ export interface GameState {
   /** 1.17 Car Mastery (core/mastery.ts): progress per car and step, steps done (each reward paid once, in the same
    *  transaction), and the one pinned goal. Optional: an older save starts every path at 0. */
   masteryPath?: MasteryPathState;
+  /** 1.26 Custom Garage (core/looks.ts): each car's two named looks; the active one is the live style. Optional. */
+  looks?: LooksState;
   /** 1.21 Signature parts (core/signature.ts): the collection found so far, the drop pity counter and the drop roll's
    *  own stream. Optional: an older save starts with none found. */
   sig?: import('./signature').SigState;
   /** 1.22 Beyond Ten (core/uprate.ts): Uprate steps bought per car (each +1 to the car's part cap, up to T15).
    *  Optional: an older save has none, so every car keeps its factory cap. */
   uprate?: Partial<Record<CarId, number>>;
+  /** 1.26 Rival Chapters (core/chapters.ts): the part picked after race 2 per chapter, and the intro cards shown.
+   *  Optional: each chapter race's tries, best and prize live in `rivalRuns` like any Rival Run. */
+  chapters?: import('./chapters').ChapterSave;
+  /** 1.26 Spec Challenge (core/spec.ts): tries, best time, best medal and medals paid per challenge. Optional. */
+  spec?: import('./spec').SpecSave;
+  /** 1.26 Parts Counter (core/scrapUse.ts): the one pinned catalog part (car, family, tier). Optional; null = none. */
+  partPin?: { car: CarId; family: Family; tier: number } | null;
   // ---- end Scrap & surplus
   settings: { muted: boolean; reducedMotion: boolean; nitroCue: boolean; /** 0..1, default 0.7 */ musicVol?: number; /** 0..1, default 1 */ sfxVol?: number; /** the intro has been seen once (repeat launches are quick) */ introSeen?: boolean; /** 1.13 the id of the last intro film watched (a new film plays once for every player) */ filmSeen?: string; /** 1.10 lighter race effects (fewer particles, no heat shimmer or streaks) */ lightFx?: boolean };
   stats: { fusions: number; races: number; wins: number; mints: number; polished: number; scrapped: number; milestones: Record<string, number>; earned?: number; spent?: number };
@@ -475,11 +493,19 @@ export function migrate(raw: unknown): GameState | null {
   if (sg) merged.sig = sg; else delete merged.sig;
   const up = cleanUprate(g.uprate, merged.owned); // 1.22 Beyond Ten: owned eligible cars, whole steps, capped at T15
   if (up) merged.uprate = up; else delete merged.uprate;
+  const pin = cleanPartPin(g.partPin, merged.owned); // 1.26 Parts Counter: a well-formed pin on an owned car, or none
+  if (pin) merged.partPin = pin; else delete merged.partPin;
   sanitizeSurplus(merged); // ---- Scrap & surplus: well-formed builds and kits, or none
   sanitizeCircuit(merged, g); // ---- 1.9 Circuit: shelf, goal pick, paid stages, upgrade credit
   cleanGhosts(merged); // ---- 1.9 Circuit time-trial ghosts (core/circuit.ts): malformed ones dropped
+  cleanSplitBest(merged); // ---- 1.26 Run It Back best splits (core/runReport.ts)
   sanitizeRedline(merged, g); // ---- 1.10 Redline: onboarding, Test & Compare runs, light effects
   sanitizeStyle(merged, g); // ---- 1.15 Sound & Style: body kit per car
+  const chs = cleanChapters(g.chapters); // ---- 1.26 Rival Chapters: picks and intro cards seen (malformed dropped)
+  if (chs) merged.chapters = chs; else delete merged.chapters;
+  const sp = cleanSpec(g.spec); // ---- 1.26 Spec Challenge: known challenges, whole counts, medals 0–3
+  if (sp) merged.spec = sp; else delete merged.spec;
+  sanitizeLooks(merged, g.looks); // ---- 1.26 Custom Garage: two named looks per car, the accent colour (core/looks.ts)
   // ---- 1.16 Night Shift: Race Weekends and Workshop Orders (optional; malformed values dropped, never fatal)
   const wk = cleanWeekends(g.weekends);
   if (wk) merged.weekends = wk; else delete merged.weekends;

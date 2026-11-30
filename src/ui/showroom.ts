@@ -14,6 +14,7 @@ import { FACTORY_LOOKS, LIVERIES, PLATFORM_CARS, drawCar, drawCarGlow, fitCanvas
 import { drawMasteryStage, masteryStageLive } from '../render/masteryFx'; // 1.18 Mastery Tiers: the Legend aura, plinth medal
 import { kitColour } from '../data/kit'; // 1.15 Sound & Style
 import { openCustomize } from './customize';
+import { FINISH_HOW, activeLook, lookName, lookSaved } from '../core/looks'; // 1.26 Custom Garage
 import { masteryRow } from './mastery'; // 1.17 Car Mastery (1.18: the rank row)
 import { mph } from '../core/units';
 import { openFitParts } from './fit';
@@ -68,20 +69,6 @@ const STAGES: Record<string, { wall: [string, string, string, string]; light: st
   vortex: { wall: ['#0d0602', '#4a1f08', '#251004', '#070301'], light: '#ffece050', floor: 'rgba(255,106,19,0.2)' },
 };
 /** Factory look; the new cars use their art palette until the tables give them their own. */
-/** 1.10: how each rival / series paint is earned (shown on its locked swatch; tap previews it on the car). */
-const FINISH_HOW: Record<string, string> = {
-  'Ray’s Rust-Red': 'Beat Rusty Ray in a live race', 'Crown Teal': 'Win the Coastal Crown in a live race',
-  'Main Event Neon': 'Win The Main Event', 'Canyon Ochre': 'Win the Canyon Rally Final', 'Summit Ice': 'Win the Summit Gala',
-  'Riviera Gold': 'Win the Grand Riviera', 'Storm Cyan': 'Win Launch Control', 'Kit’s Apex Red': 'Win the Apex Duel Rival Run',
-  'Redline Red': 'Step 1 of the Redline Series (Shakedown)', 'Heritage Green': '3 round wins in the Heritage Cup',
-  'Circuit Volt': 'Win the Circuit Crown', 'Esplanade Orange': 'Beat Mika Lehtonen on the rival ladder (Esplanade GP)',
-  // 1.16 Night Shift (content): Race Weekend and Workshop Order paints
-  'Paddock Lime': 'Win the Suburbs Weekend', 'Weekend Azure': 'Win the Riviera Weekend',
-  // 1.23 Supercar Six: the new rival bosses' paints (data/moreRaces.ts)
-  'Scrapper Mustard': 'Beat Big Marge in the Yard Queen', 'Gold Top Cream': 'Win The Milk Run', 'Dust Devil Red': 'Win the Dust Devil',
-  'Revival Green': 'Win the Monaco ’62 Revival', 'Midnight Gold': 'Beat Magnus Thale in the Midnight Grand Tour', 'Vortex Orange': 'Beat Zofia Kamińska in the Vortex Trophy',
-  'Shop Primer': 'Fill a Workshop Order (Job Board)', 'Copper Leaf': 'Fill a Workshop Order (Job Board)', 'Machinist Blue': 'Fill a Workshop Order (Job Board)', 'Workshop Olive': 'Fill a Workshop Order (Job Board)',
-};
 const lookOf = (id: CarId) => { const c = carById(id); const f = FACTORY_LOOKS[id]; return c.paint === '#555' && f ? f : { paint: c.paint, trim: c.trim }; };
 
 /** Rendered detailed cars, reused while a platform turns (one entry per canvas). */
@@ -362,7 +349,7 @@ export class ShowroomView implements View {
       owned.length > 1 ? h('button', { class: 'hero-nav prev', 'aria-label': 'Previous car', onclick: () => step(-1) }, icon('prev')) : null,
       owned.length > 1 ? h('button', { class: 'hero-nav next', 'aria-label': 'Next car', onclick: () => step(1) }, icon('next')) : null,
       h('div', { class: 'hero-id' },
-        h('small', {}, `${car.name} · ${DISTRICTS[car.district].name}${active ? ' · racing now' : ''}`),
+        h('small', {}, `${car.name} · ${DISTRICTS[car.district].name}${active ? ' · racing now' : ''}${lookSaved(s, id, activeLook(s, id) === 0 ? 1 : 0) ? ` · ${lookName(s, id, activeLook(s, id))}` : ''}`), // 1.26 the look on the car
         h('h1', {}, car.model),
         h('div', { class: 'hero-stats' },
           h('span', {}, h('b', { class: 'num' }, `${mph(lo.top)}`), 'mph'),

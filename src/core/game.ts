@@ -15,12 +15,16 @@ import * as PJ from './projects'; // Scrap & surplus
 import * as J from './jobs'; // Job Board (New mechanic)
 import * as G from './goals'; // 1.9 Next Goal
 import * as SH from './shelf'; // 1.9 Parts Shelf
+import * as SU from './scrapUse'; // 1.26 Parts Counter
 import * as CI from './circuit'; // 1.9 Circuit (Racing workstream)
 import * as BC from './buyCar'; // buy the next car for cash (after the Lumen RS)
 import * as WK from './weekend'; // 1.16 Race Weekends
 import * as OR from './orders'; // 1.16 Workshop Orders
 import * as MA from './mastery'; // 1.17 Car Mastery
+import * as CH from './chapters'; // 1.26 Rival Chapters (RACEFLOW)
+import * as SP from './spec'; // 1.26 Spec Challenge (RACEFLOW)
 import { settleTutorialForExistingSave } from './tutorial';
+import { recordSplitBest } from './runReport'; // 1.26 Run It Back
 import { RaceOutcome, RaceSetup, RaceSim, leanOutcome } from './race';
 import { KV, LoadResult, loadGame, writeGame } from './save';
 import type { GameState, LastResult } from './state';
@@ -178,6 +182,20 @@ export class Game {
     return this.transact((d) => SH.fitFromShelf(d, id, car), now);
   }
   /** Trade surplus parts (shelf, bench or rack; never fitted or starred) for one part of a known family and tier. */
+  /** 1.26 Parts Counter: exchange one part for one part a car can use (exact in/out, scrap change; core/shelf.ts). */
+  exchangePart(id: number, car: CarId, family: Family, fit = true, now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => SH.exchangePart(d, id, car, family, fit), now);
+  }
+  /** 1.26 Parts Counter: buy a scrap-catalog part (scrap or cash) and fit it to the car (core/scrapUse.ts). */
+  buyCatalogPart(car: CarId, family: Family, pay: 'scrap' | 'cash' = 'scrap', now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => SU.buyCatalogPart(d, car, family, pay), now);
+  }
+  /** 1.26 Parts Counter: pin (or unpin) one catalog part as the next thing to save for. */
+  setPartPin(pin: { car: CarId; family: Family } | null, now = Date.now()) {
+    return this.transact((d) => SU.setPartPin(d, pin), now);
+  }
   tradeParts(ids: number[], family: Family, tier: number, now = Date.now()) {
     this.input(now);
     return this.transact((d) => { const ev = SH.tradeParts(d, ids, family, tier); if (!(ev.length === 1 && ev[0].type === 'invalid')) ev.push(...B.openCrates(d)); return ev; }, now);
@@ -355,12 +373,15 @@ export class Game {
   }
 
   // ---------- Race ----------
-  startRace(eventId: string, now = Date.now()): RaceSetup | null {
+  /** `opts.sameSeed` (1.26 Run It Back): a same-conditions rematch races the given seed again (same rivals, same
+   *  race craft) when the same race comes up; the race id is still new, so its single-use commit pays once. */
+  startRace(eventId: string, now = Date.now(), opts: { sameSeed?: number; sameAs?: string } = {}): RaceSetup | null {
     this.input(now);
     let setup: RaceSetup | null = null;
     this.transact((d) => {
       const r = P.startRace(d, eventId, now);
       if (!r.ok) return [{ type: 'invalid', reason: r.why }];
+      if (opts.sameSeed !== undefined && (!opts.sameAs || opts.sameAs === r.eventId)) d.pendingRace!.seed = opts.sameSeed >>> 0;
       const raced = eventById(r.eventId);
       const lo = computeLoadout(d, d.activeCar, undefined, raced.partCap ?? eventById(raced.heatOf ?? raced.id).partCap);
       const cls = carById(d.activeCar);
@@ -382,6 +403,7 @@ export class Game {
   circuitResult: CI.CircuitResult | null = null;
   commitRace(raceId: number, outcome: RaceOutcome, now = Date.now()): LastResult | null {
     if (this.rivalRace?.id === raceId) return this.commitRivalRun(raceId, outcome, now); // Rival Runs hook
+    if (this.specRace?.id === raceId) return this.commitSpec(raceId, outcome, now); // 1.26 Spec Challenge hook
     this.input(now);
     let res: LastResult | null = null;
     this.transact((d) => {
@@ -395,6 +417,7 @@ export class Game {
       // (keyed by raceId, so a repeat commit pays nothing)
       this.circuitResult = res ? CI.commitCircuit(d, raceId, jobCar, outcome, ev) : null;
       if (res) ev.push(...MA.applyRace(d, { mode: 'live', car: jobCar, eventId: (res as LastResult).eventId, outcome })); // 1.17 Car Mastery: same commit
+      if (res) recordSplitBest(d, outcome); // 1.26 Run It Back: best splits per event and car (the timing slip)
       return ev;
     }, now);
     return res;
@@ -429,40 +452,97 @@ export class Game {
   }
   abandonRace(now = Date.now()) {
     this.rivalRace = null;
+    this.specRace = null; // 1.26
     this.transact((d) => { d.pendingRace = null; return []; }, now);
   }
 
   // ---- Rival Runs (Pit Stop; rules in core/rivalRuns.ts) ----
   /** The Rival Run being driven (in memory only: a race in flight at reload is abandoned anyway). */
-  private rivalRace: { id: number; run: string } | null = null;
-  /** Name of the Rival Run being driven, for the race header (null in an ordinary race). */
-  get rivalRunName(): string | null { return this.rivalRace ? RR.runName(this.rivalRace.run) : null; }
+  private rivalRace: { id: number; run: string; practice?: boolean } | null = null;
+  /** Name of the Rival Run being driven, for the race header (null in an ordinary race). 1.26: a chapter practice run
+   *  and a Spec Challenge are labelled here too (both are kept apart from the event's own ghost and Circuit rows). */
+  get rivalRunName(): string | null {
+    if (this.specRace) return `Spec Challenge · ${SP.specById(this.specRace.spec)?.name ?? ''}`;
+    return this.rivalRace ? `${this.rivalRace.practice ? 'Practice · ' : ''}${RR.runName(this.rivalRace.run)}` : null;
+  }
   /** The last committed Rival Run, for the result card. */
   rivalRunResult: RR.RivalRunResult | null = null;
   /** Start a Rival Run with `car`: the run's car rule, part cap and nitro are applied to the setup. */
-  startRivalRun(runId: string, car: CarId, now = Date.now()): RaceSetup | null {
+  startRivalRun(runId: string, car: CarId, now = Date.now(), opts: { practice?: boolean } = {}): RaceSetup | null {
     this.input(now);
     let setup: RaceSetup | null = null;
     this.transact((d) => {
       const r = RR.startRivalRun(d, runId, car, now);
       if (!r.ok) return [{ type: 'invalid', reason: r.why }];
-      setup = r.setup;
+      setup = opts.practice ? { ...r.setup, windowScale: CH.PRACTICE_WINDOW } : r.setup; // 1.26 chapter practice: wider boost zones
+      if (CH.chapterOfRun(runId)) CH.markSeen(d, runId); // 1.26: the intro card shows once per chapter race
       return [];
     }, now);
     const st = setup as RaceSetup | null;
-    this.rivalRace = st ? { id: st.seed, run: runId } : null;
+    this.specRace = null;
+    this.rivalRace = st ? { id: st.seed, run: runId, practice: !!opts.practice } : null;
     return st;
   }
   private commitRivalRun(raceId: number, outcome: RaceOutcome, now: number): LastResult | null {
     this.input(now);
     const run = this.rivalRace!.run;
+    const practice = !!this.rivalRace!.practice;
     this.rivalRace = null;
     let last: LastResult | null = null;
     this.transact((d) => {
       const ev: GameEvent[] = [];
+      if (practice) { const p = CH.commitPractice(d, raceId, run, outcome); if (p) { this.rivalRunResult = p.result; last = p.last; } return ev; } // 1.26: nothing counted
       const r = RR.commitRivalRun(d, raceId, run, outcome, ev);
       if (r) J.onRace(d, J.raceSummary(raceId, outcome, r.result.car, r.last.eventId, true), now, ev); // Job Board: shifts and Perfects count
+      if (r && CH.chapterOfRun(run)) ev.push(...MA.applyRace(d, { mode: 'live', car: r.result.car, eventId: r.last.eventId, outcome })); // 1.26 a chapter race counts for Car Mastery
       if (r) { this.rivalRunResult = r.result; last = r.last; }
+      return ev;
+    }, now);
+    return last;
+  }
+  /** 1.26 Rival Chapters: take race 2's part (Engine, Tires or Turbo) for a car. */
+  chapterPick(chId: string, family: Family, car: CarId, now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => {
+      const ev: GameEvent[] = [];
+      const r = CH.pickPart(d, chId, family, car, ev);
+      if (!r.ok) return [{ type: 'invalid', reason: r.why }];
+      ev.push(...B.openCrates(d));
+      return ev;
+    }, now);
+  }
+  /** 1.26 Rival Chapters: an intro card was shown (it shows once per race). */
+  chapterSeen(runId: string, now = Date.now()) { if (!CH.seenIntro(this.state, runId)) this.transact((d) => { CH.markSeen(d, runId); return []; }, now); }
+
+  // ---- 1.26 Spec Challenge (core/spec.ts): a loaner with the same setup for every save
+  private specRace: { id: number; spec: string } | null = null;
+  /** The last committed Spec Challenge run, for its result card. */
+  specResult: SP.SpecResult | null = null;
+  /** The gold ghost for the Spec Challenge being driven (null in any other race). */
+  get specGhost() { const c = this.specRace ? SP.specById(this.specRace.spec) : null; return c ? SP.devGhost(c) : null; }
+  startSpec(id: string, now = Date.now()): RaceSetup | null {
+    this.input(now);
+    let out: { setup: RaceSetup; raceId: number } | null = null;
+    this.transact((d) => {
+      const r = SP.startSpec(d, id, now);
+      if (!r.ok) return [{ type: 'invalid', reason: r.why }];
+      out = { setup: r.setup, raceId: r.raceId };
+      return [];
+    }, now);
+    const o = out as { setup: RaceSetup; raceId: number } | null;
+    this.rivalRace = null;
+    this.specRace = o ? { id: o.raceId, spec: id } : null;
+    return o?.setup ?? null;
+  }
+  private commitSpec(raceId: number, outcome: RaceOutcome, now: number): LastResult | null {
+    this.input(now);
+    const id = this.specRace!.spec;
+    this.specRace = null;
+    let last: LastResult | null = null;
+    this.transact((d) => {
+      const ev: GameEvent[] = [];
+      const r = SP.commitSpec(d, raceId, id, outcome, ev);
+      if (r) { this.specResult = r.result; last = r.last; }
       return ev;
     }, now);
     return last;

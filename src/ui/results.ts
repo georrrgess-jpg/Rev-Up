@@ -28,6 +28,9 @@ import { masteryResultLines } from '../core/mastery';
 import type { RaceOutcome } from '../core/race';
 import { runGoalAction } from './goalCard';
 import { icon } from './icons';
+import { renderResultHooks, type ResultHookCtx } from './resultHooks';
+import { specResultCard } from './spec'; // [raceflow 1.26] Spec Challenge
+import { observationLine } from './runBack';
 
 const MEDAL_NAMES = ['', 'Bronze', 'Silver', 'Gold'];
 const MEDAL_KEYS = ['', 'bronze', 'silver', 'gold'] as const;
@@ -40,6 +43,9 @@ export interface ResultOpts {
   extras?: HTMLElement[];
   /** 1.17: the race's own outcome, for what decided the finish and the mastery lines. */
   outcome?: RaceOutcome;
+  /** 1.26 Run It Back: the one observation under the headline, the timing slip (folded), and a same-conditions
+   *  rematch (same seed: same rivals, same race craft) offered after a loss when the same race comes up again. */
+  runBack?: { observation: string | null; slip: HTMLElement | null; onRematchSame?: () => void };
 }
 
 const GEAR = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
@@ -55,6 +61,8 @@ function rematchHint(x: FinishWhy | null, place: number): string {
 }
 
 export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement {
+  const sp = specResultCard(app, r, o); // [raceflow 1.26] a Spec Challenge run has its own card (src/ui/spec.ts)
+  if (sp) return sp;
   const rr = app.game.rivalRunResult;
   if (rr && rr.raceId === r.raceId) return rivalRunCard(app, r, rr, o);
   const game = app.game;
@@ -180,13 +188,22 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
   const rematchFirst = !s.pendingReveal && !wk?.action && !fresh.length && (r.place > 1 || !!fin?.close || !next);
   const hint = rematchHint(fin, r.place);
   const headline = fin?.headline ?? why?.headline ?? r.gapText;
-  const rematch = () => o.onRetry(r.eventId);
+  // 1.26 Run It Back: after a loss (or a close finish), Rematch races the same seed again (same rivals, same start)
+  // when the event races the same course again (not a heat, a Weekend round or a solo run); otherwise as before
+  const sameOk = !!o.runBack?.onRematchSame && (r.place > 1 || !!fin?.close) && r.eventId === base
+    && !ev.weekend && !ev.roundOf && !ev.knockout && !ev.timeAttack && !ev.speedTrap && r.standings.length > 1;
+  const rematch = sameOk ? () => o.runBack!.onRematchSame!() : () => o.onRetry(r.eventId);
   const hasWhyRow = !!o.extras?.some((x) => x.classList.contains('cx-why'));
+  // 1.26 blocks from other features (chapter progress, a medal, the car in its look): 'top' under the headline,
+  // 'body' in the main card above the "Race details" fold
+  const hookCtx: ResultHookCtx = { app, result: r, outcome: o.outcome, close };
   const card = h('div', { class: `card${tierCls}${quick ? ' quick' : ''}`, role: 'dialog', 'aria-label': `${quick ? 'Quick Race' : ev.name} result` },
     h('div', { class: `res-kicker${quick ? ' quick' : ''}` }, quick ? 'Quick Race' : eventById(base).name),
     h('div', { class: `place${r.place === 1 ? ' p1' : ''}` }, ev.speedTrap ? (r.medal ? `${MEDAL_NAMES[r.medal]} run` : 'Run complete') : ev.timeAttack ? (r.medal ? `${MEDAL_NAMES[r.medal]} time` : 'Run complete') : r.place === 1 ? 'You won!' : `${ordinal(r.place)} place`),
     h('div', { class: 'gap' }, h('span', { class: 'gap-main res-why' }, headline),
       h('span', { class: 'gap-sub' }, `${quick || base !== ev.id ? `${ev.name} · ` : ''}${r.time ? `${r.time.toFixed(2)} s` : ''}${fin ? '' : why?.headline ? ` · ${r.gapText}` : ''}`)),
+    o.runBack?.observation ? observationLine(o.runBack.observation) : null,
+    ...renderResultHooks('top', hookCtx),
     (r.trapMph ?? r.trapKmh) ? h('div', { class: 'trap' }, h('span', { class: 'num' }, `${r.trapMph ?? Math.round((r.trapKmh ?? 0) / 1.609344)}`), h('small', {}, 'mph through the gate')) : null,
     r.heat ? h('div', { class: `heat-result${r.heat.champion ? ' champ' : r.heat.advanced ? ' through' : ' out'}` },
       r.heat.champion ? `Main Event champion!` : r.heat.advanced ? `Through! Next: ${r.heat.next}` : `Knocked out in ${r.heat.name}. Change cars, build, and start again from heat 1.`) : null,
@@ -196,13 +213,16 @@ export function resultCard(app: App, r: LastResult, o: ResultOpts): HTMLElement 
     // the one next step and the ways out, right under the payoff (in reach without scrolling)
     next ? h('button', { class: `btn ${rematchFirst ? 'secondary' : 'primary'} wide next-act`, onclick: next.run }, h('span', { class: 'stack' }, next.label, next.sub ? h('small', {}, next.sub) : null)) : null,
     h('div', { class: 'btns res-btns' },
-      !s.pendingReveal ? h('button', { class: `btn res-rematch${rematchFirst ? ' primary' : ''}`, 'aria-label': `Rematch: race ${quick ? 'this Quick Race' : ev.name} again. ${hint}`, onclick: rematch },
-        icon('flag'), h('span', { class: 'stack' }, 'Rematch', h('small', {}, hint))) : null,
+      !s.pendingReveal ? h('button', { class: `btn res-rematch${rematchFirst ? ' primary' : ''}${sameOk ? ' same' : ''}`, 'aria-label': `Rematch: race ${quick ? 'this Quick Race' : ev.name} again${sameOk ? ' with the same rivals and the same start' : ''}. ${hint}`, onclick: rematch },
+        icon('flag'), h('span', { class: 'stack' }, 'Rematch', sameOk ? h('small', { class: 'rb-same' }, 'Same rivals, same start') : null, h('small', {}, hint))) : null,
       s.pendingReveal ? null : h('button', { class: 'btn res-back', 'aria-label': quick ? 'Back to the Race menu' : 'Back to events, where you left the list', onclick: () => { close(); app.returnToRace(base, { events: !quick }); } },
         icon('race'), quick ? 'Race menu' : 'Back to events'),
       s.pendingReveal ? null : h('button', { class: 'btn link res-garage', 'aria-label': 'Back to Garage', onclick: () => { close(); app.go('garage'); } }, icon('garage'), 'Garage')),
+    // 1.26 the timing slip, one tap away
+    o.runBack?.slip ?? null,
     // what the reward can do (a second use), then Rep progress and the reward details
     useBlock,
+    ...renderResultHooks('body', hookCtx),
     rewardsMore,
     // the advice, when no button above already carries it
     coached || next || fin ? null : h('div', { class: 'next' }, h('small', {}, nextLabel), advice),
@@ -239,20 +259,25 @@ function rivalRunCard(app: App, r: LastResult, rr: RR.RivalRunResult, o: ResultO
   if (run.objective.kind === 'shift') facts.push(`${j.clean} clean shift${j.clean === 1 ? '' : 's'} (${run.objective.clean} needed)${j.missed ? ` · ${j.missed} missed` : ''}`);
   const race = app.views.race as RaceView;
   const retry = () => { o.onClose(); race.startRivalRun(run.id, rr.car); };
+  const hookCtx: ResultHookCtx = { app, result: r, outcome: o.outcome, close: () => o.onClose() };
   return h('div', { class: `card rr-result${j.met ? ' reward' : ''}`, role: 'dialog', 'aria-label': 'Rival Run result' },
     h('div', { class: `place${j.met ? ' p1' : ''}` }, j.met ? 'Objective met!' : 'Not this time'),
     h('div', { class: 'gap' }, h('span', { class: 'gap-main' }, `${run.name} · ${RR.rivalName(run)}`), h('span', { class: 'gap-sub' }, `${run.goal}${r.time ? ` · ${r.time.toFixed(2)} s` : ''}`)),
+    ...renderResultHooks('top', hookCtx),
     h('div', { class: 'rr-facts-line' }, ...facts.map((t) => h('span', { class: 'chip' }, t)), rr.newBest && !rr.firstTry ? h('span', { class: 'chip best' }, 'Personal best') : null),
+    o.runBack?.observation ? observationLine(o.runBack.observation) : null,
     // buttons right under the verdict so a retry is one tap without scrolling, even on a small phone
     h('div', { class: 'btns' },
       h('button', { class: 'btn primary', onclick: retry }, 'Retry'),
       h('button', { class: 'btn', onclick: () => { o.onClose(); openRivalBrief(app, run.id, (id, car) => race.startRivalRun(id, car), rr.car); } }, 'Car & parts'),
       h('button', { class: 'btn', onclick: () => o.onClose() }, 'Done')),
+    o.runBack?.slip ?? null,
     rr.prized ? h('div', { class: 'finish-earned' }, h('span', { 'aria-hidden': 'true' }, run.prize.kind === 'part' ? '🔧' : '🎨'), h('div', {}, h('strong', {}, RR.prizeText(run.prize)), h('div', {}, RR.prizeDetail(run.prize))))
       : rec.claimed ? h('p', { class: 'explain' }, `Prize already won (${RR.prizeText(run.prize)}). Replay for a better time.`)
       : h('p', { class: 'explain' }, `Prize waiting: ${RR.prizeText(run.prize)} — paid once, the first time you meet the objective.`),
     h('p', { class: 'explain rr-best' }, `Best ${rec.best !== null ? `${rec.best.toFixed(2)} s` : '—'}${rec.bestGap !== null ? ` · best margin ${rec.bestGap >= 0 ? '+' : '−'}${Math.abs(rec.bestGap).toFixed(2)} s` : ''} · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}`),
     jobsResultBlock(app, r.raceId),
+    ...renderResultHooks('body', hookCtx),
     rr.suggestion ? h('p', { class: 'race-coach rr-suggest' }, h('b', {}, 'Try · '), rr.suggestion) : null,
     o.extras?.length ? h('div', { class: 'extras' }, ...o.extras) : null,
     h('div', { class: 'standing' }, ...r.standings.map((st, i) => h('div', { class: st.isPlayer ? 'me' : '' }, `${i + 1}. ${st.name}${st.time ? ` — ${st.time.toFixed(2)} s` : ''}`))),

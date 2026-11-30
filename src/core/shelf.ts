@@ -28,6 +28,8 @@ import { partOnCar } from './overbuilt'; // Parts Progression
 import { goalStatus, upgradeCost, upgradeCreditOf, upgradeListCost, upgradeLock } from './progression';
 import type { GameState, Part } from './state';
 import { partLabel } from './partLabel'; // 1.21 one name per part (signature parts named)
+import { computeLoadout, fitScore, loadoutWith, type Loadout } from './loadout'; // 1.26 Parts Counter
+import { mph } from './units';
 
 export { shelfCap, shelfFree, shelfParts, autoShelfOn } from './board';
 
@@ -98,14 +100,14 @@ export type StorageFit = 'up' | 'fits' | 'down' | 'over' | 'no';
 /** 1.16 Parts Storage: whether a part fits the car you drive, in one word and one short line.
  *  'up' beats what is fitted · 'fits' runs at full strength · 'down' fits but is below what is fitted · 'over' fits but
  *  runs capped (and is no better than what is fitted) · 'no' can't be fitted yet. */
-export function storageFit(s: GameState, p: Pick<Part, 'f' | 't' | 'q'> & { id?: number }): { kind: StorageFit; text: string } {
-  const car = carById(s.activeCar);
+export function storageFit(s: GameState, p: Pick<Part, 'f' | 't' | 'q'> & { id?: number }, carId: CarId = s.activeCar): { kind: StorageFit; text: string } {
+  const car = carById(carId);
   if (!ACTIVE_FAMILIES.includes(p.f)) return { kind: 'no', text: `${FAMILIES[p.f].plural} can't be fitted yet` };
-  const now = fitted(s, s.activeCar)[p.f];
-  const up = upgradesFor(s, p as Part).includes(s.activeCar);
-  if (p.t > carCap(s, s.activeCar)) {
-    const here = partOnCar(s, { f: p.f, t: p.t }, s.activeCar);
-    return { kind: up ? 'up' : 'over', text: `Over the ${car.model}'s T${carCap(s, s.activeCar)} cap: runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}` };
+  const now = fitted(s, carId)[p.f];
+  const up = upgradesFor(s, p as Part).includes(carId);
+  if (p.t > carCap(s, carId)) {
+    const here = partOnCar(s, { f: p.f, t: p.t }, carId);
+    return { kind: up ? 'up' : 'over', text: `Over the ${car.model}'s T${carCap(s, carId)} cap: runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}` };
   }
   if (up) return { kind: 'up', text: now ? `Better than the fitted T${now.t} on your ${car.model}` : `Fills the empty slot on your ${car.model}` };
   if (now && now.t > p.t) return { kind: 'down', text: `Fits your ${car.model}, below its fitted T${now.t}` };
@@ -129,11 +131,11 @@ export function earliestCarFor(part: Pick<Part, 't'>): CarClass {
 }
 /** One line: who can use it, e.g. "Runs at full strength from the Corvo Rally (yours)". Parts Progression: on the car
  *  you drive, a part above its cap runs as the cap tier plus an Overbuilt bonus (core/overbuilt.ts), said here too. */
-export function earliestCarText(s: GameState, part: Pick<Part, 't'> & Partial<Pick<Part, 'f'>>): string {
+export function earliestCarText(s: GameState, part: Pick<Part, 't'> & Partial<Pick<Part, 'f'>>, carId: CarId = s.activeCar): string {
   const c = earliestCarFor(part);
   const best = Math.max(...s.owned.map((id) => carCap(s, id)));
-  const here = part.f && part.t > carCap(s, s.activeCar) ? partOnCar(s, { f: part.f, t: part.t }, s.activeCar) : null;
-  const onActive = here ? ` — on your ${carById(s.activeCar).model} it runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}` : '';
+  const here = part.f && part.t > carCap(s, carId) ? partOnCar(s, { f: part.f, t: part.t }, carId) : null;
+  const onActive = here ? ` — on your ${carById(carId).model} it runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}` : '';
   if (best >= part.t) {
     const mine = ENABLED_CARS.find((x) => carCap(s, x.id) >= part.t && s.owned.includes(x.id));
     return `Runs at full strength on your ${mine?.model ?? c.model}${mine && mine.id !== c.id && part.t <= BASE_MAX_TIER ? ` (from the ${c.model})` : ''}${onActive}`;
@@ -356,5 +358,174 @@ export function recycleToward(s: GameState, ids: number[], family: Family, tier:
     s.crates.unshift({ kind: 'targeted', family, tier, source: 'shop' });
     ev.push(...openCrates(s, 1).filter((e) => e.type !== 'crateBlocked'));
   }
+  return ev;
+}
+
+// ---------------- 1.26 Parts Counter ----------------
+// Storage seen from a car: filters (fits this car / surplus / higher tier), the stat change a stored part would make
+// against what is fitted, why a part is locked and what opens it, and an exact 1-for-1 exchange.
+//
+// Exchange rule (no free tier-ups, no new scrap): one unstarred, non-signature part in; one standard part out, of any
+// family, at the highest tier the chosen car runs in full (its cap), at most one tier below the part going in and no
+// higher than the order counter sells (orderMaxTier). The part in counts its recycle value (SCRAP_VALUE[t]); the part
+// out costs its scrap-order price (2 × SCRAP_VALUE[t]); the difference comes back as scrap. That is exactly what
+// recycling the part and placing a scrap order would give, in one confirmed step: e.g. a T8 Engine (256) → a T6 Turbo
+// (128) + 128 scrap. SCRAP_VALUE at least doubles per tier, so the change is never negative, and the output always
+// recycles for a quarter of what went in or less, so no loop pays.
+
+export type StorageFilter = 'all' | 'fits' | 'surplus' | 'higher';
+export const STORAGE_FILTERS: StorageFilter[] = ['all', 'fits', 'surplus', 'higher'];
+
+/** Nothing you own gains from it, it is not starred or signature and no goal craft needs it: safe to trade or recycle. */
+export function isSurplus(s: GameState, p: Part): boolean {
+  if (isFavorite(s, p.id) || p.x) return false;
+  if (upgradesFor(s, p).length) return false;
+  const g = goalStatus(s);
+  if (g && !g.keystoneDone && p.f === g.family && p.t < g.tier && p.t >= g.tier - 1) return false; // the keystone's ingredient
+  return true;
+}
+/** Whether a stored part shows under a filter, seen from `car`. */
+export function inFilter(s: GameState, p: Part, f: StorageFilter, car: CarId = s.activeCar): boolean {
+  if (f === 'all') return true;
+  if (f === 'fits') return ACTIVE_FAMILIES.includes(p.f) && p.t <= carCap(s, car);
+  if (f === 'higher') return p.t > carCap(s, car);
+  return isSurplus(s, p);
+}
+export function filterCounts(s: GameState, car: CarId = s.activeCar): Record<StorageFilter, number> {
+  const list = shelfParts(s);
+  return Object.fromEntries(STORAGE_FILTERS.map((f) => [f, list.filter((p) => inFilter(s, p, f, car)).length])) as Record<StorageFilter, number>;
+}
+
+type St = Loadout['stats'];
+/** "+8 mph · Accel +0.3 · Grip +0.04" for the stats that move (the Mechanic's display units), else "". */
+export function statDeltaText(a: St, b: St): string {
+  const out: string[] = [];
+  const top = mph(b.top) - mph(a.top);
+  const acc = Math.round((b.accel - a.accel) * 10) / 10;
+  const grip = Math.round((b.grip - a.grip) * 100) / 100;
+  const sign = (d: number) => (d > 0 ? '+' : '−');
+  if (top) out.push(`${sign(top)}${Math.abs(top)} mph`);
+  if (acc) out.push(`Accel ${sign(acc)}${Math.abs(acc).toFixed(1)}`);
+  if (grip) out.push(`Grip ${sign(grip)}${Math.abs(grip).toFixed(2)}`);
+  return out.join(' · ');
+}
+
+export interface PartCompare {
+  car: CarId; fitted: Part | null; before: St; after: St;
+  /** -1 worse, 0 same, 1 better on this car (the same rule Fit uses, Overbuilt counted) */
+  verdict: -1 | 0 | 1;
+  /** Overbuilt steps the part brings on this car (0 at or below the cap) */
+  steps: number;
+  capped: boolean;
+  /** "+8 mph vs the fitted T5 Engine", "Overbuilt +2 vs the fitted T6 Engine", "No change: same as the fitted T6" */
+  text: string;
+}
+/** What fitting `p` to `car` would change, in numbers, against the part fitted there now. */
+export function compareOnCar(s: GameState, p: Part, car: CarId = s.activeCar): PartCompare {
+  const cap = carCap(s, car);
+  const now = fitted(s, car)[p.f] ?? null;
+  const before = computeLoadout(s, car).stats;
+  const after = loadoutWith(s, car, { [p.f]: p }).stats;
+  const d = fitScore(p, cap) - (now ? fitScore(now, cap) : 0);
+  const verdict: -1 | 0 | 1 = Math.abs(d) < 1e-9 ? 0 : d > 0 ? 1 : -1;
+  const here = partOnCar(s, p, car);
+  const steps = here.steps;
+  const obNow = now ? partOnCar(s, now, car).steps : 0;
+  const vs = now ? ` vs the fitted ${name(now)}` : ' in the empty slot';
+  let delta = statDeltaText(before, after);
+  if (!delta && steps !== obNow && p.f !== 'transmission' && p.f !== 'aero') delta = `Overbuilt ${steps > obNow ? '+' : '−'}${Math.abs(steps - obNow)}`;
+  const text = !ACTIVE_FAMILIES.includes(p.f) ? `${FAMILIES[p.f].plural} can't be fitted yet`
+    : delta ? `${delta}${vs}${here.full ? '' : ` (runs as T${here.runsAs})`}`
+    : `No change${now ? `: same as the fitted ${name(now)}` : ''}${here.full ? '' : ` (runs as T${here.runsAs})`}`;
+  return { car, fitted: now, before, after, verdict, steps, capped: !here.full, text };
+}
+
+/** Why a part can't run in full on `car`, and what opens it (null when it runs in full there). */
+export function lockInfo(s: GameState, p: Pick<Part, 'f' | 't'>, car: CarId = s.activeCar): { why: string; opens: string } | null {
+  if (!ACTIVE_FAMILIES.includes(p.f)) return { why: `${FAMILIES[p.f].plural} can't be fitted yet`, opens: 'A later update opens this slot' };
+  const cap = carCap(s, car);
+  if (p.t <= cap) return null;
+  const here = partOnCar(s, p, car);
+  const goal = capGoal(s);
+  const opens = goal && goal.car.cap >= p.t ? goal.text : earliestCarText(s, p, car).replace(/ — on your .*$/, '');
+  return { why: `${carById(car).model} fits up to T${cap}: this runs as T${here.runsAs}${here.steps ? ` + Overbuilt +${here.steps}` : ''}`, opens };
+}
+
+/** The tier an exchange gives for `car` from a part of tier `inT` (0 when none: a T1 part, or nothing sold). */
+export const exchangeTier = (s: GameState, car: CarId, inT: number) => Math.max(0, Math.min(carCap(s, car), inT - 1, orderMaxTier(s)));
+
+export interface ExchangePreview {
+  ok: boolean; why: string;
+  input: Part | null; car: CarId; family: Family; tier: number;
+  /** recycle value of the part in, price of the part out, scrap back */
+  value: number; cost: number; change: number;
+  /** the new part goes straight onto the car (it beats the fitted one); the fitted one takes the old part's place */
+  fit: boolean;
+  /** the part on the car that comes off when `fit` */
+  replaced: Part | null;
+  /** "T8 Engine → T6 Turbo for the Altamar GT" */
+  line: string;
+  /** the stat change on `car` if the new part were fitted ("Accel +0.4 vs the fitted T5 Turbo") */
+  gain: string;
+  better: boolean;
+}
+
+function locate(s: GameState, id: number): { where: 'shelf' } | { where: 'cell'; at: SlotRef } | null {
+  if (shelfParts(s).some((p) => p.id === id)) return { where: 'shelf' };
+  const at = refOf(s, id);
+  return at ? { where: 'cell', at } : null;
+}
+const findStored = (s: GameState, id: number): Part | null => shelfParts(s).find((p) => p.id === id) ?? allParts(s).find((p) => p.id === id) ?? null;
+
+/** Exactly what exchanging part `id` for a `family` part for `car` would do (the action runs this same rule). */
+export function exchangePreview(s: GameState, id: number, car: CarId, family: Family, fit = true): ExchangePreview {
+  const input = findStored(s, id);
+  const tier = input ? exchangeTier(s, car, input.t) : 0;
+  const value = input ? SCRAP_VALUE[input.t] ?? 0 : 0;
+  const cost = tier ? scrapOrderCost(tier) : 0;
+  const model = s.owned.includes(car) ? carById(car).model : 'car';
+  const out: Part = { id: -1, f: family, t: tier, q: 'std' };
+  const now = s.owned.includes(car) ? fitted(s, car)[family] ?? null : null;
+  const cmp = tier && s.owned.includes(car) ? compareOnCar(s, out, car) : null;
+  const better = !!cmp && cmp.verdict > 0;
+  const base: ExchangePreview = {
+    ok: false, why: '', input, car, family, tier, value, cost, change: Math.max(0, value - cost), fit: fit && better, replaced: fit && better ? now : null,
+    line: input && tier ? `${name(input)} → ${name(out)} for the ${model}` : '', gain: cmp?.text ?? '', better,
+  };
+  const no = (why: string): ExchangePreview => ({ ...base, ok: false, why });
+  if (!input) return no('That part is gone');
+  if (!s.owned.includes(car)) return no('Not your car');
+  if (isFavorite(s, input.id)) return no(`Your ${name(input)} is starred to keep — unstar it to exchange it`);
+  if (input.x) return no(`Your ${name(input)} is one of a kind: keep it or fit it`);
+  if (!ACTIVE_FAMILIES.includes(family)) return no(`${FAMILIES[family].plural} can't be fitted yet`);
+  if (!tier) return no(`A ${name(input)} is too small to exchange: recycle it for ${value} scrap instead`);
+  if (value < cost) return no(`Worth ${value} scrap; a ${name(out)} costs ${cost}`); // never with today's table (kept as a guard)
+  return { ...base, ok: true };
+}
+
+/** Exchange one part for one part (see the rule above). All or nothing; never needs a free cell. */
+export function exchangePart(s: GameState, id: number, car: CarId, family: Family, fit = true): GameEvent[] {
+  const pv = exchangePreview(s, id, car, family, fit);
+  if (!pv.ok || !pv.input) return [{ type: 'invalid', reason: pv.why }];
+  const where = locate(s, id)!;
+  const made: Part = { id: s.nextPartId++, f: family, t: pv.tier, q: 'std' };
+  // what takes the old part's place: the part coming off the car, or the new part itself
+  let landing: Part | null = made;
+  const ev: GameEvent[] = [];
+  if (pv.fit) {
+    s.installed ??= {};
+    const slots = (s.installed[car] ??= {});
+    landing = slots[family] ?? null;
+    slots[family] = made;
+    ev.push({ type: 'install', car, family, partId: made.id, from: { zone: 'tray', i: -1 }, outgoingId: null });
+  }
+  if (where.where === 'shelf') {
+    s.shelf = shelfParts(s).filter((p) => p.id !== id);
+    if (landing) s.shelf.push(landing);
+  } else {
+    setPart(s, where.at, landing);
+    if (landing === made) ev.push({ type: 'place', at: where.at, family, tier: pv.tier, source: 'shop' });
+  }
+  s.scrap += pv.change;
   return ev;
 }

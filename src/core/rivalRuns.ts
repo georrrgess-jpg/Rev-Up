@@ -9,7 +9,7 @@ import { firstFree, placeNew } from './board';
 import type { GameEvent } from './events';
 import { fillEmptyFromBench, fitCandidates, fitRecommended, fitStoredOnArrival, fitted } from './install';
 import { computeLoadout, loadoutWith } from './loadout';
-import type { RaceOutcome, RaceSetup } from './race';
+import { nitroWindows, type RaceOutcome, type RaceSetup } from './race';
 import type { GameState, LastResult, RivalRunRecord } from './state';
 
 export { RIVAL_RUNS, rivalRunById };
@@ -55,6 +55,8 @@ export function prizeText(p: RivalPrize): string {
   if (p.kind === 'paint') return `${p.name} paint`;
   if (p.kind === 'tune') return 'Free Tune-up stage';
   if (p.kind === 'car') return `The ${carById(p.car).model}`;
+  if (p.kind === 'pick') return `A T${p.tier} part of your choice`; // 1.26 Rival Chapters
+  if (p.kind === 'none') return 'The next race';
   return `${styleItem(p.id)?.name ?? p.id} livery`;
 }
 export function prizeDetail(p: RivalPrize): string {
@@ -62,6 +64,8 @@ export function prizeDetail(p: RivalPrize): string {
   if (p.kind === 'paint') return 'A rival paint any car can wear — apply it in the Showroom.';
   if (p.kind === 'tune') return 'For the car you raced (+2% top speed, acceleration and grip); its cash price instead if that car is fully tuned.';
   if (p.kind === 'car') { const c = carById(p.car); return `${c.blurb} ${c.handling ?? ''} T${c.cap} parts fit.`.trim(); }
+  if (p.kind === 'pick') return `Engine, Tires or Turbo for the car you raced (at most its cap): you pick on the result card or the chapter card.`;
+  if (p.kind === 'none') return 'Opens the next race of the chapter.';
   const it = styleItem(p.id);
   return `${it ? `Worth $${it.price} in the Paint shop. ` : ''}Fits every car — apply it in the Showroom.`;
 }
@@ -124,7 +128,15 @@ export function judge(run: RivalRun, o: RaceOutcome): RunJudgement {
   if (run.objective.kind === 'launch') met = ahead && launchGap !== null && launchGap > -run.objective.within;
   if (run.objective.kind === 'shift') met = ahead && clean >= run.objective.clean && missed === 0;
   if (run.objective.kind === 'boost') met = ahead && o.perfects >= run.objective.perfects;
+  if (run.objective.kind === 'lateBoost') met = ahead && lastZonePerfect(run, o); // 1.26 Rival Chapters
   return { met, ahead, gap, launchGap, clean, shifts, missed, time: mt };
+}
+
+/** 1.26 Rival Chapters: a Perfect boost in the course's last boost zone. */
+export function lastZonePerfect(run: RivalRun, o: RaceOutcome): boolean {
+  const ws = nitroWindows(TRACKS[eventById(run.event).track]);
+  const last = ws[ws.length - 1];
+  return !!last && (o.boostLog ?? []).some((b) => b.perfect && b.seg === last.segIndex);
 }
 
 /** One specific next step, only when the race data supports it: a technique, or an exact part change. */
@@ -138,6 +150,13 @@ export function suggestFor(s: GameState, run: RivalRun, car: CarId, o: RaceOutco
   }
   if (run.objective.kind === 'boost' && j.ahead && !j.met) {
     return `You won, but the run needs ${run.objective.perfects} Perfect boosts (you had ${o.perfects}). Fire nitro inside the boost zone — the ring on the button counts down to each one.`;
+  }
+  if (run.objective.kind === 'lateBoost' && !lastZonePerfect(run, o)) {
+    const used = (o.boostLog ?? []).length > 0;
+    return used && !(o.boostLog ?? []).some((b) => b.perfect)
+      ? `Your nitro went off outside a boost zone. Wait for the last zone on the bar (the ring on the button counts down) and fire inside it.`
+      : used ? `You boosted early. ${rivalName(run).split(' ')[0]} is quickest in the first half: keep your one nitro for the last boost zone and fire inside it — that is where the pass is.`
+        : `You never fired your nitro. Keep it for the last boost zone and tap inside it.`;
   }
   if (run.objective.kind === 'launch' && j.ahead && !j.met) {
     return `You won the race but not the launch (${secs(j.launchGap ?? 0)} s behind ${rivalName(run).split(' ')[0]} out of the start). Shift into 2nd right on the green light — a late first shift costs the launch.`;
@@ -200,6 +219,8 @@ export function grantPrize(s: GameState, p: RivalPrize, events: GameEvent[], car
   if (p.kind === 'car') { grantCar(s, p.car, events); return; }
   if (p.kind === 'part') {
     if (!firstFree(s) || !placeNew(s, p.family, p.tier, 'rival', events)) s.crates.push({ kind: 'targeted', family: p.family, tier: p.tier, source: 'boss' });
+  } else if (p.kind === 'pick' || p.kind === 'none') {
+    // 1.26 Rival Chapters: the pick is made afterwards (core/chapters.ts pickPart); 'none' only opens the next race
   } else if (p.kind === 'paint') {
     if (!s.blueprints.includes(p.name)) s.blueprints.push(p.name);
   } else if (!(s.owns ??= []).includes(p.id)) s.owns.push(p.id);
@@ -215,6 +236,8 @@ export interface RivalRunResult {
   prized: boolean;
   firstTry: boolean;
   suggestion: string | null;
+  /** 1.26 Rival Chapters: a practice run (wider boost zones; nothing recorded or paid). */
+  practice?: boolean;
 }
 
 /** Commit a finished Rival Run once: records, best time and gap, and the prize the first time the objective is met. */

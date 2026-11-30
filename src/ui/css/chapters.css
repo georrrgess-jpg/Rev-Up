@@ -1,0 +1,68 @@
+/* 1.26 Rival Chapters (src/ui/chapters.ts): the Next rival card at the top of the Race menu, the intro card, the
+   chapters list, the part pick and the result block. Fits 320 px wide; every control at least 44 px tall. */
+.ch-card { margin: 0 0 10px; padding: 12px; border-radius: var(--radius); min-width: 0;
+  background: linear-gradient(160deg, rgba(226, 51, 122, 0.14), rgba(27, 34, 45, 0.6) 55%), var(--panel); border: 1px solid rgba(226, 51, 122, 0.4); }
+.ch-card .feat-label { margin: 0 0 2px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .08em; text-transform: uppercase; color: var(--amber2); }
+.ch-card .ch-of { color: var(--text); text-transform: none; letter-spacing: 0; font-weight: var(--w-strong); }
+.ch-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ch-who { flex: 1 1 auto; min-width: 0; display: grid; gap: 0; }
+.ch-name { justify-self: start; background: none; border: 0; padding: 4px 0; min-height: 40px; color: var(--text); font: inherit; font-size: var(--fs-lg, 1.1rem); font-weight: var(--w-heavy);
+  text-align: left; cursor: pointer; text-decoration: underline dotted rgba(255,255,255,.35); text-underline-offset: 4px; overflow-wrap: anywhere; }
+.ch-name.static { display: block; text-decoration: none; cursor: default; min-height: 0; }
+.ch-car { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.ch-thumb { flex: none; display: block; max-width: 34vw; height: auto; }
+.ch-race { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 4px; font-size: var(--fs-sm); min-width: 0; }
+.ch-race b { overflow-wrap: anywhere; min-width: 0; }
+.ch-twist { background: rgba(226, 51, 122, 0.2); color: var(--text); }
+.ch-pips { display: inline-flex; gap: 3px; flex: none; }
+.ch-pips i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.18); }
+.ch-pips i.on { background: var(--green); }
+.ch-pips i.now { background: var(--amber); box-shadow: 0 0 0 2px rgba(236, 159, 76, .3); }
+.ch-prize { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-sm); color: var(--gold); margin: 2px 0 6px; overflow-wrap: anywhere; min-width: 0; }
+.ch-prize svg { flex: none; width: 18px; height: 18px; }
+.ch-prize span { min-width: 0; }
+.ch-tries { display: block; color: var(--muted); font-size: var(--fs-xs); margin: 0 0 6px; overflow-wrap: anywhere; }
+.ch-status { font-size: var(--fs-sm); margin: 4px 0 8px; overflow-wrap: anywhere; }
+.ch-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.ch-btns .btn { flex: 1 1 120px; min-height: 44px; min-width: 0; }
+.ch-btns .btn .stack small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ch-card .ch-go, .ch-res .ch-go { border-color: var(--amber); color: var(--amber2); font-weight: var(--w-heavy); }
+.ch-all { display: block; margin-top: 4px; background: none; border: 0; color: var(--blue); font: inherit; font-size: var(--fs-sm); padding: 6px 0; min-height: 44px; text-decoration: underline; cursor: pointer; text-align: left; }
+.ch-card.route { background: var(--panel); border-color: var(--line); }
+
+/* the part pick */
+.ch-pick { display: grid; gap: 6px; margin: 4px 0; }
+.ch-pick-opt { display: grid; gap: 2px; text-align: left; padding: 8px 10px; min-height: 48px; border-radius: 10px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); font: inherit; cursor: pointer; min-width: 0; }
+.ch-pick-opt small { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.ch-pick-opt.gain { border-color: rgba(127, 224, 138, 0.5); }
+.ch-pick-opt.gain small { color: var(--green); }
+.ch-picked { color: var(--green); font-size: var(--fs-sm); margin: 4px 0; }
+
+/* the intro card */
+.ch-intro .ch-kicker, .sp-sheet .ch-kicker { font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .08em; text-transform: uppercase; color: var(--amber2); margin: 0 0 6px; padding-right: 72px; }
+.ch-intro-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ch-intro-head > div { min-width: 0; }
+.ch-intro-head h2 { margin: 0; overflow-wrap: anywhere; }
+.ch-intro-head small { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.ch-lines { font-size: var(--fs-sm); margin: 8px 0 4px; overflow-wrap: anywhere; }
+.ch-intro .pit-actions { flex-wrap: wrap; }
+.ch-intro .pit-actions .btn { flex: 1 1 90px; min-height: 48px; min-width: 0; }
+
+/* the chapters list */
+.ch-row { display: flex; gap: 8px; align-items: center; padding: 10px; margin: 6px 0; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); min-width: 0; }
+.ch-row-main { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.ch-row-main b { overflow-wrap: anywhere; }
+.ch-row-main small { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.ch-row-main .ch-row-prize { color: var(--gold); }
+.ch-row .btn { flex: none; min-height: 44px; }
+.ch-row.locked { opacity: .7; }
+.ch-row.done { border-color: rgba(127, 224, 138, 0.45); }
+
+/* the result block */
+.ch-res { margin: 8px 0; padding: 10px; border-radius: 10px; background: rgba(226, 51, 122, 0.1); border: 1px solid rgba(226, 51, 122, 0.35); text-align: left; min-width: 0; }
+.ch-res.won { background: rgba(127, 224, 138, 0.08); border-color: rgba(127, 224, 138, 0.4); }
+.ch-res-head { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); margin-bottom: 4px; min-width: 0; }
+.ch-res-head b { overflow-wrap: anywhere; min-width: 0; }
+.ch-res p { font-size: var(--fs-sm); margin: 4px 0; overflow-wrap: anywhere; }
+.ch-res .ch-help { color: var(--text); }
+.ch-res .res-mastery { margin: 6px 0 0; }

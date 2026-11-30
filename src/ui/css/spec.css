@@ -1,0 +1,40 @@
+/* 1.26 Spec Challenge (src/ui/spec.ts): the Race menu card, the challenge sheet with its archive, the result card's
+   medal block. Fits 320 px wide; every control at least 44 px tall. */
+.sp-card { margin: 10px 0; padding: 12px; border-radius: var(--radius); min-width: 0;
+  background: linear-gradient(160deg, rgba(56, 225, 255, 0.12), rgba(27, 34, 45, 0.6) 55%), var(--panel); border: 1px solid rgba(56, 225, 255, 0.35); }
+.sp-card .feat-label { margin: 0 0 2px; font-size: var(--fs-2xs); font-weight: var(--w-heavy); letter-spacing: .08em; text-transform: uppercase; color: #7fe3f5; }
+.sp-week { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: var(--w-strong); }
+.sp-head { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+.sp-head .grow { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.sp-name { font-size: var(--fs-md, 1rem); overflow-wrap: anywhere; }
+.sp-loaner { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.sp-twist { flex: none; max-width: 42%; white-space: normal; text-align: center; background: rgba(56, 225, 255, 0.16); color: var(--text); }
+.sp-medals { display: flex; gap: 6px; margin: 8px 0 4px; flex-wrap: wrap; }
+.sp-medal { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; border-radius: 999px; background: rgba(0,0,0,.25); font-size: var(--fs-sm); color: var(--muted); }
+.sp-medal .medal-ico { width: 16px; height: 16px; opacity: .45; }
+.sp-medal.won { color: var(--text); background: rgba(242, 193, 78, 0.16); }
+.sp-medal.won .medal-ico { opacity: 1; }
+.sp-medals.compact .sp-medal { font-size: var(--fs-xs); }
+.sp-status { display: block; color: var(--muted); font-size: var(--fs-xs); margin: 2px 0 8px; overflow-wrap: anywhere; }
+.sp-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.sp-btns .btn { flex: 1 1 120px; min-height: 44px; min-width: 0; }
+.sp-card .sp-go { border-color: #38e1ff; color: #9becfa; font-weight: var(--w-heavy); }
+
+.sp-sheet .sp-rewards { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 4px; }
+.sp-sheet .sp-rewards li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); padding: 6px 8px; border-radius: 8px; background: var(--panel2); overflow-wrap: anywhere; min-width: 0; }
+.sp-sheet .sp-rewards li span:last-child { min-width: 0; color: var(--muted); }
+.sp-sheet .sp-rewards li.paid span:last-child { color: var(--green); }
+.sp-sheet .sp-rewards .medal-ico { width: 18px; height: 18px; }
+.sp-sheet .pit-actions .btn { flex: 1 1 auto; min-height: 48px; }
+.sp-arch-row { display: flex; gap: 8px; align-items: center; padding: 8px 10px; margin: 6px 0; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); min-width: 0; }
+.sp-arch-row .grow { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.sp-arch-row small { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.sp-arch-row .btn { flex: none; min-height: 44px; }
+.sp-next { font-size: var(--fs-sm); color: var(--muted); margin: 10px 0 2px; overflow-wrap: anywhere; }
+
+.sp-result .sp-kick { color: #7fe3f5; }
+.sp-res { margin: 6px 0; text-align: center; }
+.sp-res .sp-medals { justify-content: center; }
+.sp-res p { margin: 4px 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.sp-res .sp-paid { color: var(--gold); font-weight: var(--w-strong); }
+.sp-res .sp-target { color: var(--muted); }
