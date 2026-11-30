@@ -77,6 +77,9 @@ const FINISH_HOW: Record<string, string> = {
   'Circuit Volt': 'Win the Circuit Crown', 'Esplanade Orange': 'Beat Mika Lehtonen on the rival ladder (Esplanade GP)',
   // 1.16 Night Shift (content): Race Weekend and Workshop Order paints
   'Paddock Lime': 'Win the Suburbs Weekend', 'Weekend Azure': 'Win the Riviera Weekend',
+  // 1.23 Supercar Six: the new rival bosses' paints (data/moreRaces.ts)
+  'Scrapper Mustard': 'Beat Big Marge in the Yard Queen', 'Gold Top Cream': 'Win The Milk Run', 'Dust Devil Red': 'Win the Dust Devil',
+  'Revival Green': 'Win the Monaco ’62 Revival', 'Midnight Gold': 'Beat Magnus Thale in the Midnight Grand Tour', 'Vortex Orange': 'Beat Zofia Kamińska in the Vortex Trophy',
   'Shop Primer': 'Fill a Workshop Order (Job Board)', 'Copper Leaf': 'Fill a Workshop Order (Job Board)', 'Machinist Blue': 'Fill a Workshop Order (Job Board)', 'Workshop Olive': 'Fill a Workshop Order (Job Board)',
 };
 const lookOf = (id: CarId) => { const c = carById(id); const f = FACTORY_LOOKS[id]; return c.paint === '#555' && f ? f : { paint: c.paint, trim: c.trim }; };

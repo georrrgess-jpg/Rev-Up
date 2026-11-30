@@ -480,7 +480,7 @@ export const CARS: CarClass[] = [
     base: { top: 45, accel: 7.8, grip: 1.84 }, unlock: null, earnedBy: 'redline', variantOf: 'tuner', enabled: true,
     paint: '#f2efe6', trim: '#e0202e', blurb: 'The Kestrel, rebuilt for the Redline Series: seam-welded shell, a cage, a carbon bonnet, a swan wing and a 10,500 rpm four. Earned, never sold.',
     offlineRate: 15, rev: { base: 105, peak: 390 },
-    handling: 'The most grip and the sharpest launch in the game; the lowest top speed of the late cars. Wins hairpins, street circuits and stock-class races; loses long straights.',
+    handling: 'The most grip of any T9 car and a razor launch; the lowest top speed of the late cars. Wins hairpins, street circuits and stock-class races; loses long straights.',
   },
   // ---- 1.16 Night Shift: two side cars, each earned through a Race Weekend (data/weekend.ts)
   // The Wisp S: a side car beside the Corvo Rally (opens with the Lumen RS). Earned by winning the Night Shift Weekend

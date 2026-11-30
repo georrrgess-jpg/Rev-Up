@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import * as P from '../src/core/progression';
 import { CAR_PRICE } from '../src/core/buyCar';
 import { statsFromContrib } from '../src/core/loadout';
+import { courseFor } from '../src/core/testDrive';
 import { RaceSim, ShiftPolicy } from '../src/core/race';
 import { mph } from '../src/core/units';
 import { ENGINES } from '../src/audio-voices';
@@ -101,6 +102,8 @@ describe('the Supercar Six (1.23)', () => {
       expect(showroom, id).toMatch(new RegExp(`^\\s+${id}: \\{ wall: \\[`, 'm'));
     }
     expect(dev).toContain("case 'sx':");
+    // Test & Compare runs on a Neon Skyline course of their own (not the Scrapyard fallback)
+    for (const id of SIX) expect(courseFor(id).id, id).toBe('docklands');
   });
 
   it('unlock (and queue the reveal) when the Rep, the keystone and the unlock race are done; the chain goes in order', () => {

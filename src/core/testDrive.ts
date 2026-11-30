@@ -41,6 +41,8 @@ export const TEST_COURSES: Record<string, TestCourse> = {
   desert: { id: 'dunes', name: 'Dune test track', base: 'dunes', take: 4, lastLength: 120, bend: 2, bendName: 'Mesa Turn', launchM: 100 },
   summit: { id: 'summit', name: 'Summit test run', base: 'summit', take: 4, lastLength: 120, bend: 2, bendName: 'Summit Sweeper', launchM: 100 },
   riviera: { id: 'esplanade', name: 'Esplanade test lap', base: 'esplanade' as Track['id'], take: 4, lastLength: 95, bend: 3, bendName: 'Casino Hairpin', launchM: 70 },
+  // 1.23 the Neon Skyline (the Supercar Six): a launch, a straight and the first container hairpin of the Docklands
+  neon: { id: 'docklands', name: 'Docklands test run', base: 'docklands' as Track['id'], take: 4, lastLength: 110, bend: 2, bendName: 'Container Hairpin', launchM: 80 },
 };
 
 /** The fixed seed every test run uses (no rivals, so it only fixes the run's tiny variance). */
