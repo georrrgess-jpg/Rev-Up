@@ -6,6 +6,28 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Saira Semi Condensed, three weights, ~55 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.33 · Hard mode for every race
+
+- **Heat now applies to every race with rivals, first wins included**, in every district and every car: Quick Race, Events, Race Weekends and knockouts, Rival Runs and Rival Chapters (practice runs excepted). Before, it only covered races you had already won, in the late districts, with a T10+ car. The guided first races of a new save stay as calibrated, so a fresh garage can't stall.
+- **The field races against a maxed version of the car you drive:** every slot at the car's tier cap, every Tune-up, a full nitro bank, driven clean with Perfect boosts (`core/heat.ts` `maxedStats`). It also still answers your own build when that is stronger.
+  - **Relaxed:** a good build (top-tier parts) driven clean wins; sloppy driving loses.
+  - **Competitive (default):** Tune-ups and top-tier parts become necessary: a maxed car driven clean wins most races, an untuned one loses.
+  - **Brutal:** the field races like an overbuilt car (parts one tier above the cap) with every Tune-up, driven perfectly. Only overbuilt parts, quality, signature parts or kits, plus no mistakes, win.
+- **Higher limits:** the field can now be pushed up to 2.6× (was 1.75×), so the opening districts bite too. Streak heat steps up faster, and the leaders' race craft (hard launches, defending, saved nitro) arrives sooner and is stronger on Brutal.
+- **Measured with the scripted player, driving perfectly** (7 cars on their own districts, 3 seeds; a human wins less). Clean-driving win rates:
+
+  | Build | Relaxed | Competitive | Brutal |
+  |---|---|---|---|
+  | One tier short, untuned | 20% | 0% | 0% |
+  | Top-tier parts, untuned | 82% | 0% | 0% |
+  | Maxed (top tier, all Tune-ups) | 97% | 60% | 17% |
+  | One tier overbuilt, maxed | 97% | 79% | 35% |
+  | Two tiers overbuilt, maxed | 97% | 82% | 42% |
+
+  Sloppy driving wins 0–3% everywhere. Before this update the same probe won nearly every race with a maxed build, and many with weaker ones.
+- **Progression from a new save** (Competitive, clean driver): about 2 hours to the Lumen RS instead of 30 minutes, with roughly nine losses for every win. The campaign's pacing tests still measure the static tuning (`runBot` has a `heat` option, off by default). `tests/heat.test.ts` checks the new rules, and that a new save still progresses with Heat on.
+- The Settings text and the race explanation lines say what each level demands. A Quick Race start still names the mode next to its Heat.
+
 ## Update 1.32 · Smoother menus
 
 Measured at 4× CPU slowdown (a mid-range phone), median of three runs, before → after:

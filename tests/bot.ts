@@ -59,6 +59,9 @@ export interface BotOpts {
   buyParts?: boolean;
   /** Buy Tune-ups when losing (always on for the no-nitro player). */
   tune?: boolean;
+  /** 1.33 Race with the dynamic difficulty (Heat) as a player would. Off by default: the pacing tests measure the
+   *  campaign as calibrated; tests/hard-mode.test.ts measures progression with Heat on. */
+  heat?: boolean;
   /** Called before every bot decision (audits: cash timelines, save snapshots). */
   onStep?: (g: Game, t: number) => void;
 }
@@ -277,7 +280,8 @@ export function runBot(o: BotOpts): BotLog {
     const raced = eventById(setup.eventId);
     // the Tempest's launch control (tap on GO): clean players hit it, mixed every other race, weak players never
     const launch = o.shift === 'missed' ? 'none' as const : o.shift === 'mixed' ? (L.races % 2 ? 'none' as const : 'perfect' as const) : 'perfect' as const;
-    const sim = new RaceSim({ ...setup, shift, launch, rivalShift: P.rivalShiftFor(raced), analysis: false });
+    const { heat: _heat, ...calibrated } = setup;
+    const sim = new RaceSim({ ...(o.heat ? setup : calibrated), shift, launch, rivalShift: P.rivalShiftFor(raced), analysis: false });
     const out = drive(sim, policy);
     spend((out.playerTime ?? 30) + COST.raceOverhead);
     const wonBefore = (g.state.events[ev.id]?.wins ?? 0) > 0;

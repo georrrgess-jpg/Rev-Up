@@ -502,6 +502,8 @@ export class Game {
       const r = RR.startRivalRun(d, runId, car, now);
       if (!r.ok) return [{ type: 'invalid', reason: r.why }];
       setup = opts.practice ? { ...r.setup, windowScale: CH.PRACTICE_WINDOW } : r.setup; // 1.26 chapter practice: wider boost zones
+      // 1.33 Rival Runs and Rival Chapters answer the build like any race (practice stays as calibrated)
+      if (!opts.practice) { try { const heat = H.heatSetup(d, eventById(r.setup.eventId), car); if (heat) setup = { ...setup!, heat }; } catch { /* an unknown field: as calibrated */ } }
       if (CH.chapterOfRun(runId)) CH.markSeen(d, runId); // 1.26: the intro card shows once per chapter race
       return [];
     }, now);

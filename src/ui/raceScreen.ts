@@ -332,7 +332,7 @@ export class RaceScreen {
     this.updateHud(true);
     this.showCallout('3', 'countdown');
     if (teachLaunch) this.tick('⚡ Launch control: tap LAUNCH right on GO', 'gold');
-    else if (heatSay) this.tick(heatSay.text, 'heat');
+    else if (heatSay) this.tick(quickRace ? `Quick Race · ${heatSay.text}` : heatSay.text, 'heat'); // 1.33 the start still names the mode
     else if (quickRace) this.tick(`Quick Race · ${this.eventName} — ${this.sim.track.course}`, 'gold'); // [raceflow] the start says it
     else if (!this.test && this.sim.track.course) this.tick(`${this.sim.track.course} — ${this.sim.track.favours}`); // 1.10: what this course asks for
     sfx.countdown(false);

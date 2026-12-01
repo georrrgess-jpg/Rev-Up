@@ -33,6 +33,7 @@ function buildSave(car: CarId, tiers: [number, number, number], tune = 0, uprate
   s.installed = { [car]: Object.fromEntries((['engine', 'tires', 'turbo'] as Family[]).map((f, i) => [f, { id: s.nextPartId++, f, t: tiers[i], q: 'std' } as Part])) };
   if (tune) s.tune = { [car]: tune };
   if (uprate) s.uprate = { [car]: uprate };
+  s.stats.races = 20; // past the guided first races (1.33)
   return s;
 }
 
@@ -72,46 +73,48 @@ function winTable(s: GameState, events: RaceEvent[], seeds: number) {
   return { n, before: before.map((w) => w / n), after: after.map((w) => w / n) };
 }
 
-describe('Heat is off for the opening game', () => {
-  it('a new save, and a mid-game save (the Halcyon, T9), race every event at pace 1 with no craft', () => {
-    for (const s of [emptyGame(1), presetSave('finale'), presetSave('late')]) {
-      for (const e of EVENTS) {
-        expect(H.rivalPaceFor(s, e, s.activeCar), `${e.id} on ${s.activeCar}`).toBe(1);
-        expect(H.heatSetup(s, e, s.activeCar)).toBeUndefined();
-      }
-    }
+describe('1.33: Heat is on for every race after the guided first races', () => {
+  it('a brand-new save races as calibrated through its first races (the guided session), then every race is matched', () => {
+    const s = emptyGame(1);
+    for (const e of EVENTS) expect(H.rivalPaceFor(s, e, s.activeCar), e.id).toBe(1);
+    s.stats.races = H.HEAT.graceRaces;
+    const opening = EVENTS.filter((e) => !e.knockout && e.rivals.length && e.district === 'scrapyard');
+    expect(opening.some((e) => H.rivalPaceFor(s, e, s.activeCar) > 1.05)).toBe(true);
   });
 
-  it('a first win is always as calibrated: a race not yet won is never matched, however strong the car', () => {
+  it('a first win is matched too: a race not yet won answers the build like any other', () => {
     const s = presetSave('beyond');
     const e = eventById('summit-gala');
-    expect(H.rivalPaceFor(s, e)).toBeGreaterThan(1.2);
     delete s.events[e.id];
-    expect(H.rivalPaceFor(s, e)).toBe(1);
-    expect(H.heatView(s, e).level).toBe(0);
+    expect(H.heatOn(s, e)).toBe(true);
+    expect(H.rivalPaceFor(s, e)).toBeGreaterThan(1.2);
   });
 
-  it('a T10+ car racing the opening districts (rivals that shift a beat late) is never matched', () => {
+  it('the opening districts are matched for a late car as well (no race is a walkover)', () => {
     const s = presetSave('beyond');
-    for (const e of EVENTS.filter((x) => rivalShiftFor(x) === 'ordinary' && (x.district as string) !== 'apex')) expect(H.rivalPaceFor(s, e), e.id).toBe(1);
+    const early = EVENTS.filter((x) => rivalShiftFor(x) === 'ordinary' && !x.knockout && x.rivals.length && (x.district as string) !== 'apex' && !x.partCap);
+    expect(early.filter((e) => H.rivalPaceFor(s, e) > 1.3).length).toBeGreaterThan(early.length / 2);
   });
 
-  it('the scripted player from a new save reaches the Ironhorse with exactly the same races, wins and times with Heat on as off', () => {
-    const run = () => runBot({ seed: 4, untilCar: 'muscle', shift: 'mixed', policy: 'mixed', maxS: 2400 });
-    const on = run();
-    const keep = H.HEAT.minCap;
-    H.HEAT.minCap = 99;
-    try {
-      const off = run();
-      expect(on.liveWins).toEqual(off.liveWins);
-      expect(on.liveStarts).toEqual(off.liveStarts);
-      expect(on.milestones).toEqual(off.milestones);
-    } finally { H.HEAT.minCap = keep; }
-  }, 120_000);
+  it('the field answers a maxed build of the car you race: a car short of its tier cap, or untuned, is answered just as hard', () => {
+    const e = eventById('grand-riviera');
+    const weak = H.heatFor(buildSave('sovereign', [7, 7, 7]), e, 'sovereign');
+    const maxed = H.heatFor(buildSave('sovereign', [10, 10, 10], 3), e, 'sovereign');
+    expect(weak.pace).toBeGreaterThanOrEqual(maxed.pace - 0.01);
+    expect(maxed.pace).toBeGreaterThan(1.05);
+  });
+
+  it('a player from a new save still progresses with Heat on (Competitive): slower, with many more losses, but never stuck', () => {
+    const off = runBot({ seed: 4, untilCar: 'muscle', shift: 'clean', policy: 'perfect', tune: true, maxS: 4000 });
+    const on = runBot({ seed: 4, untilCar: 'muscle', shift: 'clean', policy: 'perfect', tune: true, heat: true, maxS: 4000 });
+    expect(on.milestones.muscle, 'reaches the Ironhorse').toBeDefined();
+    expect(on.milestones.muscle).toBeGreaterThan(off.milestones.muscle);
+    expect(on.lossRaces).toBeGreaterThan(off.lossRaces * 3);
+  }, 240_000);
 });
 
 describe('build matching on a late save', () => {
-  it('a T10 car on each T10-era race at the build it is calibrated on is left (almost) as calibrated', () => {
+  it('1.33: a T10 car on each T10-era race at the build it was calibrated on now faces a faster field (it is not maxed)', () => {
     const refs: [string, CarId, [number, number, number], number][] = [
       ['grand-riviera', 'sovereign', [10, 9, 9], 0], ['sx-airfield-drag', 'sovereign', [10, 10, 10], 0], ['sx-spectre', 'tempest', [10, 10, 10], 0],
       ['sx-raijin', 'tempest', [10, 10, 10], 1], ['sx-corsair', 'tempest', [10, 10, 10], 1], ['sx-zephyr', 'tempest', [10, 10, 10], 2],
@@ -119,7 +122,7 @@ describe('build matching on a late save', () => {
     ];
     for (const [id, car, tiers, tune] of refs) {
       const p = H.rivalPaceFor(buildSave(car, tiers, tune), eventById(id), car);
-      expect(p, `${id} on a ${car} ${tiers.join('/')} +${tune}`).toBeLessThanOrEqual(1.06);
+      expect(p, `${id} on a ${car} ${tiers.join('/')} +${tune}`).toBeGreaterThan(1.02);
     }
   });
 
@@ -171,7 +174,7 @@ describe('win streak, Challenge and the view', () => {
     expect(H.streakOf(s)).toBe(Math.max(0, mid - H.HEAT.lossEase));
   });
 
-  it('a live win in a race with Heat on counts toward the streak; one without Heat does not', () => {
+  it('a live win in a race with Heat on counts toward the streak; the guided first races have none', () => {
     const g = new Game(new MemoryKV(), '/h/', T0);
     applyPreset(g, 'beyond');
     const drive = (id: string) => {
@@ -181,11 +184,14 @@ describe('win streak, Challenge and the view', () => {
       return g.commitRace(g.pendingRaceId!, sim.outcome(), T0)!;
     };
     const st0 = H.streakOf(g.state);
-    const r1 = drive('yard-sprint'); // Scrapyard: no Heat
-    expect(r1.place).toBe(1);
-    expect(H.streakOf(g.state)).toBe(st0);
-    const r2 = drive('corniche'); // a late race: Heat on
+    const r2 = drive('corniche'); // every race has Heat on (1.33)
     expect(H.streakOf(g.state)).toBe(r2.place === 1 ? st0 + 1 : Math.max(0, st0 - H.HEAT.lossEase));
+    // and a race in the guided first session (Heat off) leaves the streak alone
+    const g2 = new Game(new MemoryKV(), '/h2/', T0);
+    const before = H.streakOf(g2.state);
+    const id = EVENTS.find((x) => x.rivals.length && !x.knockout && g2.state.events && H.heatOn({ ...g2.state, stats: { ...g2.state.stats, races: 99 } }, x))!.id;
+    expect(H.heatOn(g2.state, eventById(id))).toBe(false);
+    expect(H.streakOf(g2.state)).toBe(before);
   }, 60_000);
 
   it('Relaxed ≤ Competitive ≤ Brutal; the setting is saved and cleaned', () => {
