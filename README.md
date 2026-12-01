@@ -6,6 +6,31 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Saira Semi Condensed, three weights, ~55 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.34 · Hard, not a wall
+
+- **One-car races are gentler** (one-make races such as the Tapeback Trophy, the Ironhorse Revival and the Corvo Airfield, and Rival Runs and Chapter races that allow a single car). You can't bring a better car, so their field sits further from a maxed build (`HEAT.singleCar`).
+
+  | Build in a one-car race | Before | After |
+  |---|---|---|
+  | Competitive, top-tier parts without Tune-ups | rarely won | wins some, about a third |
+  | Brutal, maxed car | almost never won | wins about half |
+
+- **Loss relief:** after two live losses in a row in one race, each further loss eases that race a step, up to a cap. A win there resets it. Knockout heats and weekend rounds count their own losses, so getting through heat 1 no longer resets heat 2. The race explanation line says "eased after N losses in a row".
+  - Competitive: after about 11 straight losses, the field is down to your own build driven loosely.
+  - Brutal eases less and later.
+- **Rival Run rules are respected:** a run with a part cap has Tune-ups off, and the field is now measured against that, not against a tuned car. It was asking for Tune-ups the run doesn't allow.
+- **Slightly gentler general marks:** Competitive (a maxed car driven well wins most races) and Relaxed (a good build driven loosely can win). The Relaxed build-matching cap goes 1.7× → 1.5×.
+- **Measured from a new save, scripted player:**
+
+  | Setting and driver | Reaches the Altamar GT | Longest losing streak |
+  |---|---|---|
+  | Relaxed, mixed driver | 61 min | 4 (was stalling at the Main Event) |
+  | Competitive, clean driver | 71 min | 7 |
+  | Competitive, mixed driver | 86 min | 8 (lost one race 140 times running in 1.33) |
+  | Brutal, clean driver | 178 min | 13 (stuck for hours in 1.33) |
+
+  The original calibration (no Heat) reached the Lumen RS, one car earlier, in about 30 minutes.
+
 ## Update 1.33 · Hard mode for every race
 
 - **Heat now applies to every race with rivals, first wins included**, in every district and every car: Quick Race, Events, Race Weekends and knockouts, Rival Runs and Rival Chapters (practice runs excepted). Before, it only covered races you had already won, in the late districts, with a T10+ car. The guided first races of a new save stay as calibrated, so a fresh garage can't stall.

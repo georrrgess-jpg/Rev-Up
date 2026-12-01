@@ -41,6 +41,8 @@ export interface HeatSave {
   streak: number;
   /** The Challenge setting; absent = 'competitive'. */
   challenge?: Challenge;
+  /** 1.34 Live losses in a row per event (cleared by a win there): loss relief. */
+  losses?: Record<string, number>;
   /** The Heat the last live race was set up with, keyed by its seed and event: a same-seed rematch reuses it. */
   last?: { id?: number; seed: number; event: string; pace: number; craft: number };
 }
@@ -70,12 +72,20 @@ export const HEAT = {
    * (< 0): only an edge beyond a maxed car — overbuilt parts, Mint / Polished quality, signature parts, race kits —
    * driven without a mistake wins. Competitive needs about a maxed car driven clean; Relaxed a good build.
    */
-  ideal: { relaxed: 1.1, competitive: 0.25, brutal: 0.15 } as Record<Challenge, number>,
+  ideal: { relaxed: 1.4, competitive: 0.35, brutal: 0.15 } as Record<Challenge, number>,
+  /** 1.34 A race only one car may enter (a one-make race, a single-car Rival Run): you can't bring a better car, so the
+   *  marks move this far toward sloppy (both the maxed-build and your-own-build marks). */
+  singleCar: { relaxed: 0.25, competitive: 0.35, brutal: 0.12 } as Record<Challenge, number>,
+  /** 1.34 Loss relief: after `reliefAfter` live losses in a row in one race, each further loss moves its marks
+   *  `reliefStep` toward sloppy, up to `reliefMax` (a win resets it). Nobody grinds one race for ever. */
+  reliefAfter: 2,
+  reliefStep: { relaxed: 0.15, competitive: 0.12, brutal: 0.07 } as Record<Challenge, number>,
+  reliefMax: { relaxed: 1.2, competitive: 1.0, brutal: 0.8 } as Record<Challenge, number>,
   /** Tiers above the car's cap in the reference build: Brutal's field races like an overbuilt, fully tuned car. */
   overTiers: { relaxed: 0, competitive: 0, brutal: 1 } as Record<Challenge, number>,
   /** Nitro charges the reference build boosts with (a late player's full bank). */
   refCharges: 4,
-  maxBuild: { relaxed: 1.7, competitive: 2.2, brutal: 2.6 } as Record<Challenge, number>,
+  maxBuild: { relaxed: 1.5, competitive: 2.1, brutal: 2.6 } as Record<Challenge, number>,
   target: { relaxed: 1.12, competitive: 1.04, brutal: 1.0 } as Record<Challenge, number>,
   streakStep: { relaxed: 0.004, competitive: 0.008, brutal: 0.012 } as Record<Challenge, number>,
   streakMax: 5,
@@ -92,6 +102,8 @@ export const streakOf = (s: Pick<GameState, 'heat'>): number => Math.max(0, Math
 
 /** The event a race actually runs (a knockout's next heat; a weekend round is already its own event). */
 const racedOf = (s: GameState, e: RaceEvent): RaceEvent => (e.knockout ? eventById(e.knockout.heats[s.knockout?.heat ?? 0]) : e);
+/** 1.34 The race actually run now (a knockout's current heat), whose losses loss relief counts. */
+export const racedNow = racedOf;
 
 /** 1.33 Heat applies to every race with rivals, first wins included, in every district and car, once the guided first
  *  races of a new save are over (HEAT.graceRaces). */
@@ -103,12 +115,12 @@ export function heatOn(s: GameState, e: RaceEvent, _car: CarId = s.activeCar): b
 
 /** 1.33 The car you race as if fully built: every active slot at its tier cap (the car's, or the event's part cap),
  *  standard quality, and every Tune-up stage. Overbuilt parts, quality and signature parts are the edge beyond it. */
-export function maxedStats(s: GameState, car: CarId, partCap?: number, overTiers = 0): RacerStats {
+export function maxedStats(s: GameState, car: CarId, partCap?: number, overTiers = 0, untuned = false): RacerStats {
   const tier = Math.max(1, Math.min(carCap(s, car) + overTiers, partCap ?? 99));
   const over: Partial<Record<(typeof ACTIVE_FAMILIES)[number], { id: number; f: (typeof ACTIVE_FAMILIES)[number]; t: number; q: 'std' }>> = {};
   ACTIVE_FAMILIES.forEach((f, i) => { over[f] = { id: -1 - i, f, t: tier, q: 'std' }; });
-  const tuned = { ...s, tune: { ...(s.tune ?? {}), [car]: TUNE_STAGES } } as GameState;
-  return loadoutWith(tuned, car, over as never, partCap).stats;
+  const tuned = untuned ? s : { ...s, tune: { ...(s.tune ?? {}), [car]: TUNE_STAGES } } as GameState;
+  return loadoutWith(tuned, car, over as never, partCap, untuned).stats;
 }
 
 /** Your build's edge on this field: your top / accel / grip against the best of the field's in each, a geometric
@@ -173,6 +185,19 @@ export function buildTimes(e: RaceEvent, car: CarId, stats: RacerStats, charges 
   return out;
 }
 
+/** 1.34 A race's own rules where they differ from its event's (a Rival Run reuses an event under its own rules). */
+export interface HeatRules {
+  /** Every part runs at most this tier. */
+  partCap?: number;
+  /** Tune-ups are off (a Rival Run with a part cap). */
+  untuned?: boolean;
+  /** Only one car may enter. */
+  singleCar?: boolean;
+}
+
+/** Live losses in a row in this race (loss relief). */
+export const lossesIn = (s: Pick<GameState, 'heat'>, eventId: string) => Math.max(0, Math.floor(s.heat?.losses?.[eventId] ?? 0));
+
 export interface Heat {
   on: boolean;
   /** Build matching (×, ≥ 1). */
@@ -185,41 +210,49 @@ export interface Heat {
   craft: number;
   /** Seconds your build would win by, driven clean with Perfect boosts, before matching (< 0: it would lose). */
   margin: number;
+  /** 1.34 Live losses in a row that are easing this race now (0 = none). */
+  relief: number;
 }
 
-const OFF: Heat = { on: false, build: 1, streak: 1, pace: 1, craft: 0, margin: 0 };
+const OFF: Heat = { on: false, build: 1, streak: 1, pace: 1, craft: 0, margin: 0, relief: 0 };
 
 /** The Heat a race would be set up with now. Pure: the save, the event and the car only. */
-export function heatFor(s: GameState, e: RaceEvent, car: CarId = s.activeCar): Heat {
+export function heatFor(s: GameState, e: RaceEvent, car: CarId = s.activeCar, rules: HeatRules = {}): Heat {
   if (!heatOn(s, e, car)) return OFF;
   const ch = challengeOf(s);
   const r = racedOf(s, e);
-  const cap = r.partCap ?? (r.heatOf ? eventById(r.heatOf).partCap : undefined);
-  const me = buildTimes(r, car, computeLoadout(s, car, undefined, cap).stats);
-  const mx = buildTimes(r, car, maxedStats(s, car, cap, HEAT.overTiers[ch]), HEAT.refCharges);
+  const cap = rules.partCap ?? r.partCap ?? (r.heatOf ? eventById(r.heatOf).partCap : undefined);
+  const untuned = !!rules.untuned;
+  const me = buildTimes(r, car, computeLoadout(s, car, undefined, cap, untuned).stats);
+  const mx = buildTimes(r, car, maxedStats(s, car, cap, HEAT.overTiers[ch], untuned), HEAT.refCharges);
   const f = fieldScale(r);
+  // 1.34 easing: a one-car race, and loss relief after repeated losses in this race
+  const single = rules.singleCar || !!r.carOnly || !!(r.heatOf && eventById(r.heatOf).carOnly) ? HEAT.singleCar[ch] : 0;
+  const parentId = r.id; // 1.34 per race run: each knockout heat and weekend round counts its own losses
+  const relief = Math.min(HEAT.reliefMax[ch], HEAT.reliefStep[ch] * Math.max(0, lossesIn(s, parentId) - HEAT.reliefAfter));
+  const ease = single + relief;
   // the field is put at the harder of two marks: your own build driven well, and a maxed build of this car
-  const mine = me.clean + HEAT.skill[ch] * Math.max(0, me.soft - me.clean) + HEAT.slack;
-  const maxed = mx.clean + HEAT.ideal[ch] * Math.max(0, mx.soft - mx.clean);
+  const mine = me.clean + (HEAT.skill[ch] + ease) * Math.max(0, me.soft - me.clean) + HEAT.slack;
+  const maxed = mx.clean + (HEAT.ideal[ch] + ease) * Math.max(0, mx.soft - mx.clean);
   const target = Math.min(mine, maxed);
   const build = Math.min(HEAT.maxBuild[ch], Math.max(1, f.t1 > target ? (f.t1 / target) ** (1 / f.beta) : 1));
   const lv = Math.min(HEAT.streakMax, Math.max(0, streakOf(s) - 1));
   const streak = 1 + HEAT.streakStep[ch] * lv;
   const pace = round4(Math.min(HEAT.maxPace, build * streak));
   const craft = round4(Math.min(1, Math.max(0, (pace - HEAT.craftFrom) / (HEAT.craftFull - HEAT.craftFrom)) * HEAT.craftScale[ch]));
-  return { on: true, build: round4(build), streak: round4(streak), pace, craft, margin: Math.round((f.t1 - me.clean) * 100) / 100 };
+  return { on: true, build: round4(build), streak: round4(streak), pace, craft, margin: Math.round((f.t1 - me.clean) * 100) / 100, relief: relief > 0 ? lossesIn(s, parentId) : 0 };
 }
 
 const round4 = (x: number) => Math.round(x * 1e4) / 1e4;
 
 /** The contract: the multiplier (≥ 1 ⇒ faster rivals) on the event's static pace for a race set up now. */
-export function rivalPaceFor(s: GameState, e: RaceEvent, car: CarId = s.activeCar): number {
-  return heatFor(s, e, car).pace;
+export function rivalPaceFor(s: GameState, e: RaceEvent, car: CarId = s.activeCar, rules?: HeatRules): number {
+  return heatFor(s, e, car, rules).pace;
 }
 
 /** What a race setup carries (RaceSetup.heat), or undefined when Heat is off (the setup is then exactly as before). */
-export function heatSetup(s: GameState, e: RaceEvent, car: CarId = s.activeCar): { pace: number; craft: number } | undefined {
-  const h = heatFor(s, e, car);
+export function heatSetup(s: GameState, e: RaceEvent, car: CarId = s.activeCar, rules?: HeatRules): { pace: number; craft: number } | undefined {
+  const h = heatFor(s, e, car, rules);
   return h.pace > 1 || h.craft > 0 ? { pace: h.pace, craft: h.craft } : undefined;
 }
 
@@ -265,6 +298,7 @@ export function heatView(s: GameState, e?: RaceEvent, car: CarId = s.activeCar):
     : `rivals race like a ${ch === 'brutal' ? 'maxed, perfectly driven' : ch === 'competitive' ? 'maxed' : 'well-built'} ${carById(car).model}: +${pct(h.build)} pace`);
   if (h.streak > 1.0001) bits.push(`${st} wins in a row: +${pct(h.streak)}`);
   if (h.craft >= 0.5) bits.push('the leaders launch hard and save nitro for you');
+  if (h.relief) bits.push(`eased after ${h.relief} losses in a row`);
   const why = bits.length ? cap1(bits.join(' · ')) : h.on ? 'An even field: rivals race at their usual pace' : '';
   return { on: h.on, level, label: HEAT_LABELS[level], pace: h.pace, streak: st,
     short: level ? `Rivals: ${HEAT_LABELS[level].toLowerCase()} +${pct(h.pace)}` : '', why };
@@ -287,12 +321,22 @@ export function rematchHeat(s: GameState, seed: number, event: string): { pace: 
 }
 
 /** After a committed live race with Heat on: a win builds the streak, a loss (not through) eases it. */
-export function onLiveResult(s: GameState, e: RaceEvent, place: number) {
+export function onLiveResult(s: GameState, e: RaceEvent, place: number, raced: RaceEvent = e) {
   const hs = s.heat ?? { streak: 0 };
   let n = streakOf(s);
   if (place === 1) n = Math.min(n + 1, HEAT.streakMax + 1 + 4); // (a few wins of headroom above the cap: one loss doesn't drop it all)
   else if (place > (e.advance ?? 1)) n = Math.max(0, n - HEAT.lossEase);
   s.heat = { ...hs, streak: n };
+  noteLoss(s, raced.id, place > (raced.advance ?? 1));
+}
+
+/** 1.34 Loss relief bookkeeping: a loss in this race adds one, a win (or getting through) clears it. */
+export function noteLoss(s: GameState, eventId: string, lost: boolean) {
+  const hs = s.heat ?? { streak: 0 };
+  const losses = { ...(hs.losses ?? {}) };
+  if (lost) losses[eventId] = Math.min(99, (losses[eventId] ?? 0) + 1); else delete losses[eventId];
+  s.heat = { ...hs, losses };
+  if (!Object.keys(losses).length) delete s.heat.losses;
 }
 
 export function setChallenge(s: GameState, c: Challenge) {
@@ -308,6 +352,11 @@ export function cleanHeat(raw: unknown): HeatSave | undefined {
   const fin = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
   const out: HeatSave = { streak: fin(r.streak) ? Math.max(0, Math.min(99, Math.floor(r.streak))) : 0 };
   if (r.challenge === 'relaxed' || r.challenge === 'brutal') out.challenge = r.challenge;
+  if (r.losses && typeof r.losses === 'object' && !Array.isArray(r.losses)) {
+    const ls: Record<string, number> = {};
+    for (const [k, v] of Object.entries(r.losses as Record<string, unknown>).slice(0, 400)) if (k.length <= 48 && fin(v) && v > 0) ls[k] = Math.min(99, Math.floor(v));
+    if (Object.keys(ls).length) out.losses = ls;
+  }
   const l = r.last as Record<string, unknown> | undefined;
   if (l && typeof l === 'object' && fin(l.seed) && typeof l.event === 'string' && l.event.length <= 48 && fin(l.pace) && fin(l.craft)
     && l.pace >= 1 && l.pace <= HEAT.maxPace && l.craft >= 0 && l.craft <= 1) {

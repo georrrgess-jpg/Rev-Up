@@ -10,6 +10,7 @@ import type { GameEvent, SlotRef } from './events';
 import { computeLoadout } from './loadout';
 import * as P from './progression';
 import * as RR from './rivalRuns';
+import { rivalRunById } from '../data/rivalRuns';
 import * as F from './fabrication'; // Scrap & surplus
 import * as PJ from './projects'; // Scrap & surplus
 import * as J from './jobs'; // Job Board (New mechanic)
@@ -436,8 +437,9 @@ export class Game {
       const jobCar = d.pendingRace?.car ?? d.activeCar; // Job Board
       const heatEv = d.pendingRace?.id === raceId ? eventById(d.pendingRace.eventId) : null; // 1.29 Apex Heat
       const heatOn = !!heatEv && H.heatOn(d, heatEv, jobCar);
+      const racedEv = heatEv ? H.racedNow(d, heatEv) : null; // 1.34 the knockout heat run (read before the commit moves on)
       res = P.commitRace(d, { raceId, mode: 'live', outcome: leanOutcome(outcome) }, ev);
-      if (res && heatOn) H.onLiveResult(d, heatEv!, outcome.place); // 1.29: the win streak
+      if (res && heatOn) H.onLiveResult(d, heatEv!, outcome.place, racedEv ?? heatEv!); // 1.29: the win streak (1.34: and loss relief)
       if (res) J.onRace(d, J.raceSummary(raceId, outcome, jobCar, (res as LastResult).eventId), now, ev); // Job Board: in the race's single-use commit
       if (res) ev.push(...F.consumeKits(d, raceId, nitroBefore, outcome.nitroUsed ?? 0));
       // 1.9 Circuit (core/circuit.ts): ghost, rival ladder, series and milestone prizes, in the same transaction
@@ -503,7 +505,15 @@ export class Game {
       if (!r.ok) return [{ type: 'invalid', reason: r.why }];
       setup = opts.practice ? { ...r.setup, windowScale: CH.PRACTICE_WINDOW } : r.setup; // 1.26 chapter practice: wider boost zones
       // 1.33 Rival Runs and Rival Chapters answer the build like any race (practice stays as calibrated)
-      if (!opts.practice) { try { const heat = H.heatSetup(d, eventById(r.setup.eventId), car); if (heat) setup = { ...setup!, heat }; } catch { /* an unknown field: as calibrated */ } }
+      if (!opts.practice) {
+        try {
+          // 1.34 the run's own rules (its part cap with Tune-ups off, a single allowed car), not the event's
+          const run = rivalRunById(runId);
+          const rules = run ? { partCap: run.partCap, untuned: run.partCap !== undefined, singleCar: run.cars.length === 1 } : {};
+          const heat = H.heatSetup(d, eventById(r.setup.eventId), car, rules);
+          if (heat) setup = { ...setup!, heat };
+        } catch { /* an unknown field: as calibrated */ }
+      }
       if (CH.chapterOfRun(runId)) CH.markSeen(d, runId); // 1.26: the intro card shows once per chapter race
       return [];
     }, now);
@@ -522,6 +532,7 @@ export class Game {
       const ev: GameEvent[] = [];
       if (practice) { const p = CH.commitPractice(d, raceId, run, outcome); if (p) { this.rivalRunResult = p.result; last = p.last; } return ev; } // 1.26: nothing counted
       const r = RR.commitRivalRun(d, raceId, run, outcome, ev);
+      if (r) { try { H.noteLoss(d, r.last.eventId, !r.result.judgement.met); } catch { /* bookkeeping only */ } } // 1.34 loss relief
       if (r) J.onRace(d, J.raceSummary(raceId, outcome, r.result.car, r.last.eventId, true), now, ev); // Job Board: shifts and Perfects count
       if (r && CH.chapterOfRun(run)) ev.push(...MA.applyRace(d, { mode: 'live', car: r.result.car, eventId: r.last.eventId, outcome })); // 1.26 a chapter race counts for Car Mastery
       if (r) { this.rivalRunResult = r.result; last = r.last; }

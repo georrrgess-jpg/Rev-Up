@@ -155,6 +155,47 @@ describe('build matching on a late save', () => {
   });
 });
 
+describe('1.34: easing so races are hard but never a wall', () => {
+  it('a one-car race eases its field (you cannot bring a better car)', () => {
+    const e = EVENTS.find((x) => x.carOnly === 'muscle' && !x.knockout)!;
+    const s = buildSave('muscle', [5, 5, 5]);
+    const one = H.heatFor(s, e, 'muscle');
+    const keep = { ...H.HEAT.singleCar };
+    try {
+      H.HEAT.singleCar.relaxed = 0; H.HEAT.singleCar.competitive = 0; H.HEAT.singleCar.brutal = 0;
+      H.clearHeatCache();
+      expect(one.pace).toBeLessThan(H.heatFor(s, e, 'muscle').pace);
+    } finally { Object.assign(H.HEAT.singleCar, keep); }
+  });
+
+  it('loss relief: past a couple of losses in a row the race eases step by step, bounded, and a win clears it', () => {
+    const e = eventById('grand-riviera');
+    const s = buildSave('sovereign', [9, 9, 9]);
+    const p0 = H.rivalPaceFor(s, e, 'sovereign');
+    for (let i = 0; i < 3; i++) H.onLiveResult(s, e, 4);
+    expect(H.lossesIn(s, e.id)).toBe(3);
+    const p3 = H.rivalPaceFor(s, e, 'sovereign');
+    expect(p3).toBeLessThan(p0);
+    for (let i = 0; i < 40; i++) H.onLiveResult(s, e, 4);
+    const pLots = H.rivalPaceFor(s, e, 'sovereign');
+    expect(pLots).toBeLessThanOrEqual(p3);
+    expect(pLots).toBeGreaterThanOrEqual(1);
+    expect(H.heatView(s, e, 'sovereign').why).toMatch(/eased after \d+ losses in a row/);
+    H.onLiveResult(s, e, 1);
+    expect(H.lossesIn(s, e.id)).toBe(0);
+    expect(H.rivalPaceFor(s, e, 'sovereign')).toBeCloseTo(p0, 2);
+    expect(H.cleanHeat({ streak: 1, losses: { 'grand-riviera': 4.6, bad: -2, x: 'y' } })).toEqual({ streak: 1, losses: { 'grand-riviera': 4 } });
+  });
+
+  it("a Rival Run's own rules are used: with a part cap and Tune-ups off, the field never expects Tune-ups", () => {
+    const e = eventById('grand-riviera');
+    const s = buildSave('sovereign', [10, 10, 10], 3);
+    const tuned = H.heatFor(s, e, 'sovereign', { partCap: 8 });
+    const untuned = H.heatFor(s, e, 'sovereign', { partCap: 8, untuned: true });
+    expect(untuned.pace).toBeLessThanOrEqual(tuned.pace);
+  });
+});
+
 describe('win streak, Challenge and the view', () => {
   const e = eventById('corniche');
   it('wins build the streak (bounded), a loss eases it, and the pace follows', () => {
