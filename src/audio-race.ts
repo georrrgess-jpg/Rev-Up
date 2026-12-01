@@ -261,6 +261,9 @@ export class RaceAudio {
   frame() {
     if (this.done) return;
     this.nitroFrame();
+    // 1.30: the sound system was rebuilt mid-race (iPhone recovery): bring the engine back on the new context
+    const L = live();
+    if (this.v && L && this.v.c !== L.ctx) this.revive();
     if (!this.v || this.v.stopped) return;
     try {
       const f = readFrame(this.sim);
@@ -288,6 +291,19 @@ export class RaceAudio {
     const lvl = p.finishTime === null ? nitroEnvelope(p.nitroLeft) : 0;
     if (lvl > 0) this.nitro.set(lvl);
     else if (this.nitro.playing) this.nitro.stop();
+  }
+
+  /** A fresh engine voice on the current context, picking up where the race is (no staging, no launch bite). */
+  private revive() {
+    try {
+      const v = newEngine(this.sim.player.car as CarId, this.fitted?.engine, this.fitted?.turbo, { tune: this.fitted?.tune ?? 0, trans: this.fitted?.transmission });
+      this.v = v;
+      setPlayerVoice(v);
+      if (!v) return;
+      v.start(v.c.currentTime + 0.01);
+      v.watched = true;
+      this.launched = true;
+    } catch { this.v = null; }
   }
 
   /** The player crossed the line: lift, coast down to idle and switch off. */

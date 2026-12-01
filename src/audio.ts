@@ -139,53 +139,74 @@ function unlockTone() {
 }
 
 const replacedHooks: (() => void)[] = [];
-/** Run fn whenever the context is rebuilt (music restarts its scene on the new one). */
+/** Run fn whenever the context is rebuilt (music restarts its scene on the new one; a race recreates its engine). */
 export function onContextReplaced(fn: () => void) { replacedHooks.push(fn); }
+
+// ---------------------------------------------------------------- 1.30 recovery (iPhone)
+// One tap = at most one recovery step. A suspended or interrupted context is resumed inside the tap (iOS allows that
+// once the interruption is over); the context is rebuilt only when that has already failed from an earlier tap, when
+// it is closed, or when it is a "zombie" (reports running but its clock has stopped, which is how a dead iOS audio
+// session shows up). A rebuild creates the new context before letting go of the old one, so a refused constructor
+// never leaves the game with no sound at all, and rebuilds are rate-limited (iOS allows only a few live contexts).
 let resumeFails = 0;
+let lastRebuildAt = -1e9;
+let zombie = false;
+let clockSeen = { t: -1, at: 0 };
 
 let pillTimer: ReturnType<typeof setTimeout> | null = null;
-/** Re-check soon whether sound is stuck (suspended / interrupted while expected): show or hide the pill. */
+/** Re-check soon whether sound is stuck (suspended / interrupted / frozen while expected): show or hide the pill. */
 function checkStuck(delay = 700) {
   if (pillTimer) clearTimeout(pillTimer);
   pillTimer = setTimeout(() => {
     pillTimer = null;
-    const stuck = wantsSound() && ctx!.state !== 'running';
-    soundPill(stuck, () => tryResume(true));
+    const stuck = wantsSound() && (ctx!.state !== 'running' || zombie);
+    soundPill(stuck, pillTap);
   }, delay);
 }
 
+/** The pill's tap: resume first; rebuild when a resume has already failed, the context is dead, or iOS refuses again. */
+function pillTap() { tryResume(true); }
+
+/** Ask the context to resume inside a tap, counting a resume that never lands as a failure. */
+function resumeNow() {
+  const c = ctx!;
+  unlockTone();
+  try {
+    void c.resume().then(() => { if (c.state === 'running') { resumeFails = 0; zombie = false; } checkStuck(60); }, () => { resumeFails++; checkStuck(60); });
+  } catch { resumeFails++; }
+  // a resume iOS ignores never settles: count it after a moment, so the next tap rebuilds
+  setTimeout(() => { if (ctx === c && c.state !== 'running' && wantsSound()) { resumeFails++; checkStuck(0); } }, 900);
+}
+
 /**
- * Resume the context if sound is expected. Called inside taps: it plays the silent unlock tone, asks the context to
- * resume, and if iOS has left it 'interrupted' (a call, Siri, another app) or a resume from a tap already failed, it
- * rebuilds the context right here inside the tap, which iOS always allows. `force` (the Tap for sound pill) rebuilds
- * whenever sound is not running.
+ * Called inside taps. `force` (the pill) may rebuild at once when a resume is not enough.
  */
 function tryResume(force = false) {
   if (!ctx) return;
-  if (wantsSound() && ctx.state !== 'running') {
-    const state = ctx.state as string;
-    if (force || state === 'interrupted' || state === 'closed' || resumeFails >= 1) { replaceContext(); checkStuck(); return; }
-    unlockTone();
-    const c = ctx;
-    try {
-      void c.resume().then(() => { if (c.state === 'running') resumeFails = 0; checkStuck(50); }, () => { resumeFails++; checkStuck(50); });
-    } catch { resumeFails++; }
-    // a resume iOS ignores never settles: count it as failed so the next tap rebuilds
-    setTimeout(() => { if (ctx === c && c.state !== 'running' && wantsSound()) resumeFails++; }, 400);
+  if (!wantsSound()) { checkStuck(); return; }
+  const state = ctx.state as string;
+  if (state === 'running' && !zombie) { checkStuck(); return; }
+  const dead = state === 'closed' || zombie;
+  const tried = resumeFails >= 1;
+  const now = performance.now();
+  if ((dead || tried || force) && now - lastRebuildAt > 1500) {
+    if (replaceContext()) { checkStuck(); return; }
   }
+  if (state !== 'closed') resumeNow();
   checkStuck();
 }
 
-/** Build a fresh context (inside a tap) and hand it to everything that plays sound. */
-function replaceContext() {
-  const old = ctx;
+/** Build a fresh context (inside a tap) and hand it to everything that plays sound. False if the browser refused. */
+function replaceContext(): boolean {
+  const old = ctx, oldMix = mix, oldNoise = noiseBuf;
+  lastRebuildAt = performance.now();
+  if (!createContext()) { ctx = old; mix = oldMix; noiseBuf = oldNoise; return false; }
   for (const v of voices) { try { v.stop(undefined, 0.01); } catch { /* old context */ } }
   voices.clear();
-  ctx = null; mix = null; noiseBuf = null;
   try { void old?.close?.().catch(() => undefined); } catch { /* already closed */ }
-  resumeFails = 0;
-  createContext();
+  resumeFails = 0; zombie = false; clockSeen = { t: -1, at: 0 };
   for (const fn of replacedHooks) { try { fn(); } catch { /* never blocks sound */ } }
+  return true;
 }
 
 let lifecycleBound = false;
@@ -193,19 +214,25 @@ function createContext(): boolean {
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AC) return false;
   playbackSession();
+  let c: AudioContext;
   try {
-    ctx = new AC({ latencyHint: 'interactive' });
+    c = new AC({ latencyHint: 'interactive' });
   } catch {
-    try { ctx = new AC(); } catch { return false; }
+    try { c = new AC(); } catch { return false; }
   }
-  const c = ctx;
+  ctx = c;
   mix = buildMixer(c);
   noiseBuf = makeNoise(c);
   applyBusGains();
   clearMediaSession();
   unlockTone();
   if (c.state !== 'running') void c.resume().catch(() => undefined);
-  c.addEventListener?.('statechange', () => { if (ctx === c) checkStuck(c.state === 'running' ? 0 : 700); });
+  c.addEventListener?.('statechange', () => {
+    if (ctx !== c) return;
+    // iOS ends an interruption (a call, Siri, an alarm) by leaving the context suspended: try once without a tap
+    if (c.state !== 'running' && c.state !== 'closed' && wantsSound()) void c.resume().catch(() => undefined);
+    checkStuck(c.state === 'running' ? 0 : 700);
+  });
   return true;
 }
 
@@ -214,7 +241,11 @@ export function unlockAudio() {
   if (!createContext()) return;
   if (lifecycleBound) return;
   lifecycleBound = true;
-  const back = () => { if (ctx && !held && !document.hidden && ctx.state !== 'running') void ctx.resume().catch(() => undefined); checkStuck(); };
+  const back = () => {
+    if (ctx && !held && !document.hidden && ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+    clockSeen = { t: -1, at: 0 };
+    checkStuck();
+  };
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) { soundPill(false); clearMediaSession(); void ctx.suspend().catch(() => undefined); }
@@ -223,9 +254,15 @@ export function unlockAudio() {
   window.addEventListener('pagehide', () => { stopAllEngines(); clearMediaSession(); void ctx?.suspend().catch(() => undefined); });
   window.addEventListener('pageshow', back);
   window.addEventListener('focus', back);
-  // watchdog: an engine nobody drives any more (a screen that crashed or forgot to stop it) fades out
   setInterval(() => {
-    if (!ctx || ctx.state !== 'running') return;
+    if (!ctx || ctx.state !== 'running') { clockSeen = { t: -1, at: 0 }; return; }
+    // zombie: running, but the clock has not moved for over a second while the page is visible
+    const now = performance.now();
+    if (!document.hidden && !held) {
+      if (clockSeen.t === ctx.currentTime && clockSeen.at && now - clockSeen.at > 1200) { if (!zombie) { zombie = true; checkStuck(0); } }
+      else if (clockSeen.t !== ctx.currentTime) { clockSeen = { t: ctx.currentTime, at: now }; if (zombie) { zombie = false; checkStuck(0); } }
+    }
+    // watchdog: an engine nobody drives any more (a screen that crashed or forgot to stop it) fades out
     for (const v of voices) {
       if (v.watched && !v.stopped && ctx.currentTime - v.lastSet > 1.5) v.stop(ctx.currentTime, 0.4);
       if (v.stopped && v.liveSources === 0) voices.delete(v);
@@ -235,9 +272,14 @@ export function unlockAudio() {
   checkStuck(1200);
 }
 
-// iOS grants audio on touchend / click, not on every pointerdown: every one of these taps tries to start sound.
+// iOS grants audio on touchend / click (and pointerup on some versions), not on pointerdown. Which of a tap's events
+// carries the grant differs by version, so each of them tries (a resume is harmless to repeat; a rebuild is
+// rate-limited above). The first tap creates the context, later ones resume it.
 if (typeof document !== 'undefined') {
-  for (const ev of ['pointerup', 'touchend', 'click', 'keydown'] as const) document.addEventListener(ev, () => { if (ctx) tryResume(); }, { capture: true, passive: true });
+  const gesture = () => {
+    if (ctx) tryResume(); else unlockAudio();
+  };
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown'] as const) document.addEventListener(ev, gesture, { capture: true, passive: true });
 }
 
 /** Pause (a paused race): everything stops where it is until resumeAudio(). */

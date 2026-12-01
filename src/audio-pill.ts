@@ -23,7 +23,8 @@ box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer;opacity:0;pointer-events:no
   b.setAttribute('aria-live', 'polite');
   b.setAttribute('aria-label', 'Sound is paused. Tap to resume sound');
   b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 6h3l4-3v10L5 10H2z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.6 3.8a6 6 0 0 1 0 8.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Tap for sound</span>';
-  const go = (e: Event) => { e.stopPropagation(); onTap?.(); };
+  let last = -1e9; // one tap fires touchend and click: act once
+  const go = (e: Event) => { e.stopPropagation(); const now = performance.now(); if (now - last < 400) return; last = now; onTap?.(); };
   b.addEventListener('click', go);
   b.addEventListener('touchend', go, { passive: true });
   document.body.appendChild(b);

@@ -6,6 +6,13 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Saira Semi Condensed, three weights, ~55 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.30 · Sound that stays on
+
+- **Tap for sound works in one tap.** One tap used to fire the pill twice and the page listeners as well, so a single tap could rebuild the sound system three times. iOS only allows a few live audio contexts, and the old one was thrown away before the new one was made, so a refused rebuild left the game silent until a reload. Now a tap acts once, the new context is built before the old one is closed (the old one stays if iOS refuses), and rebuilds are rate-limited.
+- **Sound no longer drops out mid-game.** Ordinary taps used to rebuild the context whenever iOS had briefly paused it (a notification, Siri), which silenced the car's engine until the next race. Now taps only resume a paused context, inside the tap, which iOS allows. A rebuild happens only when a resume from an earlier tap has already failed, the context is closed, or its clock has frozen while it claims to be running (how a dead iOS audio session shows itself, now detected). After any rebuild the race engine comes straight back on the new context, as the music already did.
+- After a call or Siri ends, sound tries to resume on its own first, and the pill appears only if that is refused.
+- `tests/audio-recovery.test.ts` runs the recovery against a stand-in for iOS Safari: resumes that never settle, a cap on live contexts, a frozen clock.
+
 ## Update 1.29 · Apex
 
 - **Five new T10 supercars** (art in `src/render/apexCars.ts`), side cars after the Vortex RS, each Uprate-eligible to T15, with its own drivetrain, engine voice, cluster, reveal moment, Showroom stage and Mastery path:
