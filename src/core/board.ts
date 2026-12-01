@@ -11,7 +11,7 @@ import { GameEvent, SlotRef, sameRef } from './events';
 import { SIGS, type SigId } from '../data/signature'; // 1.21 Signature parts
 import { rollSigDrop } from './signature';
 import { partLabel } from './partLabel';
-import { BASE_MAX_TIER, BEYOND_CRATE_LIFT } from '../data/tables';
+import { BASE_MAX_TIER, BEYOND_CRATE_LIFT, type CarId } from '../data/tables';
 import { bestCap } from './uprate'; // 1.22 Beyond Ten
 
 export const getPart = (s: GameState, r: SlotRef): Part | null =>
@@ -76,10 +76,9 @@ export const craftedTier = (s: GameState, f: Family): number =>
     return ff === f ? Math.max(m, Number(tt)) : m;
   }, 0);
 
-/** Fuse `src` into `dst` (both must hold matching parts). Result lands in dst. */
-function fuseOnce(s: GameState, src: SlotRef, dst: SlotRef, chain: number, events: GameEvent[]): Part {
-  const a = getPart(s, src)!;
-  const b = getPart(s, dst)!;
+/** The part two matching parts make (quality roll, Mint jump, signature), with the stats, crafted tiers and the
+ *  merge cash booked. Shared by a bench merge and a merge into a fitted part (1.31). */
+function fusedPart(s: GameState, a: Part, b: Part, events: GameEvent[]): { np: Part; q: Quality; tier: number; skipped: boolean; x?: SigId; cash: number } {
   const q = rollQuality(s);
   let tier = b.t + 1;
   let skipped = false;
@@ -87,19 +86,50 @@ function fuseOnce(s: GameState, src: SlotRef, dst: SlotRef, chain: number, event
     tier += 1;
     skipped = true;
   }
-  const x = mergedSig(a, b); // 1.21 a signature part keeps its identity up the ladder (a plain part feeds it)
+  const x = mergedSig(a, b);
   const np: Part = { id: s.nextPartId++, f: b.f, t: tier, q, ...(x ? { x } : {}) };
-  setPart(s, src, null);
-  setPart(s, dst, np);
   s.stats.fusions++;
   if (q === 'mint') s.stats.mints++;
   if (q === 'polished') s.stats.polished++;
   addCrafted(s, np.f, a.t, tier, events);
   const cash = MERGE_CASH(tier);
   s.cash += cash;
-  events.push({ type: 'fuse', at: dst, consumed: src, family: np.f, fromTier: a.t, tier, q, chain, skipped, ...(x ? { x } : {}) });
-  events.push({ type: 'cash', amount: cash, reason: 'fusion' });
-  return np;
+  return { np, q, tier, skipped, ...(x ? { x } : {}), cash };
+}
+
+/**
+ * 1.31 Merge a bench part into the matching part fitted to `car` (dragged onto its slot, after a confirm): the two
+ * make one part a tier up, exactly as on the bench (quality roll, Mint jump, signature, cash, crafted tier, combo),
+ * and the result stays fitted. All-or-nothing: on any refusal nothing changes and one `invalid` event says why.
+ */
+export function fuseIntoFitted(s: GameState, car: CarId, from: SlotRef, now: number): GameEvent[] {
+  if (!s.owned.includes(car)) return [{ type: 'invalid', reason: 'Not your car' }];
+  const a = getPart(s, from);
+  if (!a) return [{ type: 'invalid', reason: 'empty' }];
+  const slots = s.installed?.[car];
+  const b = slots?.[a.f];
+  if (!b) return [{ type: 'invalid', reason: `Nothing fitted in the ${FAMILIES[a.f].name} slot` }];
+  if (!canFuse(a, b)) return [{ type: 'invalid', reason: mergeBlocker(a, b) ?? 'Those two parts don\'t merge' }];
+  const events: GameEvent[] = [];
+  const r = fusedPart(s, a, b, events);
+  setPart(s, from, null);
+  slots![a.f] = r.np;
+  events.unshift({ type: 'fitMerge', car, family: a.f, from, fromTier: b.t, tier: r.tier, q: r.q, skipped: r.skipped, partId: r.np.id, ...(r.x ? { x: r.x } : {}) });
+  events.push({ type: 'cash', amount: r.cash, reason: 'fusion' });
+  bumpCombo(s, now, 1, events);
+  return events;
+}
+
+/** Fuse `src` into `dst` (both must hold matching parts). Result lands in dst. */
+function fuseOnce(s: GameState, src: SlotRef, dst: SlotRef, chain: number, events: GameEvent[]): Part {
+  const a = getPart(s, src)!;
+  const b = getPart(s, dst)!;
+  const r = fusedPart(s, a, b, events); // 1.21 a signature part keeps its identity up the ladder (a plain part feeds it)
+  setPart(s, src, null);
+  setPart(s, dst, r.np);
+  events.push({ type: 'fuse', at: dst, consumed: src, family: r.np.f, fromTier: a.t, tier: r.tier, q: r.q, chain, skipped: r.skipped, ...(r.x ? { x: r.x } : {}) });
+  events.push({ type: 'cash', amount: r.cash, reason: 'fusion' });
+  return r.np;
 }
 
 const NEIGHBOR_ORDER: [number, number][] = [[-1, 0], [0, 1], [1, 0], [0, -1]]; // up, right, down, left

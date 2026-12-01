@@ -312,6 +312,20 @@ export class Game {
   applyStyle(itemId: string | null, car: CarId, kind?: 'wheel' | 'material' | 'livery', now = Date.now()) {
     return this.transact((d) => S.applyStyle(d, itemId, car, kind), now);
   }
+  /** 1.31 Merge a bench part into the matching part fitted to `car` (the Garage asks first). Counts as a merge
+   *  everywhere a bench merge does: the first-merge milestone, the Job Board and crate opening. */
+  mergeIntoFitted(car: CarId, from: SlotRef, now = Date.now()) {
+    this.input(now);
+    return this.transact((d) => {
+      const ev = B.fuseIntoFitted(d, car, from, now);
+      if (ev.some((e) => e.type === 'fitMerge')) {
+        if (!d.stats.milestones.firstMerge) d.stats.milestones.firstMerge = Math.max(1, Math.round(d.activeS));
+        J.onMerges(d, 1, now, ev); // Job Board
+        ev.push(...B.openCrates(d));
+      }
+      return ev;
+    }, now);
+  }
   installPart(car: CarId, from: SlotRef, now = Date.now()) {
     this.input(now);
     return this.transact((d) => I.installPart(d, car, from), now);

@@ -6,6 +6,12 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Saira Semi Condensed, three weights, ~55 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.31 · Merge on the car
+
+- **Merge straight into a fitted part:** drag a bench or spare-rack part onto your car's slot when it matches the part already fitted (same family and tier). The drag hint says "Drop to merge with your fitted T4 → T5 (asks first)". On release, a sheet asks first: "Merge into your fitted Engine?", showing T4 + T4 → T5 with the result named, a note when the result runs above the car's cap (Overbuilt), and that it can't be undone. It offers **Merge**, **Swap them instead** or **Cancel**. The result stays fitted, and the slot pops.
+- It is a real merge, the same as on the bench: a quality roll (a Mint can jump a tier), merge cash, the crafted tier (it can complete a car's keystone part), the combo, the first-merge milestone and the Job Board's merge jobs (`B.fuseIntoFitted`, `Game.mergeIntoFitted`). Bench merges now share the same code, so the two can't drift apart.
+- Dropping a part of a different tier still swaps without asking, as before. Tap-select then tap the slot works the same way as dragging.
+
 ## Update 1.30 · Sound that stays on
 
 - **Tap for sound works in one tap.** One tap used to fire the pill twice and the page listeners as well, so a single tap could rebuild the sound system three times. iOS only allows a few live audio contexts, and the old one was thrown away before the new one was made, so a refused rebuild left the game silent until a reload. Now a tap acts once, the new context is built before the old one is closed (the old one stays if iOS refuses), and rebuilds are rate-limited.

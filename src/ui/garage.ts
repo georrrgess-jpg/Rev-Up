@@ -744,6 +744,15 @@ export class GarageView implements View {
       if (e.type === 'place') anim.set(key(e.at), ['drop-in']);
       if (e.type === 'move') anim.set(key(e.to), ['drop-in']);
       if (e.type === 'scrap') { sfx.scrap(); this.floater(PRESS, `+${e.value} scrap`, ''); }
+      if (e.type === 'fitMerge') {
+        const { tier, q, skipped, family } = e;
+        const slot = this.equipEl.querySelector<HTMLElement>(`[data-fit="${family}"]`);
+        this.later(() => {
+          gsfx.merge(tier, 1);
+          if (slot && !reduced) { slot.classList.remove('fm-pop'); void slot.offsetWidth; slot.classList.add('fm-pop'); }
+          this.floaterTop(q === 'mint' ? `★ MINT · T${tier} ${FAMILIES[family].name} fitted${skipped ? ' (jumped a tier)' : ''}` : `T${tier} ${FAMILIES[family].name} merged on your car`, q === 'mint' ? 'gold' : '');
+        }, 0);
+      }
       if (e.type === 'nitro') { sfx.nitroBank(); this.floaterTop(`Nitro +1 (${e.total}/${nitroCapFor(this.s.upgrades.nitroTank)})`, 'blue'); }
       if (e.type === 'nitroFull') this.floaterTop(`Nitro full (${nitroCapFor(this.s.upgrades.nitroTank)}/${nitroCapFor(this.s.upgrades.nitroTank)})`, 'blue');
       if (e.type === 'combo' && e.count >= 2) this.floaterTop(`Combo ×${e.count}`, '');
@@ -1109,7 +1118,9 @@ export class GarageView implements View {
     let msg = '';
     if (fit) {
       const cur = I.fitted(s, s.activeCar)[fit];
-      msg = a.f !== fit ? `${FAMILIES[a.f].name} parts go in the ${FAMILIES[a.f].name} slot` : `Drop to fit it to the ${carById(s.activeCar).model}${cur ? ` · your T${cur.t} comes back here` : ''}`;
+      msg = a.f !== fit ? `${FAMILIES[a.f].name} parts go in the ${FAMILIES[a.f].name} slot`
+        : cur && B.canFuse(a, cur) ? `Drop to merge with your fitted T${cur.t} → T${cur.t + 1} (asks first)`
+        : `Drop to fit it to the ${carById(s.activeCar).model}${cur ? ` · your T${cur.t} comes back here` : ''}`;
       if (a.f === fit) gsfx.hover();
     } else if (ref && sameRef(ref, PRESS)) msg = `Drop to scrap for ${B.scrapValue(a)} scrap`;
     else if (ref && !sameRef(ref, d.from)) {
@@ -1317,7 +1328,37 @@ export class GarageView implements View {
     if (p.f !== family) { this.refuse(family, `That's a ${FAMILIES[p.f].name} — it goes in the ${FAMILIES[p.f].name} slot`); return; }
     this.setSel(null);
     this.flushFx();
+    // 1.31 the same part as the one fitted: offer to merge the two on the car (asked first), or swap as before
+    const cur = I.fitted(this.s, this.s.activeCar)[family];
+    if (cur && B.canFuse(p, cur)) { this.confirmFitMerge(from, p, cur); return; }
     this.app.game.installPart(this.s.activeCar, from);
+  }
+
+  /** 1.31 "Merge into your fitted part?": the two make one part a tier up that stays on the car. */
+  private confirmFitMerge(from: SlotRef, p: Part, cur: Part) {
+    const s = this.s;
+    const car = carById(s.activeCar);
+    const fam = FAMILIES[p.f];
+    const next = cur.t + 1;
+    const cap = carCap(s, s.activeCar);
+    const result = partLabel({ f: p.f, t: next, x: p.x ?? cur.x });
+    const starred = B.isFavorite(s, p.id);
+    this.app.sheet((close) => h('div', { class: 'fitmerge' },
+      h('h2', {}, `Merge into your fitted ${fam.name}?`),
+      h('div', { class: 'fm-row', 'aria-hidden': 'true' },
+        h('span', { class: 'fm-part' }, h('b', {}, `T${p.t}`), h('small', {}, 'Bench')),
+        h('span', { class: 'fm-op' }, '+'),
+        h('span', { class: 'fm-part' }, h('b', {}, `T${cur.t}`), h('small', {}, 'Fitted')),
+        h('span', { class: 'fm-op' }, '→'),
+        h('span', { class: 'fm-part fm-out' }, h('b', {}, `T${next}`), h('small', {}, 'On your car'))),
+      h('p', {}, `Both parts become one ${result} on your ${car.model}`, ' (a Mint roll can jump a tier more). ',
+        next > cap ? h('b', {}, `Your ${car.model} runs parts up to T${cap}: it uses it as a T${cap} plus the Overbuilt bonus. `) : null,
+        'Both originals are used up. This can\u2019t be undone.'),
+      starred ? h('p', { class: 'd' }, 'The bench part is starred to keep; merging uses it anyway.') : null,
+      h('div', { class: 'fams' },
+        h('button', { class: 'btn primary', onclick: () => { close(); this.app.game.mergeIntoFitted(s.activeCar, from); } }, `Merge · T${next} ${fam.name}`),
+        h('button', { class: 'btn', onclick: () => { close(); this.app.game.installPart(s.activeCar, from); } }, 'Swap them instead'),
+        h('button', { class: 'btn', onclick: close }, 'Cancel'))));
   }
 
   // ---------------- Equipment strip ----------------

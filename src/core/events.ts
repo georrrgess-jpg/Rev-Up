@@ -14,6 +14,8 @@ export type GameEvent =
   /** A car-unlock stage was paid (once): `reward` is the player-facing text. */
   | { type: 'stage'; car: CarId; key: string; label: string; reward: string }
   | { type: 'fuse'; at: SlotRef; consumed: SlotRef; family: Family; fromTier: number; tier: number; q: Quality; chain: number; skipped: boolean; x?: SigId }
+  /** 1.31 A bench part was merged into the matching part fitted to a car; the result (partId) stays fitted. */
+  | { type: 'fitMerge'; car: CarId; family: Family; from: SlotRef; fromTier: number; tier: number; q: Quality; skipped: boolean; partId: number; x?: SigId }
   | { type: 'combo'; count: number }
   | { type: 'nitro'; total: number; source: 'combo' | 'mergeAll' }
   | { type: 'nitroFull' }
