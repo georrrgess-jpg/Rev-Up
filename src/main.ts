@@ -3,6 +3,16 @@ import './ui/css/garage.css';
 import './ui/css/parts.css'; // 1.20 part tiles (after garage.css)
 import './ui/css/race-hud.css';
 import './ui/css/art.css';
+// 1.32 Number#toLocaleString('en-US') builds a new number formatter on every call; the menus format hundreds of
+// numbers per rebuild (prices, Rep, payouts), which showed up as 10-20 ms per rebuild on a phone. Same output from
+// one cached formatter; any other locale or options still go to the built-in.
+{
+  const nf = new Intl.NumberFormat('en-US');
+  const builtIn = Number.prototype.toLocaleString;
+  Number.prototype.toLocaleString = function (this: number, locales?: string | string[], options?: Intl.NumberFormatOptions) {
+    return locales === 'en-US' && options === undefined ? nf.format(Number(this)) : builtIn.call(this, locales, options);
+  };
+}
 import { Game } from './core/game';
 import { KV, MemoryKV } from './core/save';
 import { App } from './ui/app';

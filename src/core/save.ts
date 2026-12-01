@@ -64,7 +64,8 @@ export type WriteResult = 'ok' | 'conflict' | 'error';
  * Write with optimistic concurrency: refuse if another tab has written a newer revision.
  * `s.rev` is bumped on success.
  */
-export function writeGame(kv: KV, scope: string, s: GameState): WriteResult {
+/** `memo` (one per open game: a tab) remembers the text it last wrote, so a write skips re-decoding its own save. */
+export function writeGame(kv: KV, scope: string, s: GameState, memo?: { last?: string }): WriteResult {
   const errs = validateState(s);
   if (errs.length) {
     console.error('Refusing to save invalid state', errs);
@@ -72,7 +73,8 @@ export function writeGame(kv: KV, scope: string, s: GameState): WriteResult {
   }
   try {
     const cur = kv.getItem(saveKey(scope));
-    if (cur) {
+    // 1.32 the stored save is decoded only when it is not exactly what this tab last wrote (another tab did)
+    if (cur && cur !== memo?.last) {
       const other = decodeSave(cur);
       if (other && other.rev > s.rev) return 'conflict';
     }
@@ -81,7 +83,9 @@ export function writeGame(kv: KV, scope: string, s: GameState): WriteResult {
   }
   s.rev++;
   try {
-    kv.setItem(saveKey(scope), encodeSave(s));
+    const raw = encodeSave(s);
+    kv.setItem(saveKey(scope), raw);
+    if (memo) memo.last = raw;
     return 'ok';
   } catch {
     s.rev--;

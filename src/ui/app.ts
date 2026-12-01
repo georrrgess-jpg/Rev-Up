@@ -195,6 +195,8 @@ export class App {
         onIdle(() => { if (k === this.route || this.busy) return; v.el.classList.add('prewarm'); void v.el.offsetHeight; v.el.classList.remove('prewarm'); }, { timeout: 4000 });
       }, { timeout: 4000 });
     }, 800);
+    // 1.32 Parts Storage's signature collection art, ahead of the first open
+    setTimeout(() => void import('./signature').then((m) => m.prewarmSigArt((fn) => onIdle(fn, { timeout: 6000 }))), 2500);
   }
 
   fromHash(initial = false) {

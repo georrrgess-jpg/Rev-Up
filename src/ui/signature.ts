@@ -106,6 +106,14 @@ export function showSigReveal(app: App, e: { x: SigId; tier: number; q: Part['q'
   try { sfx.keystone(); setTimeout(() => sfx.mint(), 380); } catch { /* audio optional */ }
 }
 
+/** 1.32 Build the collection's part art ahead, one part per idle slot after start-up, so the first open of Parts
+ *  Storage only lays out (building the fifteen vector arts there was ~25 ms on a phone). */
+export function prewarmSigArt(idle: (fn: () => void) => void) {
+  const queue = [...SIG_IDS];
+  const next = () => { const x = queue.shift(); if (!x) return; const d = SIGS[x]; partArtUrl(d.f, Math.max(d.entry, 3), 'std', x); idle(next); };
+  idle(next);
+}
+
 /** The Signature collection: fifteen slots, found ones with art and trait, unfound as silhouettes of their family. */
 export function sigCollection(s: GameState): HTMLElement {
   const found = new Set(foundSigs(s));

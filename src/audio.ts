@@ -268,7 +268,9 @@ export function unlockAudio() {
       if (v.stopped && v.liveSources === 0) voices.delete(v);
     }
   }, 500);
-  for (const fn of readyHooks.splice(0)) { try { fn(); } catch { /* a hook failing never blocks sound */ } }
+  // 1.32 the music scene starts just after the tap (the context itself must be made inside it, iOS)
+  const hooks = readyHooks.splice(0);
+  setTimeout(() => { for (const fn of hooks) { try { fn(); } catch { /* a hook failing never blocks sound */ } } }, 0);
   checkStuck(1200);
 }
 

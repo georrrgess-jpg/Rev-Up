@@ -135,7 +135,8 @@ export function openShop(app: App, focusFamily?: Family, opts: ShopTab | ShopOpt
 
       const tabBtn = (id: ShopTab, label: string) => h('button', {
         class: `seg${tab === id ? ' on' : ''}`, role: 'tab', 'aria-selected': String(tab === id),
-        onclick: () => { tab = id; build(); body.scrollIntoView?.({ block: 'start' }); },
+        // 1.32 scroll in the next frame (its layout happens anyway), not right after the rebuild (a second, forced layout)
+        onclick: () => { tab = id; build(); requestAnimationFrame(() => { if (body.isConnected) body.scrollIntoView?.({ block: 'nearest' }); }); },
       }, label);
 
       // ---- Parts (1.28 Compare & Order): 1 the part family as big art cards, 2 one tier selector, 3 the fitted part

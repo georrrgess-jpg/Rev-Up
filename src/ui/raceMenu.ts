@@ -39,7 +39,7 @@ import './css/race-menu.css';
 import './css/race28.css'; // 1.28 Race Hub
 import { heatChip, heatLine } from './heat'; // 1.29 Apex Heat
 import { icon } from './icons';
-import { onIdle, quietly, sizeCanvas, watchBox } from './artCache';
+import { onIdle, quietly, sizeCanvas, watchBox, prewarmLayout } from './artCache';
 
 /** 1.14: a stock-class race's part cap (a knockout heat takes its parent's), and what the car's Tune-ups do there. */
 const shownCap = (e: RaceEvent) => e.partCap ?? (e.heatOf ? eventById(e.heatOf).partCap : undefined);
@@ -138,7 +138,9 @@ export class RaceView implements View {
     if (!this.eventsPane.hidden) this.scrollAt.events = this.list.scrollTop;
   }
   private restoreScroll() {
-    if (this.page === 'events') { this.measureAll(); this.list.scrollTop = this.scrollAt.events; } else this.home.scrollTop = this.scrollAt.home;
+    // 1.32 laying out every section is only needed to land a scroll below the top
+    if (this.page === 'events') { if (this.scrollAt.events > 0) { this.measureAll(); this.list.scrollTop = this.scrollAt.events; } else if (this.list.scrollTop) this.list.scrollTop = 0; }
+    else if (this.scrollAt.home > 0 || this.home.scrollTop) this.home.scrollTop = this.scrollAt.home;
   }
 
   /** The header car, drawn only when the car, its look or the canvas size changed (sized from the watched box). */
@@ -216,7 +218,7 @@ export class RaceView implements View {
     // (any change counts while hidden, event or not: e.g. a car switch in the Showroom emits none)
     // hidden: rebuild once play settles, in idle time, so opening the tab finds it ready (no rebuild on the tap)
     this.dirty = true;
-    this.later(() => { if (this.dirty && !this.visible && !this.app.busy) this.render(); });
+    this.later(() => { if (this.dirty && !this.visible && !this.app.busy) { this.render(); prewarmLayout(this.el, () => !this.visible && !this.app.busy); } });
   }
 
   /** The car header (name, top speed, nitro): cheap, so a screen change shows the right car at once. */
@@ -403,6 +405,7 @@ export class RaceView implements View {
       if (sel) row.append(this.rowMore(e, x, { crewPart, details, diffTag, reasonFor }));
       return row;
     };
+    this.moreFor = (e: RaceEvent, x: EventPay) => this.rowMore(e, x, { crewPart, details, diffTag, reasonFor });
     const hideDone = readHideDone();
     const sortBar = h('div', { class: 'rm-sort ux-seg', role: 'radiogroup', 'aria-label': 'Sort races' },
       ...SORTS.map((o) => h('button', { class: `chip${sort === o.id ? ' on' : ''}`, role: 'radio', 'aria-checked': String(sort === o.id), 'data-sort': o.id,
@@ -556,10 +559,18 @@ export class RaceView implements View {
     // open in place: only the two cards change (no rebuild, so the list does not jump)
     const prev = this.list.querySelector<HTMLElement>('.rm-row.sel');
     if (prev) { prev.classList.remove('sel'); prev.querySelector('.rm-more')?.remove(); prev.querySelector('.rm-head')?.setAttribute('aria-expanded', 'false'); }
-    this.render();
+    // 1.32 the opened card gets its details in place; the rest of the menu is not rebuilt (was ~130 ms on a phone)
     const row = this.list.querySelector<HTMLElement>(`.rm-row[data-event="${id}"]`);
+    if (row && this.moreFor) {
+      const e = eventById(id);
+      row.classList.add('sel');
+      row.querySelector('.rm-head')?.setAttribute('aria-expanded', 'true');
+      row.append(this.moreFor(e, eventPay(this.app.game.state, e)));
+    } else this.render();
     if (row) row.scrollIntoView({ block: 'nearest', behavior: this.app.game.state.settings.reducedMotion ? 'auto' : 'smooth' });
   }
+  /** 1.32 Builds an event card's details (set by render, with that render's helpers). */
+  private moreFor: ((e: RaceEvent, x: EventPay) => HTMLElement) | null = null;
   /** A card the player closed again: it stays closed until another is picked. */
   private closed: string | null = null;
   private collapse() {

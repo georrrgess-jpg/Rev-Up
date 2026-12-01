@@ -4,6 +4,7 @@
 // kits: the car settings the race model really has). Every choice previews on the real car and in the stats before
 // an explicit Install / Apply / Buy button with the exact price and currency. Fitted parts live on the car, never on
 // the merge board; swaps are atomic, so a full bench never loses a part. Owned by the Mechanic Shop workstream.
+import { sizeCanvas, watchBox } from './artCache';
 import { carWithCap } from '../core/uprate'; // 1.22 Beyond Ten: effective caps
 import './css/mechanic.css';
 import { sfx } from '../audio';
@@ -23,7 +24,7 @@ import {
   ACTIVE_FAMILIES, BLUEPRINT_FINISHES, CROWN_FINISH, CarId, FAMILIES, Family, PART_ORDER_PRICE, RAY_FINISH,
   SIGNATURE_FINISHES, STYLE_ITEMS, StyleItem, TUNE_STAGES, carById, finishStripe, scrapOrderCost, tunePrice,
 } from '../data/tables';
-import { drawCar, fitCanvas, serviceZoneAt, serviceZones, type CarStyle, type PaintMaterial, type ServiceZones, type WheelSetId } from '../render/car';
+import { drawCar, serviceZoneAt, serviceZones, type CarStyle, type PaintMaterial, type ServiceZones, type WheelSetId } from '../render/car';
 import { MATERIAL, familyIcon, metalFor, partTileHtml, qualityName } from '../render/parts';
 import type { App } from './app';
 import { bayFloorY, drawServiceBay } from '../render/bay';
@@ -159,7 +160,9 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
   let noteBad = false;
   const ret = typeof opts.returnTo === 'function' ? { label: '', run: opts.returnTo } : opts.returnTo;
   const reduced = () => game.state.settings.reducedMotion;
-  const look = { hood: reduced() ? LOOK[area].hood : 0, light: reduced() ? LOOK[area].light : 0.2 };
+  // 1.32 the sheet opens on the area's look (it slides in already; easing the hood open redrew the detailed car every
+  // frame of the slide). Changing area later still eases.
+  const look = { hood: LOOK[area].hood, light: LOOK[area].light };
   let raf = 0;
   let onResize: (() => void) | null = null;
 
@@ -206,9 +209,14 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       return { paint, style };
     };
 
+    // 1.32 the canvas size comes from a watched box and the pins are measured once: the opening ease redraws every
+    // frame, and reading layout there (while moving the pins) forced a full layout of the sheet on each frame
+    const box = watchBox(canvas, () => draw());
+    const pinSize = new Map<ZoneId, { w: number; h: number }>();
     const draw = () => {
-      if (!canvas.isConnected) return;
-      const { w, h: hh, dpr } = fitCanvas(canvas);
+      if (!canvas.isConnected || box.w < 2) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const { w, h: hh } = sizeCanvas(canvas, box, 2);
       const ctx = canvas.getContext('2d');
       if (!ctx || !w || !hh) return;
       ctx.clearRect(0, 0, w, hh);
@@ -239,8 +247,10 @@ export function openMechanic(app: App, opts: MechanicOpts = {}): () => void {
       const placed: { l: number; r: number; t: number; b: number }[] = [];
       for (const z of ['engine', 'wheels', 'body'] as const) {
         const b = zoneBtns[z];
-        const bw = Math.max(44, b.offsetWidth);
-        const bh = Math.max(44, b.offsetHeight);
+        let size = pinSize.get(z);
+        if (!size) { size = { w: Math.max(44, b.offsetWidth), h: Math.max(44, b.offsetHeight) }; if (b.offsetWidth) pinSize.set(z, size); }
+        const bw = size.w;
+        const bh = size.h;
         let l = Math.max(2, Math.min(W - bw - 2, pinAt[z].x - bw / 2));
         let t = Math.max(2, Math.min(H - bh - 2, pinAt[z].y - bh / 2));
         // keep pins (and their 44 px tap areas) apart: slide left past a pin on the same band, else right, else

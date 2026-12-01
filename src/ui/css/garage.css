@@ -3,7 +3,8 @@
 /* part tiles (frame, art, tier chip, quality frame and tag, cue chips): src/ui/css/parts.css */
 
 /* ---------------------------------------------------------------- selection, targets and previews */
-.board.selecting .cell.dim .part, .tray.selecting .cell.dim .part { opacity: .32; filter: saturate(.3); }
+/* 1.32 dimmed with opacity only: a saturate() filter on every tile re-rasterised the whole board on each selection */
+.board.selecting .cell.dim .part, .tray.selecting .cell.dim .part { opacity: .28; }
 .cell.src .part { box-shadow: 0 0 0 3px var(--amber2), 0 0 14px rgba(255,206,135,.45); }
 .cell.target { background: #23361d; border-color: var(--green); box-shadow: 0 0 0 2px rgba(164,219,155,.55) inset, 0 0 12px rgba(164,219,155,.35); animation: targetPulse 1s ease-in-out infinite; }
 @keyframes targetPulse { 50% { box-shadow: 0 0 0 2px rgba(164,219,155,.9) inset, 0 0 18px rgba(164,219,155,.55); } }

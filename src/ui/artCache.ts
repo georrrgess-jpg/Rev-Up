@@ -76,6 +76,30 @@ export function quietly(quietMs = 700): (fn: () => void) => void {
   let t = 0;
   return (fn) => {
     clearTimeout(t);
-    t = window.setTimeout(() => onIdle(() => fn(), { timeout: 2500 }), quietMs);
+    const run = () => {
+      // 1.32 a hidden screen's rebuild never lands under the player's next tap: wait until they have stopped too
+      const since = performance.now() - lastInputAt;
+      if (since < INPUT_QUIET_MS) { t = window.setTimeout(run, INPUT_QUIET_MS - since + 50); return; }
+      onIdle(() => fn(), { timeout: 2500 });
+    };
+    t = window.setTimeout(run, quietMs);
   };
+}
+
+/** 1.32 The last tap, drag or key anywhere (background rebuilds wait until the player has paused this long). */
+const INPUT_QUIET_MS = 1500;
+let lastInputAt = -1e9;
+if (typeof document !== 'undefined') {
+  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) document.addEventListener(ev, () => { lastInputAt = performance.now(); }, { capture: true, passive: true });
+}
+
+/** 1.32 Lay a hidden screen out once in idle time after it was rebuilt (it keeps that layout while hidden), so the next
+ *  switch to it paints instead of doing a full style and layout of the new screen under the slide. */
+export function prewarmLayout(view: HTMLElement, stillHidden: () => boolean) {
+  onIdle(() => {
+    if (!stillHidden()) return;
+    view.classList.add('prewarm');
+    void view.offsetHeight;
+    view.classList.remove('prewarm');
+  }, { timeout: 3000 });
 }

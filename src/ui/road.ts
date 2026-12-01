@@ -6,7 +6,8 @@ import type { App } from './app';
 import type { RoadStep } from '../core/goals';
 import type { Goal, GoalAction } from './contracts';
 import { carById, type CarId } from '../data/tables';
-import { drawCar, fitCanvas } from '../render/car';
+import { drawCar } from '../render/car';
+import { ArtCache, blit, sizeCanvas } from './artCache';
 import { currentGoal } from './contracts';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
@@ -64,18 +65,24 @@ export function nextButton(g: Goal, run: (a: GoalAction) => void, cls = ''): HTM
 }
 
 /** A small drawing of the goal car (covered until you own it). */
+const thumbs = new ArtCache(400_000);
+/** 1.32 the card's car at its fixed CSS size (84 × 40, road.css): drawn once per car and look, then copied, with no
+ *  layout read (the card is rebuilt while the Race menu is hidden, where measuring forced a layout of that screen). */
 function carThumb(app: App, id: CarId | undefined): HTMLElement | null {
   if (!id) return null;
   let cls; try { cls = carById(id); } catch { return null; }
   const c = h('canvas', { class: 'rd-car', 'aria-hidden': 'true' });
-  requestAnimationFrame(() => {
-    if (!c.isConnected) return;
-    const s = app.game.state;
-    const { w, h: hh } = fitCanvas(c, 2);
-    const ctx = c.getContext('2d')!;
-    const cw = Math.min(w * .94, hh * 1.95);
-    try { drawCar(ctx, id, (w - cw) / 2, hh * .92, cw, { paint: s.paints[id] ?? cls.paint, trim: cls.trim, cover: s.owned.includes(id) ? 0 : 1 }); } catch { /* art not ready */ }
-  });
+  const s = app.game.state;
+  const box = { w: 84, h: 40 };
+  const { w, h: hh } = sizeCanvas(c, box, 2);
+  const paint = s.paints[id] ?? cls.paint;
+  const cover = s.owned.includes(id) ? 0 : 1;
+  try {
+    blit(c, thumbs.get(`${id}|${paint}|${cover}|${w}x${hh}`, w, hh, (ctx) => {
+      const cw = Math.min(w * .94, hh * 1.95);
+      drawCar(ctx, id, (w - cw) / 2, hh * .92, cw, { paint, trim: cls.trim, cover });
+    }));
+  } catch { /* art not ready */ }
   return c;
 }
 

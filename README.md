@@ -6,6 +6,31 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Saira Semi Condensed, three weights, ~55 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.32 · Smoother menus
+
+Measured at 4× CPU slowdown (a mid-range phone), median of three runs, before → after:
+
+| Action | Before | After |
+|---|---|---|
+| Open Parts Storage | 337 ms | 131 ms |
+| Open a race's card in Events | 110 ms | 28 ms |
+| Tap a part with merge partners: long tasks after | 150 ms | none |
+| Shop Scrap tab and closing sheets: long tasks | 51–71 ms | none |
+
+Tab switches are as before.
+
+- **The Race menu no longer rebuilds under your taps.** While hidden, it rebuilt after any half-second without a game change, so during a merging session a 100 ms rebuild kept landing on the next tap. Now it waits until you have stopped touching the screen for 1.5 s, then lays itself out in idle time, so the tab still opens ready.
+- **Opening a race's card fills in that card only**, instead of rebuilding the whole menu. Opening Events only measures every section when it has a scroll position to restore.
+- **Numbers format through one cached formatter.** `toLocaleString('en-US')` built a new formatter for every price, Rep and payout: 10–20 ms per menu rebuild.
+- **Event lookups by id use an index** instead of scanning ~150 events. The game loop, goals and menus call it constantly.
+- **Mechanic / part detail:** the sheet opens on its final look instead of easing the hood open, which redrew the detailed car every frame of the slide-in. Its canvas size comes from a size watcher instead of a layout read each frame, and the hotspot buttons are measured once.
+- **Parts Storage:** the signature collection's part art is built in idle time after start-up.
+- **Board selection:** the parts that can't merge fade with opacity only, without a `saturate()` filter on every tile.
+- **Goal card:** its car thumbnail is drawn once per car at its fixed size, with no layout read.
+- **Shop tabs** scroll into place in the next frame instead of forcing a second layout.
+- **Sound:** the first tap that starts sound starts the music just after the tap instead of inside it.
+- **Saving:** a save skips re-decoding the stored save when it is exactly what this tab last wrote. Another tab's newer save is still detected.
+
 ## Update 1.31 · Merge on the car
 
 - **Merge straight into a fitted part:** drag a bench or spare-rack part onto your car's slot when it matches the part already fitted (same family and tier). The drag hint says "Drop to merge with your fitted T4 → T5 (asks first)". On release, a sheet asks first: "Merge into your fitted Engine?", showing T4 + T4 → T5 with the result named, a note when the result runs above the car's cap (Overbuilt), and that it can't be undone. It offers **Merge**, **Swap them instead** or **Cancel**. The result stays fitted, and the slot pops.

@@ -1496,9 +1496,21 @@ for (const w of WEEKENDS) for (const r of w.rounds) {
 }
 // ---- end 1.16 Race Weekends
 
+// 1.32 a lookup by id (it was a scan of ~150 events, run thousands of times a second by goals, the HUD and the menus).
+// Other modules add events at load (Spec, chapters): a miss rebuilds the index once before giving up. Same precedence
+// as before: race events, then Redline/series fields, then Race Weekends.
+let eventIndex: Map<string, RaceEvent> | null = null;
+let eventIndexSize = -1;
+function indexEvents() {
+  const m = new Map<string, RaceEvent>();
+  for (const list of [WEEKEND_EVENTS, SERIES_EVENTS, EVENTS]) for (const e of list) m.set(e.id, e); // later lists win
+  eventIndex = m;
+  eventIndexSize = EVENTS.length + SERIES_EVENTS.length + WEEKEND_EVENTS.length;
+}
 export const eventById = (id: string): RaceEvent => {
-  const e = EVENTS.find((x) => x.id === id) ?? SERIES_EVENTS.find((x) => x.id === id) // 1.10: + Redline fields
-    ?? WEEKEND_EVENTS.find((x) => x.id === id); // 1.16: + Race Weekends
+  if (!eventIndex || eventIndexSize !== EVENTS.length + SERIES_EVENTS.length + WEEKEND_EVENTS.length) indexEvents();
+  let e = eventIndex!.get(id);
+  if (!e) { indexEvents(); e = eventIndex!.get(id); }
   if (!e) throw new Error(`Unknown event ${id}`);
   return e;
 };

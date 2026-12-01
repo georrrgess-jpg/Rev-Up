@@ -65,10 +65,12 @@ export class Game {
     return () => this.listeners.delete(fn);
   }
 
+  /** 1.32 the save text this game last wrote (see writeGame) */
+  private saveMemo: { last?: string } = {};
   private persist(now: number) {
     if (this.conflict) return false;
     P.heartbeat(this.state, now);
-    const r = writeGame(this.kv, this.scope, this.state);
+    const r = writeGame(this.kv, this.scope, this.state, this.saveMemo);
     if (r === 'conflict') {
       this.conflict = true;
       this.onConflict?.();
