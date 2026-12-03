@@ -6,6 +6,29 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Saira Semi Condensed, three weights, ~55 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.35 · Easier racing
+
+- **Substantially easier on every Challenge level** (`core/heat.ts` `HEAT`):
+  - **Relaxed:** now plays like the original calibrated game. Rivals only answer a build that would win by a mile, with no streak heat and no extra race craft.
+  - **Competitive (default):** a fair fight. A good build driven well wins; only clear walkovers get pushed back, and the field sits near a maxed car driven loosely, not a perfect one.
+  - **Brutal:** rivals race like a strong, tuned car driven well. Overbuilt parts are no longer required: build well and drive clean.
+- **Softer edges everywhere:**
+  - Loss relief starts after the first loss and eases faster.
+  - Streak heat is gentler.
+  - The leaders' extra race craft starts later and is milder.
+  - The field can be pushed at most 1.35× on Competitive (was 2.1×) and 1.8× on Brutal (was 2.6×).
+  - A new save races as calibrated for its first 6 races (was 3).
+  - One-car races keep their extra easing.
+- **Measured from a new save** (scripted player, time to the Altamar GT; the calibrated game with no Heat: 45 min, at most 3 losses in a row):
+
+  | Setting and driver | 1.34 | 1.35 | Longest losing streak (1.35) |
+  |---|---|---|---|
+  | Relaxed, mixed driver | 61 min | 46 min | 3 |
+  | Competitive, clean | 71 min | 46 min | 4 |
+  | Competitive, mixed | 86 min | 49 min | 3 |
+  | Brutal, clean | 178 min | 61 min | 4 |
+  | Brutal, mixed | not measured | 74 min | 6 |
+
 ## Update 1.34 · Hard, not a wall
 
 - **One-car races are gentler** (one-make races such as the Tapeback Trophy, the Ironhorse Revival and the Corvo Airfield, and Rival Runs and Chapter races that allow a single car). You can't bring a better car, so their field sits further from a maxed build (`HEAT.singleCar`).

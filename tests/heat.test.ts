@@ -96,25 +96,25 @@ describe('1.33: Heat is on for every race after the guided first races', () => {
     expect(early.filter((e) => H.rivalPaceFor(s, e) > 1.3).length).toBeGreaterThan(early.length / 2);
   });
 
-  it('the field answers a maxed build of the car you race: a car short of its tier cap, or untuned, is answered just as hard', () => {
+  it('1.35: a stronger build is answered harder than a weaker one (a weaker build faces the usual field)', () => {
     const e = eventById('grand-riviera');
     const weak = H.heatFor(buildSave('sovereign', [7, 7, 7]), e, 'sovereign');
     const maxed = H.heatFor(buildSave('sovereign', [10, 10, 10], 3), e, 'sovereign');
-    expect(weak.pace).toBeGreaterThanOrEqual(maxed.pace - 0.01);
-    expect(maxed.pace).toBeGreaterThan(1.05);
+    expect(weak.pace).toBeLessThanOrEqual(maxed.pace + 0.01);
+    expect(weak.pace).toBeLessThan(1.15);
   });
 
-  it('a player from a new save still progresses with Heat on (Competitive): slower, with many more losses, but never stuck', () => {
+  it('1.35: a player from a new save progresses with Heat on (Competitive) about as fast as the calibrated game', () => {
     const off = runBot({ seed: 4, untilCar: 'muscle', shift: 'clean', policy: 'perfect', tune: true, maxS: 4000 });
     const on = runBot({ seed: 4, untilCar: 'muscle', shift: 'clean', policy: 'perfect', tune: true, heat: true, maxS: 4000 });
     expect(on.milestones.muscle, 'reaches the Ironhorse').toBeDefined();
-    expect(on.milestones.muscle).toBeGreaterThan(off.milestones.muscle);
-    expect(on.lossRaces).toBeGreaterThan(off.lossRaces * 3);
+    expect(on.milestones.muscle).toBeLessThanOrEqual(off.milestones.muscle * 1.3);
+    expect(on.maxLossStreak).toBeLessThanOrEqual(5);
   }, 240_000);
 });
 
 describe('build matching on a late save', () => {
-  it('1.33: a T10 car on each T10-era race at the build it was calibrated on now faces a faster field (it is not maxed)', () => {
+  it('1.35: a T10 car on each T10-era race at the build it was calibrated on faces about the calibrated field', () => {
     const refs: [string, CarId, [number, number, number], number][] = [
       ['grand-riviera', 'sovereign', [10, 9, 9], 0], ['sx-airfield-drag', 'sovereign', [10, 10, 10], 0], ['sx-spectre', 'tempest', [10, 10, 10], 0],
       ['sx-raijin', 'tempest', [10, 10, 10], 1], ['sx-corsair', 'tempest', [10, 10, 10], 1], ['sx-zephyr', 'tempest', [10, 10, 10], 2],
@@ -122,20 +122,20 @@ describe('build matching on a late save', () => {
     ];
     for (const [id, car, tiers, tune] of refs) {
       const p = H.rivalPaceFor(buildSave(car, tiers, tune), eventById(id), car);
-      expect(p, `${id} on a ${car} ${tiers.join('/')} +${tune}`).toBeGreaterThan(1.02);
+      expect(p, `${id} on a ${car} ${tiers.join('/')} +${tune}`).toBeLessThanOrEqual(1.15);
     }
   });
 
-  it('an overbuilt late car (T13 parts, signature parts, Tune-ups) is answered: clean and boosted wins most, sloppy rarely', () => {
+  it('an overbuilt late car (T13 parts, signature parts, Tune-ups) is answered only for careless driving (1.35)', () => {
     const s = presetSave('beyond');
     const events = lateRaces(s).filter((e) => H.heatFor(s, e).build > 1.05 && H.heatFor(s, e).build < H.HEAT.maxBuild.competitive);
-    expect(events.length).toBeGreaterThanOrEqual(12);
+    expect(events.length).toBeGreaterThanOrEqual(8);
     const t = winTable(s, events, 2);
     console.log(`late save (${s.activeCar}), ${events.length} matched races × 2 seeds: ${INPUTS.map(([, , l], i) => `${l} ${Math.round(t.before[i] * 100)}% → ${Math.round(t.after[i] * 100)}%`).join(' · ')}`);
     expect(t.before[4]).toBeGreaterThanOrEqual(0.75); // before: even missed shifts and no nitro won nearly everything
     expect(t.after[0]).toBeGreaterThanOrEqual(0.8); // clean shifts and Perfect boosts still win most
-    expect(t.after[3]).toBeLessThanOrEqual(0.3); // late shifts and late boosts rarely
-    expect(t.after[4]).toBeLessThanOrEqual(0.1); // missed shifts and no nitro almost never
+    expect(t.after[3]).toBeGreaterThanOrEqual(0.6); // 1.35: late shifts and late boosts still win most
+    expect(t.after[4]).toBeLessThanOrEqual(0.3); // missed shifts and no nitro, on a walkover build, mostly lose
   }, 240_000);
 
   it('a stronger build is answered harder, and never past the bounds', () => {
@@ -180,7 +180,7 @@ describe('1.34: easing so races are hard but never a wall', () => {
     const pLots = H.rivalPaceFor(s, e, 'sovereign');
     expect(pLots).toBeLessThanOrEqual(p3);
     expect(pLots).toBeGreaterThanOrEqual(1);
-    expect(H.heatView(s, e, 'sovereign').why).toMatch(/eased after \d+ losses in a row/);
+    expect(H.heatView(s, e, 'sovereign').why).toMatch(/eased after \d+ losses in a row/i);
     H.onLiveResult(s, e, 1);
     expect(H.lossesIn(s, e.id)).toBe(0);
     expect(H.rivalPaceFor(s, e, 'sovereign')).toBeCloseTo(p0, 2);

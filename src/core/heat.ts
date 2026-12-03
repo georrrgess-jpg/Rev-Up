@@ -30,9 +30,9 @@ import { carCap } from './uprate';
 /** The Challenge setting (Settings): how hard the field answers. Competitive is the default. */
 export type Challenge = 'relaxed' | 'competitive' | 'brutal';
 export const CHALLENGES: { id: Challenge; label: string; text: string }[] = [
-  { id: 'relaxed', label: 'Relaxed', text: 'Rivals race close to a fully built car; good parts and clean driving win' },
-  { id: 'competitive', label: 'Competitive', text: 'Rivals race like a maxed car: top-tier parts, Tune-ups and clean driving to win' },
-  { id: 'brutal', label: 'Brutal', text: 'Rivals beat a maxed car driven perfectly: you need overbuilt parts, every Tune-up and no mistakes' },
+  { id: 'relaxed', label: 'Relaxed', text: 'Rivals race at their usual pace; only a huge build edge is answered' },
+  { id: 'competitive', label: 'Competitive', text: 'A fair fight: a good build driven well wins; walkovers get pushed back' },
+  { id: 'brutal', label: 'Brutal', text: 'Rivals race like a strong, tuned car: build well and drive clean to win' },
 ];
 
 /** Saved Heat (optional on the save; core/state migrate cleans it). */
@@ -61,40 +61,40 @@ export interface HeatSave {
 export const HEAT = {
   /** (1.29, kept for the UI's general line) */
   minCap: 10,
-  /** 1.33: the first races of a new save (the guided first session) race as calibrated, so a fresh garage can't stall */
-  graceRaces: 3,
-  /** Player-build matching: where the deciding rival sits between your own build's clean (0) and sloppy (1) time. */
-  skill: { relaxed: 0.55, competitive: 0.25, brutal: 0.08 } as Record<Challenge, number>,
-  slack: 0.05,
+  /** The first races of a new save race as calibrated (1.35: 6, was 3), so a fresh garage finds its feet first. */
+  graceRaces: 6,
+  /** Player-build matching: where the deciding rival sits between your own build's clean (0) and sloppy (1) time.
+   *  1.35 (much easier): Relaxed only answers a build that would win by miles; Competitive a clear walkover. */
+  skill: { relaxed: 1.6, competitive: 0.9, brutal: 0.35 } as Record<Challenge, number>,
+  slack: 0.1,
   /**
-   * 1.33 Maxed-build matching: the same, measured against the car you race as if it were fully built (every slot at
-   * the car's tier cap, every Tune-up), driven clean with Perfect boosts. Brutal puts the field just ahead of that
-   * (< 0): only an edge beyond a maxed car — overbuilt parts, Mint / Polished quality, signature parts, race kits —
-   * driven without a mistake wins. Competitive needs about a maxed car driven clean; Relaxed a good build.
+   * Maxed-build matching (1.33): the same, measured against the car you race as if it were fully built (every slot at
+   * the car's tier cap, every Tune-up), driven clean with Perfect boosts. 1.35 (much easier): Relaxed effectively
+   * never uses it; Competitive puts the field near a maxed car driven loosely, so a decent build driven well wins;
+   * Brutal near a maxed car driven well (no overbuilt parts needed any more, just a strong build and clean driving).
    */
-  ideal: { relaxed: 1.4, competitive: 0.35, brutal: 0.15 } as Record<Challenge, number>,
-  /** 1.34 A race only one car may enter (a one-make race, a single-car Rival Run): you can't bring a better car, so the
-   *  marks move this far toward sloppy (both the maxed-build and your-own-build marks). */
-  singleCar: { relaxed: 0.25, competitive: 0.35, brutal: 0.12 } as Record<Challenge, number>,
-  /** 1.34 Loss relief: after `reliefAfter` live losses in a row in one race, each further loss moves its marks
-   *  `reliefStep` toward sloppy, up to `reliefMax` (a win resets it). Nobody grinds one race for ever. */
-  reliefAfter: 2,
-  reliefStep: { relaxed: 0.15, competitive: 0.12, brutal: 0.07 } as Record<Challenge, number>,
-  reliefMax: { relaxed: 1.2, competitive: 1.0, brutal: 0.8 } as Record<Challenge, number>,
-  /** Tiers above the car's cap in the reference build: Brutal's field races like an overbuilt, fully tuned car. */
-  overTiers: { relaxed: 0, competitive: 0, brutal: 1 } as Record<Challenge, number>,
-  /** Nitro charges the reference build boosts with (a late player's full bank). */
-  refCharges: 4,
-  maxBuild: { relaxed: 1.5, competitive: 2.1, brutal: 2.6 } as Record<Challenge, number>,
-  target: { relaxed: 1.12, competitive: 1.04, brutal: 1.0 } as Record<Challenge, number>,
-  streakStep: { relaxed: 0.004, competitive: 0.008, brutal: 0.012 } as Record<Challenge, number>,
+  ideal: { relaxed: 3, competitive: 1.3, brutal: 0.5 } as Record<Challenge, number>,
+  /** A race only one car may enter (a one-make race, a single-car Rival Run): the marks move this far toward sloppy. */
+  singleCar: { relaxed: 0.3, competitive: 0.35, brutal: 0.2 } as Record<Challenge, number>,
+  /** Loss relief: after `reliefAfter` live losses in a row in one race, each further loss moves its marks
+   *  `reliefStep` toward sloppy, up to `reliefMax` (a win resets it). 1.35: starts after the first loss, faster. */
+  reliefAfter: 1,
+  reliefStep: { relaxed: 0.3, competitive: 0.25, brutal: 0.15 } as Record<Challenge, number>,
+  reliefMax: { relaxed: 1.5, competitive: 1.4, brutal: 1.0 } as Record<Challenge, number>,
+  /** Tiers above the car's cap in the reference build (1.35: none on any level). */
+  overTiers: { relaxed: 0, competitive: 0, brutal: 0 } as Record<Challenge, number>,
+  /** Nitro charges the reference build boosts with. */
+  refCharges: 3,
+  maxBuild: { relaxed: 1.1, competitive: 1.35, brutal: 1.8 } as Record<Challenge, number>,
+  target: { relaxed: 1.3, competitive: 1.15, brutal: 1.05 } as Record<Challenge, number>,
+  streakStep: { relaxed: 0, competitive: 0.003, brutal: 0.008 } as Record<Challenge, number>,
   streakMax: 5,
-  lossEase: 2,
-  craftFrom: 1.02,
-  craftFull: 1.15,
-  craftScale: { relaxed: 0.6, competitive: 1, brutal: 1.4 } as Record<Challenge, number>,
+  lossEase: 3,
+  craftFrom: 1.05,
+  craftFull: 1.3,
+  craftScale: { relaxed: 0, competitive: 0.5, brutal: 1 } as Record<Challenge, number>,
   /** The whole multiplier is never above this. */
-  maxPace: 2.8,
+  maxPace: 2.0,
 };
 
 export const challengeOf = (s: Pick<GameState, 'heat'>): Challenge => s.heat?.challenge ?? 'competitive';
@@ -295,7 +295,7 @@ export function heatView(s: GameState, e?: RaceEvent, car: CarId = s.activeCar):
   const bits: string[] = [];
   if (h.build > 1.0001) bits.push(h.margin > 0.05
     ? `your ${carById(car).model} would win by ${h.margin.toFixed(1)}\u00a0s: rivals +${pct(h.build)} pace`
-    : `rivals race like a ${ch === 'brutal' ? 'maxed, perfectly driven' : ch === 'competitive' ? 'maxed' : 'well-built'} ${carById(car).model}: +${pct(h.build)} pace`);
+    : `rivals race like a ${ch === 'brutal' ? 'strong, tuned' : ch === 'competitive' ? 'well-built' : 'well-built'} ${carById(car).model}: +${pct(h.build)} pace`);
   if (h.streak > 1.0001) bits.push(`${st} wins in a row: +${pct(h.streak)}`);
   if (h.craft >= 0.5) bits.push('the leaders launch hard and save nitro for you');
   if (h.relief) bits.push(`eased after ${h.relief} losses in a row`);

@@ -72,5 +72,5 @@ export function challengeSetting(app: App): HTMLElement {
   }
   paint();
   return h('div', { class: 'row heat-setting' }, h('div', { class: 'grow' }, h('div', { class: 't' }, 'Challenge'), desc,
-    h('div', { class: 'd heat-note' }, 'Every race, first wins included (after your first few races): rivals race against a fully built version of the car you drive, and push back harder on win streaks.')), seg);
+    h('div', { class: 'd heat-note' }, 'After your first few races, rivals answer a car that would win by a mile; a fair, close race is left alone. Losing a race a few times eases it.')), seg);
 }
