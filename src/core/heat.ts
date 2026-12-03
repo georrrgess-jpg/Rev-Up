@@ -63,9 +63,12 @@ export const HEAT = {
   minCap: 10,
   /** The first races of a new save race as calibrated (1.35: 6, was 3), so a fresh garage finds its feet first. */
   graceRaces: 6,
+  /** 1.36 Every field's speed on each level (× rival stats) before anything else: Relaxed and Competitive fields race a
+   *  little slower than calibrated, so a strong car wins without perfect shifting (late shifts cost a lot). */
+  base: { relaxed: 0.92, competitive: 0.95, brutal: 1 } as Record<Challenge, number>,
   /** Player-build matching: where the deciding rival sits between your own build's clean (0) and sloppy (1) time.
    *  1.35 (much easier): Relaxed only answers a build that would win by miles; Competitive a clear walkover. */
-  skill: { relaxed: 1.6, competitive: 0.9, brutal: 0.35 } as Record<Challenge, number>,
+  skill: { relaxed: 2.2, competitive: 1.4, brutal: 0.5 } as Record<Challenge, number>,
   slack: 0.1,
   /**
    * Maxed-build matching (1.33): the same, measured against the car you race as if it were fully built (every slot at
@@ -73,7 +76,7 @@ export const HEAT = {
    * never uses it; Competitive puts the field near a maxed car driven loosely, so a decent build driven well wins;
    * Brutal near a maxed car driven well (no overbuilt parts needed any more, just a strong build and clean driving).
    */
-  ideal: { relaxed: 3, competitive: 1.3, brutal: 0.5 } as Record<Challenge, number>,
+  ideal: { relaxed: 3, competitive: 1.8, brutal: 0.7 } as Record<Challenge, number>,
   /** A race only one car may enter (a one-make race, a single-car Rival Run): the marks move this far toward sloppy. */
   singleCar: { relaxed: 0.3, competitive: 0.35, brutal: 0.2 } as Record<Challenge, number>,
   /** Loss relief: after `reliefAfter` live losses in a row in one race, each further loss moves its marks
@@ -238,7 +241,7 @@ export function heatFor(s: GameState, e: RaceEvent, car: CarId = s.activeCar, ru
   const build = Math.min(HEAT.maxBuild[ch], Math.max(1, f.t1 > target ? (f.t1 / target) ** (1 / f.beta) : 1));
   const lv = Math.min(HEAT.streakMax, Math.max(0, streakOf(s) - 1));
   const streak = 1 + HEAT.streakStep[ch] * lv;
-  const pace = round4(Math.min(HEAT.maxPace, build * streak));
+  const pace = round4(Math.min(HEAT.maxPace, HEAT.base[ch] * build * streak));
   const craft = round4(Math.min(1, Math.max(0, (pace - HEAT.craftFrom) / (HEAT.craftFull - HEAT.craftFrom)) * HEAT.craftScale[ch]));
   return { on: true, build: round4(build), streak: round4(streak), pace, craft, margin: Math.round((f.t1 - me.clean) * 100) / 100, relief: relief > 0 ? lossesIn(s, parentId) : 0 };
 }
@@ -253,7 +256,7 @@ export function rivalPaceFor(s: GameState, e: RaceEvent, car: CarId = s.activeCa
 /** What a race setup carries (RaceSetup.heat), or undefined when Heat is off (the setup is then exactly as before). */
 export function heatSetup(s: GameState, e: RaceEvent, car: CarId = s.activeCar, rules?: HeatRules): { pace: number; craft: number } | undefined {
   const h = heatFor(s, e, car, rules);
-  return h.pace > 1 || h.craft > 0 ? { pace: h.pace, craft: h.craft } : undefined;
+  return Math.abs(h.pace - 1) > 1e-4 || h.craft > 0 ? { pace: h.pace, craft: h.craft } : undefined;
 }
 
 // ---------------- the view ----------------
@@ -317,7 +320,7 @@ export function noteSetup(s: GameState, id: number, seed: number, event: string,
 export function rematchHeat(s: GameState, seed: number, event: string): { pace: number; craft: number } | null | undefined {
   const l = s.heat?.last;
   if (!l || l.seed !== seed >>> 0 || l.event !== event) return null; // not a rematch of the last race
-  return l.pace > 1 || l.craft > 0 ? { pace: l.pace, craft: l.craft } : undefined;
+  return Math.abs(l.pace - 1) > 1e-4 || l.craft > 0 ? { pace: l.pace, craft: l.craft } : undefined;
 }
 
 /** After a committed live race with Heat on: a win builds the streak, a loss (not through) eases it. */
@@ -359,7 +362,7 @@ export function cleanHeat(raw: unknown): HeatSave | undefined {
   }
   const l = r.last as Record<string, unknown> | undefined;
   if (l && typeof l === 'object' && fin(l.seed) && typeof l.event === 'string' && l.event.length <= 48 && fin(l.pace) && fin(l.craft)
-    && l.pace >= 1 && l.pace <= HEAT.maxPace && l.craft >= 0 && l.craft <= 1) {
+    && l.pace >= 0.5 && l.pace <= HEAT.maxPace && l.craft >= 0 && l.craft <= 1) {
     out.last = { seed: l.seed >>> 0, event: l.event, pace: l.pace, craft: l.craft };
     if (fin(l.id)) out.last.id = l.id;
   }

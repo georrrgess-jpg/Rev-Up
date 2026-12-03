@@ -1450,6 +1450,8 @@ export const RIVAL_PACE: Record<string, number> = {
   'hatch-trial': 1.005, 'stoplight-drag': 0.92, 'boulevard-run': 1.043, // 1.17 unlock races: tuned like the opening races of their stretch
   'cliffside-flick': 1.094, 'smoke-show': 1.123, 'long-tail-run': 0.99,
   ...MORE_PACE, // 1.23 more races (tests/more-races.test.ts)
+  // 1.36 the Beyond Ten rungs 4% slower (their fields' stats are written out in data/beyond.ts)
+  'beyond-1': 0.96, 'beyond-2': 0.96, 'beyond-3': 0.96, 'beyond-4': 0.96, 'beyond-5': 0.96,
   ...APEX_PACE, // 1.29 Apex Frontier (tests/apex-races.test.ts, heat neutral)
 };
 const scaleStats = (st: Rival['stats'], k: number) => ({ top: +(st.top * k).toFixed(3), accel: +(st.accel * k).toFixed(3), grip: +(st.grip * k).toFixed(4) });

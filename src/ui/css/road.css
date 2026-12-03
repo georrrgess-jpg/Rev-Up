@@ -92,3 +92,17 @@ button.rd-step:active { transform: scale(.985); }
 /* steps after the next one: their detail on one line (the full text is in the goal sheet) */
 .rd-card .rd-step:not(.next) .rd-detail { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rd-card .rd-step:not(.next) .rd-go { flex-direction: row; gap: 4px; min-width: 0; max-width: none; min-height: 36px; padding: 4px 8px; }
+
+/* 1.36 small phones: the "Step done" line stays one compact row (a first win's card keeps Rematch in view) */
+@media (max-width: 359px), (max-height: 600px) {
+  .rd-done { margin: 6px 0 2px; padding: 6px 8px; gap: 8px; }
+  .rd-done-ico { width: 24px; height: 24px; }
+  .rd-done-ico .ico-svg { width: 14px; height: 14px; }
+  .rd-done b { font-size: var(--fs-xs); }
+  .rd-done small { display: none; }
+}
+/* 1.36 small phones: when a goal step was just done, that banner replaces the one-line driving note under the headline
+   (the note is still in the race details), so a first win's longer card keeps Rematch in view */
+@media (max-width: 359px), (max-height: 600px) {
+  .result .card:has(.rd-done) .res-obs { display: none; }
+}

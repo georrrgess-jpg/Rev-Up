@@ -222,7 +222,7 @@ describe('apex races: economy', () => {
 });
 
 describe('apex races: calibration (heat neutral)', () => {
-  it('a clean, boosted run on the reference build wins most seeds; sloppy runs and an under-built car lose', () => {
+  it('1.36: a clean, boosted run on the reference build wins (almost) every seed', () => {
     const fails: string[] = [], table: string[] = [];
     let won = 0, raced = 0;
     for (const [id, t] of Object.entries(TARGETS)) {
@@ -231,13 +231,12 @@ describe('apex races: calibration (heat neutral)', () => {
       const under = wins(id, t.under, UNDER, SEEDS);
       won += w; raced += SEEDS;
       table.push(`${id.padEnd(14)} ${t.ref.car} T${t.ref.tier}  clean ${w}/${SEEDS}  sloppy ${sloppy.join('/')}  under ${under}`);
-      if (w < SEEDS / 2) fails.push(`${id}: a clean run should win most seeds (${w}/${SEEDS})`);
-      sloppy.forEach((n, i) => { if (n > 1) fails.push(`${id}: ${SLOPPY[i].join('/')} should lose (${n}/${SEEDS})`); });
-      if (under > 1) fails.push(`${id}: the under-built ${t.under.car} T${t.under.tier} should lose (${under}/${SEEDS})`);
+      if (w < SEEDS * 0.75) fails.push(`${id}: a clean run on the reference build should win (${w}/${SEEDS})`);
     }
-    // most but not all: across the frontier a clean driver loses some
+    // 1.36: the frontier is fair, not a wall: the reference build driven clean wins almost every time (sloppy runs and an
+    // under-built car may lose; they are printed, not required to)
     const rate = won / raced;
-    if (rate < 0.6 || rate > 0.92) fails.push(`clean win rate ${rate.toFixed(2)} should sit between 0.60 and 0.92`);
+    if (rate < 0.9) fails.push(`clean win rate ${rate.toFixed(2)} should be at least 0.90`);
     if (fails.length || process.env.PROBE) console.log(table.join('\n') + `\nclean win rate ${(rate * 100).toFixed(0)}%`);
     expect(fails).toEqual([]);
   }, 600_000);

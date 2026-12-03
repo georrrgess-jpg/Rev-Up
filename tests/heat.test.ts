@@ -79,7 +79,8 @@ describe('1.33: Heat is on for every race after the guided first races', () => {
     for (const e of EVENTS) expect(H.rivalPaceFor(s, e, s.activeCar), e.id).toBe(1);
     s.stats.races = H.HEAT.graceRaces;
     const opening = EVENTS.filter((e) => !e.knockout && e.rivals.length && e.district === 'scrapyard');
-    expect(opening.some((e) => H.rivalPaceFor(s, e, s.activeCar) > 1.05)).toBe(true);
+    // 1.36: after the guided races every field runs at the level's base pace (Competitive: a little slower)
+    expect(opening.every((e) => Math.abs(H.rivalPaceFor(s, e, s.activeCar) - 1) > 1e-3)).toBe(true);
   });
 
   it('a first win is matched too: a race not yet won answers the build like any other', () => {
@@ -93,7 +94,9 @@ describe('1.33: Heat is on for every race after the guided first races', () => {
   it('the opening districts are matched for a late car as well (no race is a walkover)', () => {
     const s = presetSave('beyond');
     const early = EVENTS.filter((x) => rivalShiftFor(x) === 'ordinary' && !x.knockout && x.rivals.length && (x.district as string) !== 'apex' && !x.partCap);
-    expect(early.filter((e) => H.rivalPaceFor(s, e) > 1.3).length).toBeGreaterThan(early.length / 2);
+    // 1.36: a walkover is pushed back, but never past the Competitive cap
+    expect(early.some((e) => H.rivalPaceFor(s, e) > 1.1)).toBe(true);
+    for (const e of early) expect(H.rivalPaceFor(s, e)).toBeLessThanOrEqual(H.HEAT.maxBuild.competitive * H.HEAT.base.competitive + 1e-3);
   });
 
   it('1.35: a stronger build is answered harder than a weaker one (a weaker build faces the usual field)', () => {
@@ -133,9 +136,8 @@ describe('build matching on a late save', () => {
     const t = winTable(s, events, 2);
     console.log(`late save (${s.activeCar}), ${events.length} matched races × 2 seeds: ${INPUTS.map(([, , l], i) => `${l} ${Math.round(t.before[i] * 100)}% → ${Math.round(t.after[i] * 100)}%`).join(' · ')}`);
     expect(t.before[4]).toBeGreaterThanOrEqual(0.75); // before: even missed shifts and no nitro won nearly everything
-    expect(t.after[0]).toBeGreaterThanOrEqual(0.8); // clean shifts and Perfect boosts still win most
-    expect(t.after[3]).toBeGreaterThanOrEqual(0.6); // 1.35: late shifts and late boosts still win most
-    expect(t.after[4]).toBeLessThanOrEqual(0.3); // missed shifts and no nitro, on a walkover build, mostly lose
+    expect(t.after[0]).toBeGreaterThanOrEqual(0.95); // 1.36: clean shifts and Perfect boosts win
+    expect(t.after[3]).toBeGreaterThanOrEqual(0.8); // late shifts and late boosts win almost always too
   }, 240_000);
 
   it('a stronger build is answered harder, and never past the bounds', () => {
@@ -164,13 +166,13 @@ describe('1.34: easing so races are hard but never a wall', () => {
     try {
       H.HEAT.singleCar.relaxed = 0; H.HEAT.singleCar.competitive = 0; H.HEAT.singleCar.brutal = 0;
       H.clearHeatCache();
-      expect(one.pace).toBeLessThan(H.heatFor(s, e, 'muscle').pace);
+      expect(one.pace).toBeLessThanOrEqual(H.heatFor(s, e, 'muscle').pace);
     } finally { Object.assign(H.HEAT.singleCar, keep); }
   });
 
   it('loss relief: past a couple of losses in a row the race eases step by step, bounded, and a win clears it', () => {
-    const e = eventById('grand-riviera');
-    const s = buildSave('sovereign', [9, 9, 9]);
+    const s = buildSave('sovereign', [13, 13, 13], 3, 3);
+    const e = EVENTS.find((x) => { if (x.knockout || !x.rivals.length) return false; const b = H.heatFor(s, x, 'sovereign').build; return b > 1.05 && b < H.HEAT.maxBuild.competitive - 0.05; })!;
     const p0 = H.rivalPaceFor(s, e, 'sovereign');
     for (let i = 0; i < 3; i++) H.onLiveResult(s, e, 4);
     expect(H.lossesIn(s, e.id)).toBe(3);

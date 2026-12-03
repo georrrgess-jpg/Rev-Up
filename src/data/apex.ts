@@ -263,21 +263,22 @@ export const APEX_UNLOCK_EVENTS = ['ax-zenith', 'ax-obsidian', 'ax-aurora', 'ax-
 export const APEX_AFTER: Record<string, string> = Object.fromEntries(APEX_EVENTS.map((e) => [e.id, 'launch-final']));
 
 /** Rival pace per Apex event (spread into RIVAL_PACE; measured at heat neutral in tests/apex-races.test.ts with PROBE=1). */
+// 1.36 every Apex field 5% slower (players with their best car and parts were still losing them)
 export const APEX_PACE: Record<string, number> = {
-  'ax-zenith': 1.087,
-  'ax-ember': 1.060,
-  'ax-obsidian': 1.063,
-  'ax-cinder': 1.074,
-  'ax-aurora': 1.092,
-  'ax-whiteout': 1.115,
-  'ax-cup-1': 1.097,
-  'ax-cup-2': 1.110,
-  'ax-cup-3': 1.100,
-  'ax-tachyon': 1.104,
-  'ax-tminus': 1.111,
-  'ax-floodgate': 1.133,
-  'ax-helion': 1.065,
-  'ax-eclipse': 1.154,
+  'ax-zenith': 1.033,
+  'ax-ember': 1.007,
+  'ax-obsidian': 1.010,
+  'ax-cinder': 1.020,
+  'ax-aurora': 1.037,
+  'ax-whiteout': 1.059,
+  'ax-cup-1': 1.042,
+  'ax-cup-2': 1.054,
+  'ax-cup-3': 1.045,
+  'ax-tachyon': 1.049,
+  'ax-tminus': 1.055,
+  'ax-floodgate': 1.076,
+  'ax-helion': 1.012,
+  'ax-eclipse': 1.096,
 };
 
 export const APEX_IDS: ReadonlySet<string> = new Set(APEX_EVENTS.map((e) => e.id));

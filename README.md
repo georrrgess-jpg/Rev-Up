@@ -6,6 +6,21 @@ An original, portrait-first, installable mobile web game. Merge parts on a workb
 - **Stack:** TypeScript + Vite, DOM/CSS for menus and the board, Canvas 2D for the race, reveal and car art, synthesized WebAudio (engines and an original soundtrack, generated at runtime: no audio files). No backend, no account, no runtime dependencies.
 - **Size:** ~222 KB JS + 25 KB CSS gzipped (the title screen is a separate ~13 KB chunk), plus one bundled typeface (Saira Semi Condensed, three weights, ~55 KB woff2, SIL OFL); all art is drawn in code (no image downloads except the app icons).
 
+## Update 1.36 · Your best car wins
+
+- **Every field races a little slower on Relaxed (−8%) and Competitive (−5%)** (`HEAT.base`). Late gear shifts cost a lot in this game, so a strong car now wins without perfect shifting. Brutal keeps the calibrated speeds.
+- **Walkovers are pushed back much less:** races your car outclasses are only answered when you would win by a mile, so a top car still wins them with ordinary driving.
+- **The Apex Frontier fields are 5% slower and the Beyond Ten rungs 4% slower** (the hardest late races). The reference build driven clean now wins every Apex race (was 71%).
+- **Measured on two late saves** (best car per race, top parts, Competitive, 4 seeds per race; one-make races left out):
+
+  | Driving | Before | After |
+  |---|---|---|
+  | Clean shifts and Perfect boosts | 88–91% | 98–100% |
+  | Late shifts | 66–77% | 97–100% |
+  | Late shifts and late boosts | 51–63% | 97–98% |
+
+- **Small phones:** a first win's result card (goal step, first-win bonus, new-track Rep, goals, a finish) keeps Rematch in view. The "Step done" line is compact and replaces the one-line driving note there.
+
 ## Update 1.35 · Easier racing
 
 - **Substantially easier on every Challenge level** (`core/heat.ts` `HEAT`):
